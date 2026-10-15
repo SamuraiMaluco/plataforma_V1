@@ -12,7 +12,7 @@ import {
 } from "@app/validators";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { AreaTexto, Aviso, Botao, Cartao, Seletor } from "@/components/ui";
+import { AreaTexto, Aviso, Botao, Campo, Cartao, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { apagarQuestao, salvarQuestao } from "./acoes";
 import type { OpcoesEditor } from "./opcoes";
@@ -30,7 +30,9 @@ export type ValoresQuestao = {
   comentario: string;
   disciplinaId: string;
   assuntoIds: string[];
-  provaId: string;
+  bancaId: string;
+  orgaoId: string;
+  ano: string;
   alternativas: Alternativa[];
   gabarito: "" | "C" | "E";
 };
@@ -42,7 +44,9 @@ export const QUESTAO_VAZIA: ValoresQuestao = {
   comentario: "",
   disciplinaId: "",
   assuntoIds: [],
-  provaId: "",
+  bancaId: "",
+  orgaoId: "",
+  ano: "",
   alternativas: LETRAS.map((letra) => ({ letra, texto: "", correta: false })),
   gabarito: "",
 };
@@ -55,7 +59,9 @@ function paraEntrada(v: ValoresQuestao): QuestaoEntrada {
     comentario: v.comentario.trim() || undefined,
     disciplinaId: v.disciplinaId,
     assuntoIds: v.assuntoIds,
-    provaId: v.provaId || undefined,
+    bancaId: v.bancaId || undefined,
+    orgaoId: v.orgaoId || undefined,
+    ano: v.ano.trim() || undefined,
   };
   if (v.tipo === "CERTO_ERRADO") {
     return { tipo: "CERTO_ERRADO", ...comum, gabarito: (v.gabarito || undefined) as "C" | "E" };
@@ -226,36 +232,20 @@ export function EditorQuestao({
             </div>
           </fieldset>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Seletor
-              id="disciplina"
-              rotulo="Disciplina"
-              value={v.disciplinaId}
-              onChange={(e) => trocarDisciplina(e.target.value)}
-              erro={erros.disciplinaId}
-            >
-              <option value="">Escolha</option>
-              {opcoes.disciplinas.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nome}
-                </option>
-              ))}
-            </Seletor>
-            <Seletor
-              id="prova"
-              rotulo="Prova"
-              value={v.provaId}
-              onChange={(e) => mudar("provaId", e.target.value)}
-              erro={erros.provaId}
-            >
-              <option value="">Inédita (sem prova)</option>
-              {opcoes.provas.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.rotulo}
-                </option>
-              ))}
-            </Seletor>
-          </div>
+          <Seletor
+            id="disciplina"
+            rotulo="Disciplina"
+            value={v.disciplinaId}
+            onChange={(e) => trocarDisciplina(e.target.value)}
+            erro={erros.disciplinaId}
+          >
+            <option value="">Escolha</option>
+            {opcoes.disciplinas.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.nome}
+              </option>
+            ))}
+          </Seletor>
 
           <fieldset aria-describedby={erros.assuntoIds ? "assuntos-erro" : undefined}>
             <legend className="text-sm font-medium">Assuntos</legend>
@@ -289,6 +279,52 @@ export function EditorQuestao({
                 {erros.assuntoIds}
               </p>
             ) : null}
+          </fieldset>
+          <fieldset>
+            <legend className="text-sm font-medium">Origem (opcional)</legend>
+            <p className="mt-0.5 text-[13px] text-secundario">
+              De onde a questão veio. Só informa: a questão pode entrar em simulado de qualquer concurso.
+            </p>
+            <div className="mt-2 grid gap-3 sm:grid-cols-[1fr_1fr_110px]">
+              <Seletor
+                id="banca"
+                rotulo="Banca"
+                value={v.bancaId}
+                onChange={(e) => mudar("bancaId", e.target.value)}
+                erro={erros.bancaId}
+              >
+                <option value="">Nenhuma</option>
+                {opcoes.bancas.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.rotulo}
+                  </option>
+                ))}
+              </Seletor>
+              <Seletor
+                id="orgao"
+                rotulo="Órgão"
+                value={v.orgaoId}
+                onChange={(e) => mudar("orgaoId", e.target.value)}
+                erro={erros.orgaoId}
+              >
+                <option value="">Nenhum</option>
+                {opcoes.orgaos.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.rotulo}
+                  </option>
+                ))}
+              </Seletor>
+              <Campo
+                id="ano"
+                rotulo="Ano"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="2024"
+                value={v.ano}
+                onChange={(e) => mudar("ano", e.target.value)}
+                erro={erros.ano}
+              />
+            </div>
           </fieldset>
         </Cartao>
 
@@ -457,7 +493,15 @@ export function EditorQuestao({
           gabarito={v.gabarito}
           disciplina={disciplina?.nome}
           assuntos={caminhoAssuntos}
-          prova={opcoes.provas.find((p) => p.id === v.provaId)?.rotulo}
+          origem={
+            [
+              opcoes.bancas.find((b) => b.id === v.bancaId)?.sigla,
+              opcoes.orgaos.find((o) => o.id === v.orgaoId)?.sigla,
+              v.ano.trim(),
+            ]
+              .filter(Boolean)
+              .join(" · ") || "Inédita"
+          }
         />
       </aside>
     </div>

@@ -5,18 +5,19 @@ import Link from "next/link";
 import { z } from "zod";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
-import { rotuloProva } from "@/lib/rotulos";
+import { rotuloOrigem } from "@/lib/rotulos";
 import { exigirAdmin } from "@/lib/sessao";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
 
-export const metadata: Metadata = { title: "Questões" };
+export const metadata: Metadata = { title: "Banco de questões" };
 
 const POR_PAGINA = 30;
 const filtrosSchema = z.object({
   status: z.enum(STATUS_QUESTAO).optional().catch(undefined),
   disciplina: z.uuid().optional().catch(undefined),
+  banca: z.uuid().optional().catch(undefined),
   busca: z.string().trim().max(100).optional().catch(undefined),
   pagina: z.coerce.number().int().min(1).max(10000).catch(1),
 });
@@ -30,6 +31,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
   const f = filtrosSchema.parse({
     status: brutos.status,
     disciplina: brutos.disciplina,
+    banca: brutos.banca,
     busca: brutos.busca || undefined,
     pagina: brutos.pagina ?? 1,
   });
@@ -37,6 +39,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
   const onde: Prisma.QuestaoWhereInput = {
     ...(f.status ? { status: f.status } : {}),
     ...(f.disciplina ? { disciplinaId: f.disciplina } : {}),
+    ...(f.banca ? { bancaId: f.banca } : {}),
     ...(f.busca
       ? /^\d+$/.test(f.busca)
         ? { numero: Number(f.busca) }
@@ -44,7 +47,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
       : {}),
   };
 
-  const [questoes, total, disciplinas] = await Promise.all([
+  const [questoes, total, disciplinas, bancas] = await Promise.all([
     prisma.questao.findMany({
       where: onde,
       orderBy: { numero: "desc" },
@@ -57,27 +60,24 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
         status: true,
         enunciado: true,
         disciplina: { select: { nome: true } },
-        prova: {
-          select: {
-            ano: true,
-            cargo: true,
-            escolaridade: true,
-            banca: { select: { sigla: true } },
-            orgao: { select: { sigla: true, uf: true } },
-          },
-        },
+        ano: true,
+        banca: { select: { sigla: true } },
+        orgao: { select: { sigla: true, uf: true } },
+        _count: { select: { simulados: true } },
       },
     }),
     prisma.questao.count({ where: onde }),
     prisma.disciplina.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    prisma.banca.findMany({ orderBy: { sigla: "asc" }, select: { id: true, sigla: true } }),
   ]);
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-  const temFiltro = Boolean(f.status || f.disciplina || f.busca);
+  const temFiltro = Boolean(f.status || f.disciplina || f.banca || f.busca);
 
   const linkPagina = (pagina: number) => {
     const p = new URLSearchParams();
     if (f.status) p.set("status", f.status);
     if (f.disciplina) p.set("disciplina", f.disciplina);
+    if (f.banca) p.set("banca", f.banca);
     if (f.busca) p.set("busca", f.busca);
     p.set("pagina", String(pagina));
     return `/admin/questoes?${p.toString()}` as const;
@@ -86,8 +86,8 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
   return (
     <div className="flex flex-col gap-6">
       <CabecalhoSecao
-        titulo="Questões"
-        descricao={`${total} ${total === 1 ? "questão" : "questões"}${temFiltro ? " com estes filtros" : ""}.`}
+        titulo="Banco de questões"
+        descricao={`${total} ${total === 1 ? "questão" : "questões"}${temFiltro ? " com estes filtros" : ""}. Cada uma pode entrar em quantos simulados precisar.`}
         acao={
           <Link
             href="/admin/questoes/nova"
@@ -125,6 +125,23 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
               ))}
             </select>
           </label>
+          {bancas.length > 0 ? (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Banca
+              <select
+                name="banca"
+                defaultValue={f.banca ?? ""}
+                className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
+              >
+                <option value="">Todas</option>
+                {bancas.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.sigla}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Status
             <select
@@ -172,7 +189,12 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
                     <Selo tom={tomDoStatus[q.status]}>{ROTULO_STATUS[q.status]}</Selo>
                     <span>{ROTULO_TIPO[q.tipo]}</span>
                     <span>{q.disciplina.nome}</span>
-                    <span>{q.prova ? rotuloProva(q.prova) : "Inédita"}</span>
+                    <span>{rotuloOrigem(q)}</span>
+                    {q._count.simulados > 0 ? (
+                      <span>
+                        em {q._count.simulados} {q._count.simulados === 1 ? "simulado" : "simulados"}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="mt-1.5 line-clamp-2 font-serif text-[15px] leading-relaxed">{q.enunciado}</p>
                 </Link>

@@ -1,13 +1,13 @@
 "use server";
 
 import { prisma } from "@app/db";
-import { assuntoSchema, bancaSchema, disciplinaSchema, orgaoSchema, provaSchema, slugificar } from "@app/validators";
+import { assuntoSchema, bancaSchema, disciplinaSchema, orgaoSchema, slugificar } from "@app/validators";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { falhaDeValidacao, gravar, lerFormulario, type Resultado } from "@/lib/acao";
 import { exigirAdminNaAcao } from "@/lib/sessao";
 
-// Cadastros de apoio: disciplinas, assuntos, bancas, órgãos e provas.
+// Cadastros de apoio: disciplinas, assuntos, bancas e órgãos.
 // Toda ação confere o admin de novo: Server Actions aceitam POST direto.
 
 const idSchema = z.uuid();
@@ -57,9 +57,12 @@ export async function apagarDisciplina(id: string): Promise<Resultado> {
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Disciplina inválida." };
   const uso = await prisma.disciplina.findUnique({
     where: { id },
-    select: { _count: { select: { assuntos: true, questoes: true } } },
+    select: { _count: { select: { assuntos: true, questoes: true, concursos: true } } },
   });
   if (!uso) return { ok: false, mensagem: "Esta disciplina não existe mais." };
+  if (uso._count.concursos > 0) {
+    return { ok: false, mensagem: "Esta disciplina está no edital de algum concurso. Tire-a de lá antes." };
+  }
   if (uso._count.questoes > 0) return { ok: false, mensagem: "Há questões nesta disciplina. Mova-as antes de apagar." };
   if (uso._count.assuntos > 0) return { ok: false, mensagem: "Apague os assuntos desta disciplina antes." };
   return gravar(async () => {
@@ -177,7 +180,7 @@ export async function apagarBanca(id: string): Promise<Resultado> {
       refresh();
       return { ok: true };
     },
-    { emUso: "Há provas desta banca. Apague as provas antes." },
+    { emUso: "Há questões com esta banca na origem. Tire a banca delas antes." },
   );
 }
 
@@ -212,40 +215,6 @@ export async function apagarOrgao(id: string): Promise<Resultado> {
       refresh();
       return { ok: true };
     },
-    { emUso: "Há provas deste órgão. Apague as provas antes." },
-  );
-}
-
-// --- Provas ------------------------------------------------------------------
-
-export async function salvarProva(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
-  const valores = lerFormulario(fd);
-  const v = provaSchema.safeParse(valores);
-  if (!v.success) return falhaDeValidacao(v.error, valores);
-  const id = valores.id ? idSchema.safeParse(valores.id) : null;
-  if (id && !id.success) return { ok: false, mensagem: "Prova inválida." };
-  return gravar(
-    async () => {
-      if (id) await prisma.prova.update({ where: { id: id.data }, data: v.data });
-      else await prisma.prova.create({ data: v.data });
-      refresh();
-      return { ok: true, mensagem: id ? "Prova atualizada." : "Prova criada." };
-    },
-    { duplicado: "Esta prova já está cadastrada (mesma banca, órgão, cargo e ano)." },
-    valores,
-  );
-}
-
-export async function apagarProva(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
-  if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Prova inválida." };
-  return gravar(
-    async () => {
-      await prisma.prova.delete({ where: { id } });
-      refresh();
-      return { ok: true };
-    },
-    { emUso: "Há questões desta prova. Elas precisam sair dela antes." },
+    { emUso: "Há questões com este órgão na origem. Tire o órgão delas antes." },
   );
 }

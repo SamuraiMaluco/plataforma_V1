@@ -25,6 +25,8 @@ describe.skipIf(!temBanco)("regras do banco", () => {
   });
 
   afterAll(async () => {
+    await prisma.simulado.deleteMany({ where: { concurso: { slug: { endsWith: sufixo } } } });
+    await prisma.concurso.deleteMany({ where: { slug: { endsWith: sufixo } } });
     await prisma.questao.deleteMany({ where: { criadoPorId: autorId } });
     // Filhos antes dos pais (a árvore usa RESTRICT).
     await prisma.assunto.deleteMany({ where: { disciplinaId, NOT: { paiId: null } } });
@@ -117,5 +119,47 @@ describe.skipIf(!temBanco)("regras do banco", () => {
     await prisma.orgao.create({ data: { nome: "Tribunal SP", sigla, esfera: "ESTADUAL", uf: "SP" } });
     await prisma.orgao.create({ data: { nome: "Tribunal RJ", sigla, esfera: "ESTADUAL", uf: "RJ" } });
     expect(await prisma.orgao.count({ where: { sigla } })).toBe(2);
+  });
+
+  async function novoConcurso(nome: string) {
+    return prisma.concurso.create({
+      data: { nome, slug: `${nome}-${sufixo}`, disciplinas: { create: [{ disciplinaId, ordem: 0 }] } },
+    });
+  }
+
+  it("a mesma questão entra em simulados de concursos diferentes", async () => {
+    const q = await novaQuestao();
+    const pf = await novoConcurso("pf");
+    const inss = await novoConcurso("inss");
+    await prisma.simulado.create({
+      data: { concursoId: pf.id, titulo: "S1", questoes: { create: [{ questaoId: q.id, ordem: 0 }] } },
+    });
+    await prisma.simulado.create({
+      data: { concursoId: inss.id, titulo: "S1", questoes: { create: [{ questaoId: q.id, ordem: 0 }] } },
+    });
+    expect(await prisma.simuladoQuestao.count({ where: { questaoId: q.id } })).toBe(2);
+  });
+
+  it("não repete a questão no mesmo simulado", async () => {
+    const q = await novaQuestao();
+    const c = await novoConcurso("repete");
+    const s = await prisma.simulado.create({ data: { concursoId: c.id, titulo: "S1" } });
+    await prisma.simuladoQuestao.create({ data: { simuladoId: s.id, questaoId: q.id, ordem: 0 } });
+    await expect(
+      prisma.simuladoQuestao.create({ data: { simuladoId: s.id, questaoId: q.id, ordem: 1 } }),
+    ).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("não apaga questão que está em simulado, nem concurso que tem simulado", async () => {
+    const q = await novaQuestao();
+    const c = await novoConcurso("trava");
+    const s = await prisma.simulado.create({
+      data: { concursoId: c.id, titulo: "S1", questoes: { create: [{ questaoId: q.id, ordem: 0 }] } },
+    });
+    await expect(prisma.questao.delete({ where: { id: q.id } })).rejects.toMatchObject({ code: "P2003" });
+    await expect(prisma.concurso.delete({ where: { id: c.id } })).rejects.toMatchObject({ code: "P2003" });
+    // Apagar o simulado solta a questão (só o vínculo some, a questão fica).
+    await prisma.simulado.delete({ where: { id: s.id } });
+    expect(await prisma.questao.findUnique({ where: { id: q.id } })).not.toBeNull();
   });
 });

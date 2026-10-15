@@ -21,7 +21,7 @@ test("aluno recebe 404 em toda a área admin, sem ver nada dela", async ({ page 
   await cadastrarEConfirmar(page, "Aluno Comum", emailUnico("aluno"), "segura123");
   await expect(page.getByRole("link", { name: "Administração" })).toHaveCount(0);
 
-  for (const rota of ["/admin", "/admin/questoes", "/admin/questoes/nova", "/admin/disciplinas"]) {
+  for (const rota of ["/admin", "/admin/questoes", "/admin/questoes/nova", "/admin/disciplinas", "/admin/concursos"]) {
     const resposta = await page.goto(rota);
     expect(resposta?.status(), rota).toBe(404);
     const html = (await resposta?.text()) ?? "";
@@ -36,7 +36,7 @@ test("visitante sem login também recebe 404 no admin", async ({ page }) => {
   expect(resposta?.status()).toBe(404);
 });
 
-test("admin monta disciplina, assuntos, banca, órgão e prova, e cria questões", async ({ page }) => {
+test("admin monta disciplina, assuntos, banca e órgão, cria questões e monta um simulado", async ({ page }) => {
   test.setTimeout(120_000);
   await entrarComoAdmin(page);
   await expect(page.getByRole("link", { name: "Administração" })).toBeVisible();
@@ -67,7 +67,7 @@ test("admin monta disciplina, assuntos, banca, órgão e prova, e cria questões
   await page.getByRole("button", { name: "Criar", exact: true }).last().click();
   await expect(page.getByText("Concordância verbal", { exact: true })).toBeVisible();
 
-  // Banca, órgão (estadual pede UF) e prova.
+  // Banca e órgão (estadual pede UF): etiquetas de origem da questão.
   await page.goto("/admin/bancas");
   await page.getByLabel("Sigla").filter({ visible: true }).fill(`b${s}`);
   await page.getByLabel("Nome").filter({ visible: true }).fill("Banca de Teste");
@@ -84,7 +84,10 @@ test("admin monta disciplina, assuntos, banca, órgão e prova, e cria questões
   await page.getByRole("button", { name: "Criar órgão" }).click();
   await expect(page.getByRole("cell", { name: `TJ${s}`, exact: true })).toBeVisible();
 
-  await page.goto("/admin/provas");
+  // Questão de múltipla escolha, publicada.
+  await page.goto("/admin/questoes/nova");
+  await page.getByLabel("Disciplina").filter({ visible: true }).selectOption({ label: disciplina });
+  await page.getByLabel("Concordância verbal").filter({ visible: true }).check();
   await page
     .getByLabel("Banca")
     .filter({ visible: true })
@@ -94,18 +97,6 @@ test("admin monta disciplina, assuntos, banca, órgão e prova, e cria questões
     .filter({ visible: true })
     .selectOption({ label: `TJ${s}-SP · Tribunal de Justiça` });
   await page.getByLabel("Ano").filter({ visible: true }).fill("2024");
-  await page.getByLabel("Cargo").filter({ visible: true }).fill(`Escrevente Técnico ${s}`);
-  await page.getByRole("button", { name: "Criar prova" }).click();
-  await expect(page.getByRole("cell", { name: new RegExp(`Escrevente Técnico ${s}`) })).toBeVisible();
-
-  // Questão de múltipla escolha, publicada.
-  await page.goto("/admin/questoes/nova");
-  await page.getByLabel("Disciplina").filter({ visible: true }).selectOption({ label: disciplina });
-  await page.getByLabel("Concordância verbal").filter({ visible: true }).check();
-  await page
-    .getByLabel("Prova")
-    .filter({ visible: true })
-    .selectOption({ label: `B${s} · TJ${s}-SP · 2024 · Escrevente Técnico ${s}` });
   await page
     .getByLabel("Enunciado")
     .filter({ visible: true })
@@ -139,10 +130,12 @@ test("admin monta disciplina, assuntos, banca, órgão e prova, e cria questões
   const previa = page.getByRole("complementary", { name: "Pré-visualização" });
   await expect(previa.getByText("Mais de um candidato recorreu do resultado.")).toBeVisible();
   await expect(previa.getByText("Gabarito")).toBeVisible();
+  await expect(previa.getByText(`B${s} · TJ${s}-SP · 2024`)).toBeVisible();
 
   await page.getByRole("button", { name: "Salvar e publicar" }).click();
   await expect(page).toHaveURL(/\/admin\/questoes\/[0-9a-f-]{36}\?salva=1$/);
   await expect(page.getByRole("status").filter({ hasText: "criada" })).toBeVisible();
+  const urlPublicada = page.url().replace("?salva=1", "");
 
   // Trocar o gabarito de C para A numa questão já salva (nunca duas corretas no banco).
   await page.getByRole("radio", { name: "A é a correta" }).check({ force: true });
@@ -181,4 +174,48 @@ test("admin monta disciplina, assuntos, banca, órgão e prova, e cria questões
   aceitarConfirmacao(page);
   await linhaVerbal.getByRole("button", { name: "Apagar" }).first().click();
   await expect(aviso(page, "neste assunto. Troque o assunto delas antes.")).toBeVisible();
+
+  // Concurso: as disciplinas do edital filtram o banco.
+  const concurso = `Concurso TJ ${s}`;
+  await page.goto("/admin/concursos");
+  await page.getByLabel("Nome do concurso").filter({ visible: true }).fill(concurso);
+  await page.getByRole("button", { name: "Criar concurso" }).click();
+  await expect(page.getByText("Escolha pelo menos uma disciplina.")).toBeVisible();
+  await page.getByRole("checkbox", { name: disciplina }).check();
+  await page.getByRole("button", { name: "Criar concurso" }).click();
+  await expect(page.getByRole("heading", { name: concurso })).toBeVisible();
+
+  // Simulado: sorteio por disciplina (só entram publicadas, então vem 1 das 2).
+  await page.getByLabel("Título").filter({ visible: true }).fill("Simulado 1");
+  await page.getByRole("button", { name: "Criar e montar" }).click();
+  await expect(page.getByRole("heading", { name: "Simulado 1" })).toBeVisible();
+  await expect(page.getByText("Simulado vazio")).toBeVisible();
+  await page.getByLabel(`Quantidade de ${disciplina}`).fill("5");
+  await page.getByRole("button", { name: "Sortear e adicionar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 questão adicionada. Faltaram:" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Questões do simulado (1)" })).toBeVisible();
+  await expect(page.getByText("Já está aqui")).toBeVisible();
+
+  await page.getByRole("button", { name: "Publicar simulado" }).click();
+  await expect(page.getByRole("button", { name: "Voltar para rascunho" })).toBeVisible();
+
+  // Publicado não fica vazio, e a questão dele não volta a rascunho.
+  await page.getByRole("button", { name: "Tirar" }).click();
+  await expect(aviso(page, "Simulado publicado não pode ficar vazio.")).toBeVisible();
+  const urlSimulado = page.url();
+  await page.goto(urlPublicada);
+  await page.getByLabel("Status").filter({ visible: true }).selectOption("RASCUNHO");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByText("Está em simulado publicado.")).toBeVisible();
+
+  // De volta a rascunho, o simulado pode ser apagado; a questão continua no banco.
+  await page.goto(urlSimulado);
+  await page.getByRole("button", { name: "Voltar para rascunho" }).click();
+  await expect(page.getByRole("button", { name: "Publicar simulado" })).toBeVisible();
+  aceitarConfirmacao(page);
+  await page.getByRole("button", { name: "Apagar simulado" }).click();
+  await expect(page.getByRole("heading", { name: concurso })).toBeVisible();
+  await expect(page.getByText("Nenhum simulado ainda")).toBeVisible();
+  await page.goto(urlPublicada);
+  await expect(page.getByLabel("Enunciado").filter({ visible: true })).toHaveValue(/concordância verbal/);
 });

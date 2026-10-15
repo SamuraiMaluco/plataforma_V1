@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { alternativasParaGravar, errosPorCampo, orgaoSchema, provaSchema, questaoSchema, slugificar } from "./index";
+import {
+  alternativasParaGravar,
+  concursoSchema,
+  errosPorCampo,
+  orgaoSchema,
+  questaoSchema,
+  regraSimuladoSchema,
+  simuladoSchema,
+  slugificar,
+} from "./index";
 
 const uuid = (n: number) => `0190f0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
 
@@ -140,10 +149,41 @@ describe("orgaoSchema", () => {
   });
 });
 
-describe("provaSchema", () => {
-  it("converte o ano do formulário e valida o intervalo", () => {
-    const base = { bancaId: uuid(1), orgaoId: uuid(2), cargo: "Analista", escolaridade: "SUPERIOR" };
-    expect(provaSchema.parse({ ...base, ano: "2024" }).ano).toBe(2024);
-    expect(provaSchema.safeParse({ ...base, ano: "1500" }).success).toBe(false);
+describe("origem da questão", () => {
+  it("banca, órgão e ano são opcionais; o ano vem do formulário como texto", () => {
+    expect(questaoSchema.safeParse(certoErrado).success).toBe(true);
+    const r = questaoSchema.parse({ ...certoErrado, bancaId: uuid(5), orgaoId: uuid(6), ano: "2024" });
+    expect(r.ano).toBe(2024);
+    expect(erros({ ...certoErrado, ano: "1500" }).ano).toBe("Ano inválido.");
+  });
+});
+
+describe("concursoSchema", () => {
+  it("exige ao menos uma disciplina, sem repetir", () => {
+    const vazio = concursoSchema.safeParse({ nome: "PF Agente", disciplinaIds: [] });
+    expect(vazio.success ? {} : errosPorCampo(vazio.error).disciplinaIds).toBe("Escolha pelo menos uma disciplina.");
+    expect(concursoSchema.safeParse({ nome: "PF Agente", disciplinaIds: [uuid(1), uuid(1)] }).success).toBe(false);
+    expect(concursoSchema.parse({ nome: "PF Agente", disciplinaIds: [uuid(1)] }).status).toBe("RASCUNHO");
+  });
+});
+
+describe("simuladoSchema", () => {
+  it("tempo é opcional e tem limites", () => {
+    expect(simuladoSchema.parse({ concursoId: uuid(1), titulo: "Simulado 1" }).tempoMinutos).toBeUndefined();
+    expect(simuladoSchema.parse({ concursoId: uuid(1), titulo: "Simulado 1", tempoMinutos: "240" }).tempoMinutos).toBe(
+      240,
+    );
+    expect(simuladoSchema.safeParse({ concursoId: uuid(1), titulo: "Simulado 1", tempoMinutos: "1" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("regraSimuladoSchema", () => {
+  it("precisa pedir pelo menos uma questão e respeita o máximo", () => {
+    expect(regraSimuladoSchema.safeParse({ itens: [{ disciplinaId: uuid(1), quantidade: 0 }] }).success).toBe(false);
+    expect(regraSimuladoSchema.safeParse({ itens: [{ disciplinaId: uuid(1), quantidade: "10" }] }).success).toBe(true);
+    const muitas = [1, 2, 3].map((n) => ({ disciplinaId: uuid(n), quantidade: 100 }));
+    expect(regraSimuladoSchema.safeParse({ itens: muitas }).success).toBe(false);
   });
 });

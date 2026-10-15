@@ -13,7 +13,7 @@ import {
 import { Botao, Campo } from "@/components/ui";
 import { apagarBanca, salvarBanca } from "../acoes-cadastros";
 
-type Banca = { id: string; nome: string; sigla: string; provas: number };
+type Banca = { id: string; nome: string; sigla: string; questoes: number };
 
 export function PainelBancas({ bancas }: { bancas: Banca[] }) {
   const [editando, setEditando] = useState<Banca | null>(null);
@@ -30,7 +30,7 @@ export function PainelBancas({ bancas }: { bancas: Banca[] }) {
               <tr className="text-left text-xs uppercase tracking-[0.05em] text-secundario">
                 <th className="px-6 py-3 font-medium">Sigla</th>
                 <th className="px-6 py-3 font-medium">Nome</th>
-                <th className="px-6 py-3 font-medium">Provas</th>
+                <th className="px-6 py-3 font-medium">Questões</th>
                 <th className="px-6 py-3" />
               </tr>
             </thead>
@@ -39,7 +39,7 @@ export function PainelBancas({ bancas }: { bancas: Banca[] }) {
                 <tr key={b.id}>
                   <td className="px-6 py-3 font-semibold">{b.sigla}</td>
                   <td className="px-6 py-3">{b.nome}</td>
-                  <td className="px-6 py-3 tabular-nums text-secundario">{b.provas}</td>
+                  <td className="px-6 py-3 tabular-nums text-secundario">{b.questoes}</td>
                   <td className="px-4 py-2 text-right">
                     <div className="flex justify-end gap-1">
                       <BotaoTexto onClick={() => setEditando(b)}>Editar</BotaoTexto>

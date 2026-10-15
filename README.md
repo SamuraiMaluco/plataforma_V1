@@ -2,7 +2,7 @@
 
 Plataforma de estudos para concursos: banco de questões, gabarito comentado e desempenho por assunto.
 
-**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) e 1 (painel admin: disciplinas e assuntos, bancas, órgãos, provas e editor de questões com pré-visualização). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
+**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) e 1 (painel admin: concursos e simulados montados com questões do banco, banco de questões reaproveitável com editor e pré-visualização, disciplinas e assuntos, bancas e órgãos como etiqueta de origem). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
 
 ## Stack
 
@@ -85,7 +85,7 @@ No pgAdmin, as tabelas ficam em **plataforma › Schemas › public › Tables**
 | `pnpm db:migrate` | Cria uma migração nova a partir do schema (desenvolvimento) |
 | `pnpm db:deploy` | Aplica as migrações pendentes |
 | `pnpm db:studio` | Abre o Prisma Studio para ver os dados |
-| `pnpm db:seed` | Cadastra 20 questões de teste (banca e órgão fictícios). Precisa de um admin. Pode rodar de novo sem duplicar |
+| `pnpm db:seed` | Cadastra 20 questões de teste e um concurso de exemplo com um simulado publicado. Precisa de um admin. Pode rodar de novo sem duplicar |
 
 ## Tornar alguém administrador
 

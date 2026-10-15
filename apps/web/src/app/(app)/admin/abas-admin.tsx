@@ -6,9 +6,9 @@ import { usePathname } from "next/navigation";
 
 const ABAS: { href: Route; rotulo: string; exato?: boolean }[] = [
   { href: "/admin", rotulo: "Visão geral", exato: true },
-  { href: "/admin/questoes", rotulo: "Questões" },
+  { href: "/admin/concursos", rotulo: "Concursos e simulados" },
+  { href: "/admin/questoes", rotulo: "Banco de questões" },
   { href: "/admin/disciplinas", rotulo: "Disciplinas e assuntos" },
-  { href: "/admin/provas", rotulo: "Provas" },
   { href: "/admin/bancas", rotulo: "Bancas" },
   { href: "/admin/orgaos", rotulo: "Órgãos" },
 ];

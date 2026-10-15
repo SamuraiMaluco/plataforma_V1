@@ -9,7 +9,7 @@ type Props = {
   gabarito: "" | "C" | "E";
   disciplina?: string;
   assuntos: string[];
-  prova?: string;
+  origem: string;
 };
 
 /**
@@ -29,8 +29,7 @@ export function PreviaQuestao(p: Props) {
     <Cartao className="p-5 sm:p-7">
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[13px] text-secundario">
         <span>
-          <strong className="font-semibold text-tinta">{p.numero ? `Q ${p.numero}` : "Q nova"}</strong> ·{" "}
-          {p.prova ?? "Inédita"}
+          <strong className="font-semibold text-tinta">{p.numero ? `Q ${p.numero}` : "Q nova"}</strong> · {p.origem}
         </span>
         <span>{[p.disciplina, ...p.assuntos].filter(Boolean).join(" › ") || "Sem disciplina"}</span>
       </div>

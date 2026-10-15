@@ -1,32 +1,27 @@
 import "server-only";
 import { prisma } from "@app/db";
 import { achatar, montarArvore } from "@/lib/arvore";
-import { rotuloProva } from "@/lib/rotulos";
+import { rotuloOrgao } from "@/lib/rotulos";
 import { exigirAdmin } from "@/lib/sessao";
 
 export type OpcoesEditor = {
   disciplinas: { id: string; nome: string; assuntos: { id: string; nome: string; nivel: number }[] }[];
-  provas: { id: string; rotulo: string }[];
+  bancas: { id: string; rotulo: string; sigla: string }[];
+  orgaos: { id: string; rotulo: string; sigla: string }[];
 };
 
-/** Listas que o editor de questão precisa: disciplinas com a árvore de assuntos e provas. */
+/** Listas que o editor de questão precisa: disciplinas com a árvore de assuntos, bancas e órgãos. */
 export async function carregarOpcoes(): Promise<OpcoesEditor> {
   await exigirAdmin();
-  const [disciplinas, provas] = await Promise.all([
+  const [disciplinas, bancas, orgaos] = await Promise.all([
     prisma.disciplina.findMany({
       orderBy: { nome: "asc" },
       select: { id: true, nome: true, assuntos: { select: { id: true, nome: true, paiId: true } } },
     }),
-    prisma.prova.findMany({
-      orderBy: [{ ano: "desc" }, { cargo: "asc" }],
-      select: {
-        id: true,
-        ano: true,
-        cargo: true,
-        escolaridade: true,
-        banca: { select: { sigla: true } },
-        orgao: { select: { sigla: true, uf: true } },
-      },
+    prisma.banca.findMany({ orderBy: { sigla: "asc" }, select: { id: true, sigla: true, nome: true } }),
+    prisma.orgao.findMany({
+      orderBy: [{ sigla: "asc" }, { uf: "asc" }],
+      select: { id: true, sigla: true, nome: true, uf: true },
     }),
   ]);
   return {
@@ -35,6 +30,7 @@ export async function carregarOpcoes(): Promise<OpcoesEditor> {
       nome: d.nome,
       assuntos: achatar(montarArvore(d.assuntos)).map((a) => ({ id: a.id, nome: a.nome, nivel: a.nivel })),
     })),
-    provas: provas.map((p) => ({ id: p.id, rotulo: rotuloProva(p) })),
+    bancas: bancas.map((b) => ({ id: b.id, sigla: b.sigla, rotulo: `${b.sigla} · ${b.nome}` })),
+    orgaos: orgaos.map((o) => ({ id: o.id, sigla: rotuloOrgao(o), rotulo: `${rotuloOrgao(o)} · ${o.nome}` })),
   };
 }

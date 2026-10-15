@@ -7,13 +7,18 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 ## Fase atual
 
 - **Fase 0, Fundação** (feita): monorepo, Prisma + Postgres, Better Auth (cadastro, confirmação de e-mail, login, recuperação de senha), painel protegido, testes e CI. O deploy no Railway fica para depois.
-- **Fase 1, Conteúdo e painel admin** (feita): disciplinas, árvore de assuntos (3 níveis), bancas, órgãos, provas, lista de questões com filtros e editor com pré-visualização. Critério de pronto: 20 questões reais cadastradas pelo painel.
+- **Fase 1, Conteúdo e painel admin** (feita): disciplinas, árvore de assuntos (3 níveis), bancas, órgãos, banco de questões com filtros e editor com pré-visualização. Critério de pronto: 20 questões reais cadastradas pelo painel.
+- **Fase 1b, Concursos e simulados** (feita): a equipe cria o concurso (disciplinas do edital) e monta simulados com questões do banco, escolhendo uma a uma ou sorteando por disciplina/assunto. **Isto substitui o modelo de "prova" da planta**: a questão não pertence a prova nenhuma; banca, órgão e ano são só etiqueta de origem.
 
 Próxima: **fase 2, resolver questões** (lista com filtros para o aluno, correção no servidor, gabarito comentado). Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
 - Questões primeiro; aulas depois. Concursos de qualquer área.
+- **Banco de questões único, reaproveitável.** A mesma questão entra em simulados de concursos diferentes (`simulados_questoes`). Quem cria concurso, questão e simulado é **só a equipe (admin)**; aluno só consome.
+- **Concurso → simulados** hoje; **concurso → cursos → aulas → roteiros** depois (penduram no `Concurso`).
+- Aluno **assina a plataforma** (não compra concurso avulso): a assinatura dá acesso a todos os concursos publicados.
+- Só questão **publicada** entra em simulado; simulado publicado não fica vazio e suas questões não voltam a rascunho (anular pode).
 - Pagamento: **PagBank, API de Checkout**, vendendo **acesso por período** (30 ou 365 dias, Pix ou cartão), sem renovação automática na V1.
 - Visual: uma cor de foco (`#1F5FA8`), fundo oceano só na moldura e no menu, cartões brancos com raio de 10 px, Schibsted Grotesk na interface e Source Serif 4 no texto de questão. **Ícones só no menu.** Tokens em `apps/web/src/app/globals.css`.
 - Nome da plataforma ainda não escolhido: fica em `apps/web/src/lib/marca.ts`.
@@ -28,7 +33,7 @@ apps/web/src/
   app/(app)/     área logada: menu + painel
   app/api/auth/  rotas do Better Auth
   lib/auth.ts    configuração do Better Auth (servidor)
-  app/(app)/admin/  painel admin: cadastros, questões (editor + prévia), Server Actions
+  app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), cadastros, Server Actions
   lib/sessao.ts  exigirUsuario() / exigirAdmin() / exigirAdminNaAcao(): ÚNICO lugar que decide acesso
   lib/acao.ts    formato de resposta das Server Actions e tradução dos erros do banco
   proxy.ts       /painel: redireciona quem nem tem cookie. /admin: checagem completa (404 real)

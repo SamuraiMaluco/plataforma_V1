@@ -115,10 +115,10 @@ enum StatusQuestao {
   DESATUALIZADA // mudou a lei/norma: fica no histórico, fora das listas
 }
 
-enum Escolaridade {
-  FUNDAMENTAL
-  MEDIO
-  SUPERIOR
+// Concurso e simulado: rascunho só o admin vê; publicado aparece para o aluno.
+enum StatusPublicacao {
+  RASCUNHO
+  PUBLICADO
 }
 
 enum Esfera {
@@ -135,6 +135,7 @@ model Disciplina {
   atualizadaEm DateTime  @updatedAt
   assuntos     Assunto[]
   questoes     Questao[]
+  concursos    ConcursoDisciplina[]
 
   @@map("disciplinas")
 }
@@ -167,8 +168,8 @@ model Banca {
   nome         String
   sigla        String   @unique
   criadaEm     DateTime @default(now())
-  atualizadaEm DateTime @updatedAt
-  provas       Prova[]
+  atualizadaEm DateTime  @updatedAt
+  questoes     Questao[]
 
   @@map("bancas")
 }
@@ -181,32 +182,14 @@ model Orgao {
   // Ex.: "SP" para órgão estadual; vazio para federal.
   uf           String?  @db.Char(2)
   criadoEm     DateTime @default(now())
-  atualizadoEm DateTime @updatedAt
-  provas       Prova[]
+  atualizadoEm DateTime  @updatedAt
+  questoes     Questao[]
 
   // Mesma sigla pode existir em UFs diferentes (TJSP, TJRJ...), nunca repetida
   // na mesma esfera/UF. Órgão federal tem uf nulo: índice próprio.
   @@unique([sigla, esfera, uf])
   @@unique([sigla, esfera], where: { uf: null }, map: "orgaos_sigla_esfera_sem_uf_key")
   @@map("orgaos")
-}
-
-model Prova {
-  id           String       @id @default(uuid(7)) @db.Uuid
-  bancaId      String       @db.Uuid
-  banca        Banca        @relation(fields: [bancaId], references: [id], onDelete: Restrict)
-  orgaoId      String       @db.Uuid
-  orgao        Orgao        @relation(fields: [orgaoId], references: [id], onDelete: Restrict)
-  cargo        String
-  ano          Int          @db.SmallInt
-  escolaridade Escolaridade
-  criadaEm     DateTime     @default(now())
-  atualizadaEm DateTime     @updatedAt
-  questoes     Questao[]
-
-  @@unique([bancaId, orgaoId, cargo, ano])
-  @@index([ano])
-  @@map("provas")
 }
 
 model Questao {
@@ -219,9 +202,13 @@ model Questao {
   comentario   String?
   disciplinaId String           @db.Uuid
   disciplina   Disciplina       @relation(fields: [disciplinaId], references: [id], onDelete: Restrict)
-  // Questão inédita não tem prova.
-  provaId      String?          @db.Uuid
-  prova        Prova?           @relation(fields: [provaId], references: [id], onDelete: Restrict)
+  // Etiqueta de origem, toda opcional: questão inédita não tem nenhuma. A questão
+  // não pertence a prova nenhuma; quem junta questões é o simulado.
+  bancaId      String?          @db.Uuid
+  banca        Banca?           @relation(fields: [bancaId], references: [id], onDelete: Restrict)
+  orgaoId      String?          @db.Uuid
+  orgao        Orgao?           @relation(fields: [orgaoId], references: [id], onDelete: Restrict)
+  ano          Int?             @db.SmallInt
   // Para importação em lote no futuro: identifica a questão de origem e evita duplicar.
   codigoExterno String?         @unique
   criadoPorId  String
@@ -230,9 +217,11 @@ model Questao {
   atualizadaEm DateTime         @updatedAt
   alternativas Alternativa[]
   assuntos     QuestaoAssunto[]
+  simulados    SimuladoQuestao[]
 
   @@index([status, disciplinaId])
-  @@index([provaId])
+  @@index([bancaId])
+  @@index([orgaoId])
   @@map("questoes")
 }
 
@@ -261,4 +250,66 @@ model Alternativa {
   // Regra no banco: no máximo uma alternativa correta por questão.
   @@unique([questaoId], where: { correta: true }, map: "alternativas_uma_correta_key")
   @@map("alternativas")
+}
+
+// O concurso que a equipe prepara (ex.: "PF – Agente 2026"). Junta as disciplinas
+// do edital e os simulados. Depois: cursos e aulas também penduram aqui.
+model Concurso {
+  id           String               @id @default(uuid(7)) @db.Uuid
+  nome         String
+  slug         String               @unique
+  descricao    String?
+  status       StatusPublicacao     @default(RASCUNHO)
+  criadoEm     DateTime             @default(now())
+  atualizadoEm DateTime             @updatedAt
+  disciplinas  ConcursoDisciplina[]
+  simulados    Simulado[]
+
+  @@map("concursos")
+}
+
+// Disciplinas do edital, na ordem em que aparecem. Filtram o banco de questões
+// na hora de montar simulado.
+model ConcursoDisciplina {
+  concursoId   String     @db.Uuid
+  concurso     Concurso   @relation(fields: [concursoId], references: [id], onDelete: Cascade)
+  disciplinaId String     @db.Uuid
+  disciplina   Disciplina @relation(fields: [disciplinaId], references: [id], onDelete: Restrict)
+  ordem        Int        @db.SmallInt
+
+  @@id([concursoId, disciplinaId])
+  @@index([disciplinaId])
+  @@map("concursos_disciplinas")
+}
+
+model Simulado {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  concursoId   String            @db.Uuid
+  // Concurso com simulados não pode ser apagado sem antes tratar os simulados.
+  concurso     Concurso          @relation(fields: [concursoId], references: [id], onDelete: Restrict)
+  titulo       String
+  descricao    String?
+  // Vazio = sem tempo limite.
+  tempoMinutos Int?              @db.SmallInt
+  status       StatusPublicacao  @default(RASCUNHO)
+  criadoEm     DateTime          @default(now())
+  atualizadoEm DateTime          @updatedAt
+  questoes     SimuladoQuestao[]
+
+  @@unique([concursoId, titulo])
+  @@map("simulados")
+}
+
+// A mesma questão pode estar em vários simulados (de concursos diferentes, inclusive).
+model SimuladoQuestao {
+  simuladoId String   @db.Uuid
+  simulado   Simulado @relation(fields: [simuladoId], references: [id], onDelete: Cascade)
+  questaoId  String   @db.Uuid
+  // Questão em uso num simulado não pode ser apagada.
+  questao    Questao  @relation(fields: [questaoId], references: [id], onDelete: Restrict)
+  ordem      Int      @db.SmallInt
+
+  @@id([simuladoId, questaoId])
+  @@index([questaoId])
+  @@map("simulados_questoes")
 }

@@ -15,14 +15,14 @@ export default async function PaginaBancas() {
   await exigirAdmin();
   const bancas = await prisma.banca.findMany({
     orderBy: { sigla: "asc" },
-    select: { id: true, nome: true, sigla: true, _count: { select: { provas: true } } },
+    select: { id: true, nome: true, sigla: true, _count: { select: { questoes: true } } },
   });
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoSecao titulo="Bancas" descricao="Quem organiza a prova: Cebraspe, FGV, FCC, Vunesp…" />
+      <CabecalhoSecao titulo="Bancas" descricao="Etiqueta de origem da questão: Cebraspe, FGV, FCC, Vunesp…" />
       <Cartao>
         <PainelBancas
-          bancas={bancas.map((b) => ({ id: b.id, nome: b.nome, sigla: b.sigla, provas: b._count.provas }))}
+          bancas={bancas.map((b) => ({ id: b.id, nome: b.nome, sigla: b.sigla, questoes: b._count.questoes }))}
         />
       </Cartao>
     </div>

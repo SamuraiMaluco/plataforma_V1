@@ -14,7 +14,14 @@ import {
 import { Botao, Campo, Seletor } from "@/components/ui";
 import { apagarOrgao, salvarOrgao } from "../acoes-cadastros";
 
-type Orgao = { id: string; nome: string; sigla: string; esfera: (typeof ESFERAS)[number]; uf: string; provas: number };
+type Orgao = {
+  id: string;
+  nome: string;
+  sigla: string;
+  esfera: (typeof ESFERAS)[number];
+  uf: string;
+  questoes: number;
+};
 
 export function PainelOrgaos({ orgaos }: { orgaos: Orgao[] }) {
   const [editando, setEditando] = useState<Orgao | null>(null);
@@ -31,7 +38,7 @@ export function PainelOrgaos({ orgaos }: { orgaos: Orgao[] }) {
                 <th className="px-6 py-3 font-medium">Sigla</th>
                 <th className="px-6 py-3 font-medium">Nome</th>
                 <th className="px-6 py-3 font-medium">Esfera</th>
-                <th className="px-6 py-3 font-medium">Provas</th>
+                <th className="px-6 py-3 font-medium">Questões</th>
                 <th className="px-6 py-3" />
               </tr>
             </thead>
@@ -44,7 +51,7 @@ export function PainelOrgaos({ orgaos }: { orgaos: Orgao[] }) {
                     {ROTULO_ESFERA[o.esfera]}
                     {o.uf ? ` · ${o.uf}` : ""}
                   </td>
-                  <td className="px-6 py-3 tabular-nums text-secundario">{o.provas}</td>
+                  <td className="px-6 py-3 tabular-nums text-secundario">{o.questoes}</td>
                   <td className="px-4 py-2 text-right">
                     <div className="flex justify-end gap-1">
                       <BotaoTexto onClick={() => setEditando(o)}>Editar</BotaoTexto>

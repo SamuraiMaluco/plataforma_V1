@@ -12,21 +12,21 @@ export const metadata: Metadata = { title: "Administração" };
 export default async function VisaoGeral() {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
   await exigirAdmin();
-  const [porStatus, disciplinas, assuntos, provas, bancas, orgaos] = await Promise.all([
+  const [porStatus, disciplinas, assuntos, concursos, simulados, simuladosPublicados] = await Promise.all([
     prisma.questao.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.disciplina.count(),
     prisma.assunto.count(),
-    prisma.prova.count(),
-    prisma.banca.count(),
-    prisma.orgao.count(),
+    prisma.concurso.count(),
+    prisma.simulado.count(),
+    prisma.simulado.count({ where: { status: "PUBLICADO" } }),
   ]);
   const contar = (s: string) => porStatus.find((g) => g.status === s)?._count._all ?? 0;
   const total = porStatus.reduce((soma, g) => soma + g._count._all, 0);
 
   const numeros = [
     { rotulo: "Questões publicadas", valor: contar("PUBLICADA"), apoio: `${contar("RASCUNHO")} em rascunho` },
+    { rotulo: "Concursos", valor: concursos, apoio: `${simulados} simulados, ${simuladosPublicados} publicados` },
     { rotulo: "Disciplinas", valor: disciplinas, apoio: `${assuntos} assuntos` },
-    { rotulo: "Provas", valor: provas, apoio: `${bancas} bancas, ${orgaos} órgãos` },
   ];
 
   return (
@@ -68,26 +68,18 @@ export default async function VisaoGeral() {
               .
             </li>
             <li>
-              Se a questão veio de uma prova, cadastre{" "}
-              <Link href="/admin/bancas" className="font-medium text-foco">
-                a banca
+              Monte o{" "}
+              <Link href="/admin/questoes/nova" className="font-medium text-foco">
+                banco de questões
               </Link>
-              ,{" "}
-              <Link href="/admin/orgaos" className="font-medium text-foco">
-                o órgão
-              </Link>{" "}
-              e{" "}
-              <Link href="/admin/provas" className="font-medium text-foco">
-                a prova
-              </Link>
-              .
+              . Banca, órgão e ano são opcionais, só para dizer de onde a questão veio.
             </li>
             <li>
-              Crie a{" "}
-              <Link href="/admin/questoes/nova" className="font-medium text-foco">
-                primeira questão
-              </Link>
-              . Questão inédita não precisa de prova.
+              Crie um{" "}
+              <Link href="/admin/concursos" className="font-medium text-foco">
+                concurso
+              </Link>{" "}
+              e monte os simulados dele com questões do banco.
             </li>
           </ol>
         </Cartao>

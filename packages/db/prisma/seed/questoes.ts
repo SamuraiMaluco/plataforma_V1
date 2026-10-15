@@ -1,5 +1,5 @@
 // 20 questões de TESTE, escritas para este projeto (nada copiado de provas reais).
-// Banca, órgão e prova são fictícios. Servem para testar as telas do aluno.
+// Banca, órgão e concurso são fictícios. Servem para testar as telas do aluno.
 //
 // `assunto` é o caminho na árvore: ["Sintaxe", "Crase"] cria "Sintaxe" e,
 // dentro dele, "Crase".
@@ -17,7 +17,12 @@ export type QuestaoSemente = {
 
 export const BANCA = { sigla: "EXEMPLO", nome: "Banca Exemplo (dados de teste)" };
 export const ORGAO = { sigla: "OEX", nome: "Órgão Exemplo (dados de teste)", esfera: "FEDERAL" as const };
-export const PROVA = { cargo: "Cargo de Teste", ano: 2026, escolaridade: "SUPERIOR" as const };
+export const ANO = 2026;
+export const CONCURSO = {
+  nome: "Concurso Exemplo (dados de teste)",
+  descricao: "Concurso fictício para testar o painel. Pode apagar quando cadastrar os de verdade.",
+};
+export const SIMULADO = { titulo: "Simulado de teste", tempoMinutos: 60 };
 
 export const QUESTOES: QuestaoSemente[] = [
   // --- Língua Portuguesa -----------------------------------------------------

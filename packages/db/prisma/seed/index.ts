@@ -1,4 +1,5 @@
-// Popula o banco com dados de TESTE: uma banca, um órgão, uma prova e 20 questões.
+// Popula o banco com dados de TESTE: 20 questões (com banca e órgão fictícios na origem)
+// e um concurso de exemplo com um simulado publicado usando todas elas.
 // Pode rodar quantas vezes quiser: atualiza em vez de duplicar (usa codigoExterno).
 //
 //   pnpm db:seed
@@ -8,7 +9,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { alternativasParaGravar, questaoSchema, slugificar } from "@app/validators";
-import { BANCA, ORGAO, PROVA, QUESTOES } from "./questoes";
+import { ANO, BANCA, CONCURSO, ORGAO, QUESTOES, SIMULADO } from "./questoes";
 
 const env = path.resolve(import.meta.dirname, "../../../../.env");
 if (existsSync(env)) process.loadEnvFile(env);
@@ -46,12 +47,7 @@ async function principal() {
   const orgao =
     (await prisma.orgao.findFirst({ where: { sigla: ORGAO.sigla, esfera: ORGAO.esfera, uf: null } })) ??
     (await prisma.orgao.create({ data: ORGAO }));
-  const prova = await prisma.prova.upsert({
-    where: { bancaId_orgaoId_cargo_ano: { bancaId: banca.id, orgaoId: orgao.id, cargo: PROVA.cargo, ano: PROVA.ano } },
-    update: { escolaridade: PROVA.escolaridade },
-    create: { ...PROVA, bancaId: banca.id, orgaoId: orgao.id },
-  });
-
+  const ids: string[] = [];
   let criadas = 0;
   let atualizadas = 0;
   for (const s of QUESTOES) {
@@ -81,7 +77,9 @@ async function principal() {
       comentario: s.comentario,
       disciplinaId: disciplina.id,
       assuntoIds: [assuntoId],
-      provaId: prova.id,
+      bancaId: banca.id,
+      orgaoId: orgao.id,
+      ano: ANO,
     });
 
     const dados = {
@@ -90,11 +88,13 @@ async function principal() {
       enunciado: q.enunciado,
       comentario: q.comentario ?? null,
       disciplinaId: q.disciplinaId,
-      provaId: prova.id,
+      bancaId: banca.id,
+      orgaoId: orgao.id,
+      ano: ANO,
     };
     const alternativas = alternativasParaGravar(q);
 
-    await prisma.$transaction(async (tx) => {
+    const questaoId = await prisma.$transaction(async (tx) => {
       const existente = await tx.questao.findUnique({ where: { codigoExterno: s.codigo }, select: { id: true } });
       if (existente) {
         await tx.alternativa.deleteMany({ where: { questaoId: existente.id } });
@@ -104,23 +104,58 @@ async function principal() {
           data: { ...dados, alternativas: { create: alternativas }, assuntos: { create: [{ assuntoId }] } },
         });
         atualizadas++;
-      } else {
-        await tx.questao.create({
-          data: {
-            ...dados,
-            codigoExterno: s.codigo,
-            criadoPorId: admin.id,
-            alternativas: { create: alternativas },
-            assuntos: { create: [{ assuntoId }] },
-          },
-        });
-        criadas++;
+        return existente.id;
       }
+      const nova = await tx.questao.create({
+        data: {
+          ...dados,
+          codigoExterno: s.codigo,
+          criadoPorId: admin.id,
+          alternativas: { create: alternativas },
+          assuntos: { create: [{ assuntoId }] },
+        },
+        select: { id: true },
+      });
+      criadas++;
+      return nova.id;
     });
+    ids.push(questaoId);
   }
 
-  console.info(`Prova de teste: ${BANCA.sigla} · ${ORGAO.sigla} · ${PROVA.ano} · ${PROVA.cargo}`);
-  console.info(`Questões: ${criadas} criadas, ${atualizadas} atualizadas.`);
+  // Concurso com as disciplinas das questões, na ordem em que aparecem.
+  const disciplinaIds = [
+    ...new Set(
+      (await prisma.questao.findMany({ where: { id: { in: ids } }, select: { id: true, disciplinaId: true } }))
+        .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+        .map((q) => q.disciplinaId),
+    ),
+  ];
+  const concurso = await prisma.$transaction(async (tx) => {
+    const c = await tx.concurso.upsert({
+      where: { slug: slugificar(CONCURSO.nome) },
+      update: { descricao: CONCURSO.descricao, status: "PUBLICADO" },
+      create: { ...CONCURSO, slug: slugificar(CONCURSO.nome), status: "PUBLICADO" },
+    });
+    await tx.concursoDisciplina.deleteMany({ where: { concursoId: c.id } });
+    await tx.concursoDisciplina.createMany({
+      data: disciplinaIds.map((disciplinaId, ordem) => ({ concursoId: c.id, disciplinaId, ordem })),
+    });
+    const s = await tx.simulado.upsert({
+      where: { concursoId_titulo: { concursoId: c.id, titulo: SIMULADO.titulo } },
+      update: { tempoMinutos: SIMULADO.tempoMinutos, status: "PUBLICADO" },
+      create: { ...SIMULADO, concursoId: c.id, status: "PUBLICADO" },
+    });
+    await tx.simuladoQuestao.deleteMany({ where: { simuladoId: s.id } });
+    await tx.simuladoQuestao.createMany({
+      data: ids.map((questaoId, ordem) => ({ simuladoId: s.id, questaoId, ordem })),
+    });
+    return c;
+  });
+
+  console.info(
+    `Questões: ${criadas} criadas, ${atualizadas} atualizadas (origem ${BANCA.sigla} · ${ORGAO.sigla} · ${ANO}).`,
+  );
+  console.info(`Concurso "${concurso.nome}" com o simulado "${SIMULADO.titulo}" (${ids.length} questões).`);
 }
 
 try {

@@ -1,15 +1,15 @@
-import type { ROTULO_ESCOLARIDADE } from "@app/validators";
-
-type ProvaParaRotulo = {
-  ano: number;
-  cargo: string;
-  escolaridade: keyof typeof ROTULO_ESCOLARIDADE;
-  banca: { sigla: string };
-  orgao: { sigla: string; uf: string | null };
+type OrigemParaRotulo = {
+  banca: { sigla: string } | null;
+  orgao: { sigla: string; uf: string | null } | null;
+  ano: number | null;
 };
 
-/** "FGV · TJ-SP · 2024 · Analista Judiciário" */
-export function rotuloProva(p: ProvaParaRotulo): string {
-  const orgao = p.orgao.uf ? `${p.orgao.sigla}-${p.orgao.uf}` : p.orgao.sigla;
-  return `${p.banca.sigla} · ${orgao} · ${p.ano} · ${p.cargo}`;
+export function rotuloOrgao(o: { sigla: string; uf: string | null }): string {
+  return o.uf ? `${o.sigla}-${o.uf}` : o.sigla;
+}
+
+/** "FGV · TJ-SP · 2024", ou "Inédita" quando a questão não tem origem. */
+export function rotuloOrigem(q: OrigemParaRotulo): string {
+  const partes = [q.banca?.sigla, q.orgao ? rotuloOrgao(q.orgao) : null, q.ano].filter(Boolean);
+  return partes.length > 0 ? partes.join(" · ") : "Inédita";
 }

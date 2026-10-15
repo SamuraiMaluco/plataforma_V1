@@ -15,11 +15,14 @@ export default async function PaginaOrgaos() {
   await exigirAdmin();
   const orgaos = await prisma.orgao.findMany({
     orderBy: [{ esfera: "asc" }, { sigla: "asc" }, { uf: "asc" }],
-    select: { id: true, nome: true, sigla: true, esfera: true, uf: true, _count: { select: { provas: true } } },
+    select: { id: true, nome: true, sigla: true, esfera: true, uf: true, _count: { select: { questoes: true } } },
   });
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoSecao titulo="Órgãos" descricao="Para quem é o concurso. Órgão estadual e municipal levam a UF." />
+      <CabecalhoSecao
+        titulo="Órgãos"
+        descricao="Etiqueta de origem da questão. Órgão estadual e municipal levam a UF."
+      />
       <Cartao>
         <PainelOrgaos
           orgaos={orgaos.map((o) => ({
@@ -28,7 +31,7 @@ export default async function PaginaOrgaos() {
             sigla: o.sigla,
             esfera: o.esfera,
             uf: o.uf ?? "",
-            provas: o._count.provas,
+            questoes: o._count.questoes,
           }))}
         />
       </Cartao>

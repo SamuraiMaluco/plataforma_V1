@@ -46,9 +46,9 @@ export const UFS = [
 ] as const;
 
 export const ESFERAS = ["FEDERAL", "ESTADUAL", "MUNICIPAL"] as const;
-export const ESCOLARIDADES = ["FUNDAMENTAL", "MEDIO", "SUPERIOR"] as const;
 export const TIPOS_QUESTAO = ["MULTIPLA_ESCOLHA", "CERTO_ERRADO"] as const;
 export const STATUS_QUESTAO = ["RASCUNHO", "PUBLICADA", "ANULADA", "DESATUALIZADA"] as const;
+export const STATUS_PUBLICACAO = ["RASCUNHO", "PUBLICADO"] as const;
 export const LETRAS = ["A", "B", "C", "D", "E"] as const;
 
 export const ROTULO_ESFERA: Record<(typeof ESFERAS)[number], string> = {
@@ -56,14 +56,13 @@ export const ROTULO_ESFERA: Record<(typeof ESFERAS)[number], string> = {
   ESTADUAL: "Estadual",
   MUNICIPAL: "Municipal",
 };
-export const ROTULO_ESCOLARIDADE: Record<(typeof ESCOLARIDADES)[number], string> = {
-  FUNDAMENTAL: "Fundamental",
-  MEDIO: "Médio",
-  SUPERIOR: "Superior",
-};
 export const ROTULO_TIPO: Record<(typeof TIPOS_QUESTAO)[number], string> = {
   MULTIPLA_ESCOLHA: "Múltipla escolha",
   CERTO_ERRADO: "Certo ou errado",
+};
+export const ROTULO_PUBLICACAO: Record<(typeof STATUS_PUBLICACAO)[number], string> = {
+  RASCUNHO: "Rascunho",
+  PUBLICADO: "Publicado",
 };
 export const ROTULO_STATUS: Record<(typeof STATUS_QUESTAO)[number], string> = {
   RASCUNHO: "Rascunho",
@@ -104,12 +103,61 @@ export const orgaoSchema = z
     }
   });
 
-export const provaSchema = z.object({
-  bancaId: id,
-  orgaoId: id,
-  cargo: texto(2, 150, "o cargo"),
-  ano: z.coerce.number("Informe o ano.").int("Ano inválido.").min(1980, "Ano inválido.").max(2100, "Ano inválido."),
-  escolaridade: z.enum(ESCOLARIDADES, "Escolha a escolaridade."),
+const ano = z.coerce
+  .number("Informe o ano.")
+  .int("Ano inválido.")
+  .min(1980, "Ano inválido.")
+  .max(2100, "Ano inválido.");
+
+// --- Concurso e simulado -----------------------------------------------------
+
+export const concursoSchema = z.object({
+  nome: texto(3, 120, "o nome"),
+  descricao: z.string().trim().max(2000, "A descrição pode ter no máximo 2000 caracteres.").optional(),
+  status: z.enum(STATUS_PUBLICACAO).default("RASCUNHO"),
+  // As disciplinas do edital, na ordem. Filtram o banco na hora de montar simulado.
+  disciplinaIds: z
+    .array(id)
+    .min(1, "Escolha pelo menos uma disciplina.")
+    .max(40, "Use no máximo 40 disciplinas.")
+    .refine((ids) => new Set(ids).size === ids.length, "Disciplina repetida."),
+});
+
+export const simuladoSchema = z.object({
+  concursoId: id,
+  titulo: texto(3, 120, "o título"),
+  descricao: z.string().trim().max(2000, "A descrição pode ter no máximo 2000 caracteres.").optional(),
+  // Vazio = sem tempo limite.
+  tempoMinutos: z.coerce
+    .number("Tempo inválido.")
+    .int("Tempo inválido.")
+    .min(5, "Mínimo de 5 minutos.")
+    .max(600, "Máximo de 600 minutos.")
+    .optional(),
+});
+
+export const MAX_QUESTOES_SIMULADO = 200;
+
+/** "Gerar por regra": quantas questões sortear de cada disciplina (e, se quiser, de um assunto). */
+export const regraSimuladoSchema = z.object({
+  itens: z
+    .array(
+      z.object({
+        disciplinaId: id,
+        assuntoId: id.optional(),
+        quantidade: z.coerce
+          .number()
+          .int("Quantidade inválida.")
+          .min(0, "Quantidade inválida.")
+          .max(100, "No máximo 100."),
+      }),
+    )
+    .min(1)
+    .refine((itens) => itens.some((i) => i.quantidade > 0), "Peça pelo menos uma questão.")
+    .refine(
+      (itens) => itens.reduce((t, i) => t + i.quantidade, 0) <= MAX_QUESTOES_SIMULADO,
+      `Um simulado tem no máximo ${MAX_QUESTOES_SIMULADO} questões.`,
+    ),
 });
 
 // --- Questão -----------------------------------------------------------------
@@ -126,7 +174,10 @@ const camposComuns = {
   comentario: z.string().trim().max(20000, "O comentário pode ter no máximo 20000 caracteres.").optional(),
   disciplinaId: id,
   assuntoIds: z.array(id).max(10, "Use no máximo 10 assuntos.").default([]),
-  provaId: id.optional(),
+  // Etiqueta de origem (de onde a questão veio). Tudo opcional: inédita não tem.
+  bancaId: id.optional(),
+  orgaoId: id.optional(),
+  ano: ano.optional(),
 };
 
 export const questaoSchema = z
