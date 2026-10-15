@@ -16,6 +16,8 @@ export default defineConfig({
     // Sem DIRECT_URL, usa DATABASE_URL.
     // `generate` não precisa de banco, por isso não usamos env(): ele quebraria
     // o `generate` na CI sem as variáveis.
-    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? "",
+    // `||` e não `??`: no .env, `DIRECT_URL=` vazio chega como "" (não undefined),
+    // e com `??` a migração tentava conectar num endereço em branco.
+    url: process.env.DIRECT_URL || process.env.DATABASE_URL || "",
   },
 });
