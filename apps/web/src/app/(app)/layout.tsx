@@ -1,0 +1,60 @@
+import Link from "next/link";
+import { type ReactNode, Suspense } from "react";
+import { Marca } from "@/components/ui";
+import { exigirUsuario } from "@/lib/sessao";
+import { BotaoSair } from "./botao-sair";
+import { ItemMenu } from "./item-menu";
+
+// Moldura da área logada: menu sobre o fundo oceano e o conteúdo num painel
+// claro por cima. No celular o menu vai para cima e o painel embaixo.
+export default function LayoutApp({ children }: { children: ReactNode }) {
+  return (
+    <div className="fundo-oceano min-h-screen">
+      <div className="flex min-h-screen flex-wrap gap-3 p-3">
+        <nav aria-label="Navegação principal" className="flex flex-[1_1_208px] flex-col gap-8 px-3 py-5 text-white">
+          <Link href="/painel" aria-label="Início" className="self-start rounded-lg px-2">
+            <Marca claro />
+          </Link>
+
+          <ul className="flex flex-col gap-0.5">
+            <ItemMenu href="/painel" icone="inicio">
+              Início
+            </ItemMenu>
+            <ItemMenu icone="questoes">Questões</ItemMenu>
+            <ItemMenu icone="simulados">Simulados</ItemMenu>
+            <ItemMenu icone="cadernos">Cadernos</ItemMenu>
+            <ItemMenu icone="desempenho">Desempenho</ItemMenu>
+          </ul>
+
+          <div className="mt-auto">
+            <Suspense fallback={<div className="h-10" />}>
+              <UsuarioNoMenu />
+            </Suspense>
+          </div>
+        </nav>
+
+        <main className="min-w-0 flex-[999_1_560px] rounded-2xl bg-superficie px-[clamp(20px,4vw,48px)] py-10 shadow-painel">
+          <div className="mx-auto max-w-[1120px]">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+async function UsuarioNoMenu() {
+  const usuario = await exigirUsuario();
+  return (
+    <div className="flex items-center gap-2.5 px-2">
+      <span
+        aria-hidden="true"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/18 text-[13px] font-semibold"
+      >
+        {usuario.nome.trim().charAt(0).toUpperCase()}
+      </span>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-sm font-semibold">{usuario.nome}</span>
+        <BotaoSair />
+      </span>
+    </div>
+  );
+}

@@ -1,0 +1,96 @@
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
+import { INICIAL_APP, NOME_APP } from "@/lib/marca";
+
+// Peças visuais básicas. Regra da casa: um botão primário por área da tela;
+// o resto é secundário ou texto.
+
+const base =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 font-semibold transition disabled:cursor-not-allowed disabled:opacity-55";
+const variantes = {
+  primario: "bg-foco text-white shadow-[0_1px_2px_rgb(15_27_45/0.18)] hover:bg-foco-escuro",
+  secundario: "border border-borda-forte bg-cartao text-tinta hover:bg-[#eef2f7]",
+  texto: "px-3 font-medium text-foco hover:bg-[#eef2f7]",
+} as const;
+type Variante = keyof typeof variantes;
+
+export function Botao({
+  variante = "primario",
+  className = "",
+  ...props
+}: ComponentProps<"button"> & { variante?: Variante }) {
+  return <button className={`${base} ${variantes[variante]} ${className}`} {...props} />;
+}
+
+export function BotaoLink({
+  variante = "primario",
+  className = "",
+  ...props
+}: ComponentProps<typeof Link> & { variante?: Variante }) {
+  return <Link className={`${base} ${variantes[variante]} ${className}`} {...props} />;
+}
+
+export function Cartao({ className = "", ...props }: ComponentProps<"div">) {
+  return <div className={`rounded-cartao border border-borda bg-cartao shadow-cartao ${className}`} {...props} />;
+}
+
+export function Campo({
+  rotulo,
+  erro,
+  dica,
+  id,
+  ...props
+}: ComponentProps<"input"> & { rotulo: string; erro?: string; dica?: string; id: string }) {
+  const idAjuda = erro ? `${id}-erro` : dica ? `${id}-dica` : undefined;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {rotulo}
+      </label>
+      <input
+        id={id}
+        aria-invalid={erro ? true : undefined}
+        aria-describedby={idAjuda}
+        className={`min-h-11 rounded-lg border bg-cartao px-3 text-[15px] outline-none transition placeholder:text-secundario/70 focus:border-foco focus:ring-2 focus:ring-foco/20 ${
+          erro ? "border-erro" : "border-borda-forte"
+        }`}
+        {...props}
+      />
+      {erro ? (
+        <p id={`${id}-erro`} className="text-sm text-erro">
+          {erro}
+        </p>
+      ) : dica ? (
+        <p id={`${id}-dica`} className="text-sm text-secundario">
+          {dica}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Aviso({ tipo, children }: { tipo: "erro" | "sucesso"; children: ReactNode }) {
+  const estilo =
+    tipo === "erro" ? "border-erro/30 bg-erro-claro text-erro" : "border-acerto/30 bg-acerto-claro text-acerto";
+  return (
+    <div role={tipo === "erro" ? "alert" : "status"} className={`rounded-lg border px-4 py-3 text-sm ${estilo}`}>
+      {children}
+    </div>
+  );
+}
+
+export function Marca({ claro = false }: { claro?: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span
+        aria-hidden="true"
+        className={`flex size-[30px] items-center justify-center rounded-lg text-[15px] font-bold ${
+          claro ? "bg-white text-oceano" : "bg-oceano text-white"
+        }`}
+      >
+        {INICIAL_APP}
+      </span>
+      <span className="text-base font-semibold tracking-[-0.01em]">{NOME_APP}</span>
+    </span>
+  );
+}

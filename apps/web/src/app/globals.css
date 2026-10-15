@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/*
+ * Fundamentos visuais (ver canvas "Direção visual"):
+ * uma cor de foco, fundo oceano só na moldura, cartões brancos,
+ * Schibsted Grotesk na interface e Source Serif 4 no texto de prova.
+ */
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+
+  --color-oceano: #0f3360;
+  --color-superficie: #f5f7fa;
+  --color-cartao: #ffffff;
+  --color-borda: #e3e8ef;
+  --color-borda-forte: #d5dce5;
+  --color-trilho: #e8edf3;
+  --color-tinta: #0f1b2d;
+  --color-secundario: #5b6878;
+  --color-foco: #1f5fa8;
+  --color-foco-escuro: #174a84;
+  --color-foco-claro: #eaf1fa;
+  --color-acerto: #1e7a4c;
+  --color-acerto-claro: #eef7f2;
+  --color-erro: #b3261e;
+  --color-erro-claro: #fbefee;
+
+  --radius-cartao: 10px;
+  --shadow-cartao: 0 1px 2px rgb(15 27 45 / 0.05), 0 6px 16px -8px rgb(15 27 45 / 0.12);
+  --shadow-painel: 0 1px 2px rgb(6 18 38 / 0.25), 0 16px 48px rgb(6 18 38 / 0.3);
+  --shadow-flutuante: 0 1px 2px rgb(6 18 38 / 0.2), 0 16px 40px -12px rgb(6 18 38 / 0.35);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-superficie);
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fundo oceano: gradientes suaves + granulado. Usado na moldura e no menu. */
+.fundo-oceano {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--color-oceano);
+  background-image:
+    radial-gradient(60% 50% at 12% 0%, rgb(127 198 230 / 0.35) 0%, rgb(127 198 230 / 0) 70%),
+    radial-gradient(70% 60% at 92% 100%, rgb(46 124 192 / 0.55) 0%, rgb(46 124 192 / 0) 70%),
+    radial-gradient(50% 40% at 0% 88%, rgb(46 124 192 / 0.35) 0%, rgb(46 124 192 / 0) 70%);
+}
+
+.fundo-oceano::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.18;
+  mix-blend-mode: overlay;
+  background-image: url("/grao.svg");
+  background-size: 160px 160px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+.fundo-oceano :focus-visible {
+  outline-color: #ffffff;
+}

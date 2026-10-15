@@ -1,0 +1,102 @@
+# plataforma_V1
+
+Plataforma de estudos para concursos: banco de questões, gabarito comentado e desempenho por assunto.
+
+**Fase atual: 0, Fundação.** Cadastro, confirmação de e-mail, login, recuperação de senha e painel protegido, com testes e CI. As próximas fases estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
+
+## Stack
+
+| Camada | Ferramenta |
+| --- | --- |
+| Web | Next.js 16 (App Router, Cache Components) + React 19 |
+| Visual | Tailwind CSS 4, fontes Schibsted Grotesk e Source Serif 4 |
+| Banco | PostgreSQL (Neon) + Prisma 7 com adapter `pg` |
+| Login | Better Auth (e-mail e senha, verificação, recuperação) |
+| E-mail | Resend |
+| Validação | Zod (mesmos schemas no navegador e nos testes) |
+| Testes | Vitest + Playwright |
+| Qualidade | Biome, TypeScript estrito, GitHub Actions, Gitleaks |
+| Monorepo | pnpm workspaces + Turborepo |
+
+```text
+apps/web/            Next.js: telas, rotas de auth, proxy
+packages/db/         schema.prisma, migrações, cliente Prisma
+packages/validators/ schemas Zod e seus testes
+```
+
+## Rodar no seu computador (Windows / PowerShell)
+
+### 1. Instale uma vez
+
+- **Node.js 22 LTS**: https://nodejs.org
+- **pnpm**: no PowerShell, rode `corepack enable` (se pedir permissão, abra o PowerShell como administrador).
+- **Git**: https://git-scm.com
+
+### 2. Banco de dados
+
+O mais simples no Windows é usar um **branch de desenvolvimento no Neon** em vez de instalar Postgres:
+
+1. No painel do Neon, crie um projeto (ou use um existente) e crie um branch chamado `dev`.
+2. Em **Connect**, copie a string **com** pooling (vai em `DATABASE_URL`) e a string **sem** pooling (vai em `DIRECT_URL`).
+
+### 3. Configure e suba
+
+```powershell
+cd plataforma_V1
+pnpm install
+Copy-Item .env.example .env
+code .env    # preencha DATABASE_URL, DIRECT_URL e BETTER_AUTH_SECRET
+```
+
+Para gerar o `BETTER_AUTH_SECRET`:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Depois crie as tabelas e suba o app:
+
+```powershell
+pnpm db:deploy
+pnpm dev
+```
+
+Abra http://localhost:3000. Sem `RESEND_API_KEY`, o e-mail de confirmação aparece **no terminal** do `pnpm dev`, com o link para clicar.
+
+## Comandos
+
+| Comando | O que faz |
+| --- | --- |
+| `pnpm dev` | Sobe o app em modo desenvolvimento |
+| `pnpm lint` | Biome: lint e formatação (use `pnpm format` para corrigir) |
+| `pnpm typecheck` | TypeScript em todos os pacotes |
+| `pnpm test` | Testes unitários (Vitest) |
+| `pnpm e2e` | Testes no navegador (Playwright). Na primeira vez: `pnpm --filter web exec playwright install chromium` |
+| `pnpm build` | Build de produção |
+| `pnpm db:migrate` | Cria uma migração nova a partir do schema (desenvolvimento) |
+| `pnpm db:deploy` | Aplica as migrações pendentes |
+| `pnpm db:studio` | Abre o Prisma Studio para ver os dados |
+
+## Tornar alguém administrador
+
+O papel nunca vem do formulário de cadastro. Para promover uma conta, rode no SQL Editor do Neon:
+
+```sql
+UPDATE usuarios SET papel = 'ADMIN' WHERE email = 'seu-email@exemplo.com';
+```
+
+## Deploy (Vercel + Neon)
+
+1. **Banco de produção:** no Neon, use o branch principal (`main`). Com as strings dele no `.env`, rode `pnpm db:deploy` uma vez. Repita a cada nova migração, antes do deploy.
+2. **Vercel:** importe o repositório e configure:
+   - **Root Directory:** `apps/web`
+   - **Build Command:** `cd ../.. && pnpm turbo run build --filter=web`
+   - **Install Command:** deixe o padrão
+3. **Variáveis de ambiente** (Settings › Environment Variables): `DATABASE_URL` (pooled do branch `main`), `BETTER_AUTH_SECRET` (um novo, diferente do local), `BETTER_AUTH_URL` (o endereço `https://…vercel.app`), `RESEND_API_KEY` e `EMAIL_FROM`.
+4. **Resend:** sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta Resend. Dá para testar a produção com o seu e-mail; para alunos reais, verifique um domínio.
+
+A fase 0 está pronta quando cadastro, confirmação e login funcionam no endereço da Vercel e a CI está verde.
+
+## Regras do projeto
+
+Estão em [CLAUDE.md](./CLAUDE.md). As principais: segredo só em variável de ambiente, migração aplicada nunca é editada, toda tela tem os estados de carregando, vazio e erro, e nada de dado inventado na tela.

@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Pacotes com script de instalação que confiamos para rodar.
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - esbuild
+  - prisma
+  - sharp
+ignoredBuiltDependencies:
+  - unrs-resolver

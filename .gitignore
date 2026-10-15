@@ -1,0 +1,33 @@
+# Dependências
+node_modules/
+
+# Segredos: nunca no git. Use .env.example como modelo.
+.env
+.env.*
+!.env.example
+
+# Build e cache
+.next/
+out/
+dist/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma: cliente gerado
+packages/db/src/generated/
+
+# Testes
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Vercel
+.vercel/
+
+# Sistema e editor
+.DS_Store
+Thumbs.db
+.idea/
+*.pem

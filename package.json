@@ -1,0 +1,26 @@
+{
+  "name": "plataforma_v1",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "e2e": "pnpm --filter web e2e",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "db:generate": "pnpm --filter @app/db generate",
+    "db:migrate": "pnpm --filter @app/db migrate:dev",
+    "db:deploy": "pnpm --filter @app/db migrate:deploy",
+    "db:studio": "pnpm --filter @app/db studio"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.15",
+    "turbo": "2.11.8",
+    "typescript": "5.9.3"
+  }
+}
