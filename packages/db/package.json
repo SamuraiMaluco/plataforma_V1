@@ -13,7 +13,7 @@
     "studio": "prisma studio",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "seed": "tsx prisma/seed/index.ts"
+    "seed": "prisma generate && tsx prisma/seed/index.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
