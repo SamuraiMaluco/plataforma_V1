@@ -2,7 +2,7 @@
 
 Plataforma de estudos para concursos: banco de questões, gabarito comentado e desempenho por assunto.
 
-**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) e 1 (painel admin: concursos e simulados montados com questões do banco, banco de questões reaproveitável com editor e pré-visualização, disciplinas e assuntos, bancas e órgãos como etiqueta de origem). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
+**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) 1 (painel admin: concursos e simulados montados com questões do banco, banco de questões reaproveitável com editor e pré-visualização, disciplinas e assuntos, bancas e órgãos como etiqueta de origem) e 2a (aluno resolve questões com filtros, correção no servidor, gabarito comentado e histórico). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
 
 ## Stack
 

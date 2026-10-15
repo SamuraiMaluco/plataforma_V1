@@ -51,3 +51,10 @@ export async function exigirAdminNaAcao(): Promise<UsuarioAtual> {
   if (usuario?.papel !== "ADMIN") throw new Error("Acesso negado.");
   return usuario;
 }
+
+/** Versão para Server Actions da área do aluno: sem sessão, lança erro (a tela mostra a mensagem). */
+export async function exigirUsuarioNaAcao(): Promise<UsuarioAtual> {
+  const usuario = await usuarioOpcional();
+  if (!usuario) throw new Error("Sessão expirada.");
+  return usuario;
+}

@@ -55,3 +55,37 @@ export async function tornarAdmin(email: string) {
 export function aceitarConfirmacao(page: Page) {
   page.once("dialog", (d) => d.accept());
 }
+
+/**
+ * Cria direto no banco uma disciplina com uma questão publicada (autor: o dono
+ * do e-mail). Mais rápido que passar pelo painel admin, que tem teste próprio.
+ */
+export async function criarQuestaoPublicada(
+  email: string,
+  dados: { enunciado: string; comentario: string; correta: "A" | "B" | "C" | "D" },
+): Promise<{ disciplinaId: string; questaoId: string }> {
+  const cliente = new Client({ connectionString: process.env.DATABASE_URL });
+  await cliente.connect();
+  try {
+    const sufixo = Math.random().toString(36).slice(2, 8);
+    const { rows: usuario } = await cliente.query("SELECT id FROM usuarios WHERE email = $1", [email]);
+    const { rows: disciplina } = await cliente.query(
+      `INSERT INTO disciplinas (id, nome, slug, "atualizadaEm") VALUES (gen_random_uuid(), $1, $2, now()) RETURNING id`,
+      [`Disciplina E2E ${sufixo}`, `disciplina-e2e-${sufixo}`],
+    );
+    const { rows: questao } = await cliente.query(
+      `INSERT INTO questoes (id, tipo, status, enunciado, comentario, "disciplinaId", "criadoPorId", "atualizadaEm")
+       VALUES (gen_random_uuid(), 'MULTIPLA_ESCOLHA', 'PUBLICADA', $1, $2, $3, $4, now()) RETURNING id`,
+      [dados.enunciado, dados.comentario, disciplina[0].id, usuario[0].id],
+    );
+    for (const letra of ["A", "B", "C", "D"]) {
+      await cliente.query(
+        `INSERT INTO alternativas (id, "questaoId", letra, texto, correta) VALUES (gen_random_uuid(), $1, $2, $3, $4)`,
+        [questao[0].id, letra, `Alternativa ${letra} ${sufixo}`, letra === dados.correta],
+      );
+    }
+    return { disciplinaId: disciplina[0].id, questaoId: questao[0].id };
+  } finally {
+    await cliente.end();
+  }
+}

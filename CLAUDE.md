@@ -10,7 +10,9 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 - **Fase 1, Conteúdo e painel admin** (feita): disciplinas, árvore de assuntos (3 níveis), bancas, órgãos, banco de questões com filtros e editor com pré-visualização. Critério de pronto: 20 questões reais cadastradas pelo painel.
 - **Fase 1b, Concursos e simulados** (feita): a equipe cria o concurso (disciplinas do edital) e monta simulados com questões do banco, escolhendo uma a uma ou sorteando por disciplina/assunto. **Isto substitui o modelo de "prova" da planta**: a questão não pertence a prova nenhuma; banca, órgão e ano são só etiqueta de origem.
 
-Próxima: **fase 2, resolver questões** (lista com filtros para o aluno, correção no servidor, gabarito comentado). Uma fase só começa quando a anterior passa no critério de pronto.
+- **Fase 2a, Questões do aluno** (feita): `/questoes` com filtros (concurso, disciplina, assunto com subassuntos, banca, "que não resolvi", "que já errei"), uma questão por vez, correção no servidor (`responderQuestao`), comentário depois da resposta, histórico em `respostas`, números de hoje e dos filtros, painel com números reais.
+
+Próxima: **fase 2b, simulados do aluno** (fazer um simulado publicado com tempo, gabarito só no fim, resultado por disciplina). Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
@@ -30,13 +32,13 @@ Próxima: **fase 2, resolver questões** (lista com filtros para o aluno, corre�
 ```text
 apps/web/src/
   app/(conta)/   entrar, cadastro, esqueci-senha, redefinir-senha (fundo oceano + cartão)
-  app/(app)/     área logada: menu + painel
+  app/(app)/     área logada: menu + painel + questoes (aluno resolve)
   app/api/auth/  rotas do Better Auth
   lib/auth.ts    configuração do Better Auth (servidor)
   app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), cadastros, Server Actions
   lib/sessao.ts  exigirUsuario() / exigirAdmin() / exigirAdminNaAcao(): ÚNICO lugar que decide acesso
   lib/acao.ts    formato de resposta das Server Actions e tradução dos erros do banco
-  proxy.ts       /painel: redireciona quem nem tem cookie. /admin: checagem completa (404 real)
+  proxy.ts       /painel e /questoes: redirecionam quem nem tem cookie. /admin: checagem completa (404 real)
 packages/db/      schema.prisma, migrações, cliente (adapter pg)
 packages/validators/ schemas Zod compartilhados + testes
 ```
@@ -73,6 +75,8 @@ packages/validators/ schemas Zod compartilhados + testes
 **O proxy só protege a área logada.** Não redirecione quem tem cookie para fora de `/entrar`: cookie inválido cria laço infinito `/painel` ↔ `/entrar` (já aconteceu; há teste).
 
 **Formulários de conta usam `usePronto()`.** O botão fica desativado até o JavaScript carregar. Sem isso, um clique rápido envia o formulário via GET e **a senha vai para a URL** (já aconteceu; há teste). Todo `<form>` novo tem `method="post"`.
+
+**Gabarito fora da página.** A consulta da tela do aluno nunca seleciona `correta` nem `comentario`; eles só saem de `responderQuestao`, depois de gravar a resposta. Há teste olhando o HTML. A navegação é por número da questão (`?q=`), não por página, para o filtro "que não resolvi" não pular questão.
 
 **Toda ação assíncrona usa `try / catch / finally`** com o `finally` restaurando o loading. Sem isso o botão gira para sempre quando a API recusa.
 

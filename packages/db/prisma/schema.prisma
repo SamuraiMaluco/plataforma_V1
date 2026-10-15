@@ -35,7 +35,8 @@ model User {
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
-  questoes      Questao[] @relation("QuestaoCriadaPor")
+  questoes      Questao[]  @relation("QuestaoCriadaPor")
+  respostas     Resposta[]
 
   @@map("usuarios")
 }
@@ -218,6 +219,7 @@ model Questao {
   alternativas Alternativa[]
   assuntos     QuestaoAssunto[]
   simulados    SimuladoQuestao[]
+  respostas    Resposta[]
 
   @@index([status, disciplinaId])
   @@index([bancaId])
@@ -312,4 +314,26 @@ model SimuladoQuestao {
   @@id([simuladoId, questaoId])
   @@index([questaoId])
   @@map("simulados_questoes")
+}
+
+// Cada vez que o aluno responde uma questão no modo "Questões". Guarda o
+// histórico inteiro (responder de novo cria outra linha), base do desempenho.
+model Resposta {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  usuarioId  String
+  // Conta apagada leva junto as respostas dela.
+  usuario    User     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  questaoId  String   @db.Uuid
+  questao    Questao  @relation(fields: [questaoId], references: [id], onDelete: Cascade)
+  // A letra, não o id da alternativa: o editor recria as alternativas a cada
+  // salvamento, e o id mudaria. "C"/"E" no certo ou errado.
+  letra      String   @db.Char(1)
+  // Fotografia da correção na hora da resposta: se o gabarito mudar depois,
+  // o histórico não é reescrito.
+  correta    Boolean
+  criadaEm   DateTime @default(now())
+
+  @@index([usuarioId, questaoId])
+  @@index([usuarioId, criadaEm])
+  @@map("respostas")
 }

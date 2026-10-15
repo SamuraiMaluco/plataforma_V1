@@ -1,0 +1,319 @@
+import { type Prisma, prisma } from "@app/db";
+import { SITUACOES } from "@app/validators";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { z } from "zod";
+import { Cartao } from "@/components/ui";
+import { achatar, caminhos, montarArvore } from "@/lib/arvore";
+import { inicioDoDiaEmSaoPaulo } from "@/lib/datas";
+import { rotuloOrigem } from "@/lib/rotulos";
+import { exigirUsuario } from "@/lib/sessao";
+import { CartaoQuestao } from "./cartao-questao";
+import { Filtros } from "./filtros";
+
+// Depende de quem está logado e do que já respondeu: a página espera pelos dados.
+export const instant = false;
+
+export const metadata: Metadata = { title: "Questões" };
+
+const filtrosSchema = z.object({
+  concurso: z.uuid().optional().catch(undefined),
+  disciplina: z.uuid().optional().catch(undefined),
+  assunto: z.uuid().optional().catch(undefined),
+  banca: z.uuid().optional().catch(undefined),
+  situacao: z.enum(SITUACOES).catch("todas"),
+  // Número da questão atual: navegar por número (e não por página) não pula
+  // questão quando "que não resolvi" tira da lista a que acabou de ser respondida.
+  q: z.coerce.number().int().min(1).optional().catch(undefined),
+});
+
+export default async function PaginaQuestoes({ searchParams }: PageProps<"/questoes">) {
+  const usuario = await exigirUsuario();
+  const brutos = await searchParams;
+  const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+  const f = filtrosSchema.parse({
+    concurso: um(brutos.concurso),
+    disciplina: um(brutos.disciplina),
+    assunto: um(brutos.assunto),
+    banca: um(brutos.banca),
+    situacao: um(brutos.situacao) ?? "todas",
+    q: um(brutos.q),
+  });
+
+  // --- Opções dos filtros (só o que o aluno pode ver) -------------------------
+  const [concursos, todasDisciplinas, bancas] = await Promise.all([
+    prisma.concurso.findMany({
+      where: { status: "PUBLICADO" },
+      orderBy: { nome: "asc" },
+      select: { id: true, nome: true, disciplinas: { select: { disciplinaId: true } } },
+    }),
+    prisma.disciplina.findMany({
+      where: { questoes: { some: { status: "PUBLICADA" } } },
+      orderBy: { nome: "asc" },
+      select: { id: true, nome: true },
+    }),
+    prisma.banca.findMany({
+      where: { questoes: { some: { status: "PUBLICADA" } } },
+      orderBy: { sigla: "asc" },
+      select: { id: true, sigla: true },
+    }),
+  ]);
+
+  const concurso = concursos.find((c) => c.id === f.concurso);
+  const doEdital = concurso ? new Set(concurso.disciplinas.map((d) => d.disciplinaId)) : null;
+  const disciplinas = doEdital ? todasDisciplinas.filter((d) => doEdital.has(d.id)) : todasDisciplinas;
+  // Filtro que não combina com o resto (disciplina fora do edital, assunto de
+  // outra disciplina) é ignorado em vez de virar uma lista vazia sem explicação.
+  const disciplinaId = disciplinas.some((d) => d.id === f.disciplina) ? f.disciplina : undefined;
+  const assuntosDaDisciplina = disciplinaId
+    ? await prisma.assunto.findMany({ where: { disciplinaId }, select: { id: true, nome: true, paiId: true } })
+    : [];
+  const assuntoId = assuntosDaDisciplina.some((a) => a.id === f.assunto) ? f.assunto : undefined;
+  const bancaId = bancas.some((b) => b.id === f.banca) ? f.banca : undefined;
+
+  // Assunto escolhido vale com os subassuntos: "Sintaxe" inclui "Crase".
+  const assuntosDoFiltro = assuntoId ? descendentes(assuntosDaDisciplina, assuntoId) : null;
+
+  const ondeBase: Prisma.QuestaoWhereInput = {
+    status: "PUBLICADA",
+    ...(disciplinaId ? { disciplinaId } : doEdital ? { disciplinaId: { in: [...doEdital] } } : {}),
+    ...(assuntosDoFiltro ? { assuntos: { some: { assuntoId: { in: assuntosDoFiltro } } } } : {}),
+    ...(bancaId ? { bancaId } : {}),
+  };
+  const onde: Prisma.QuestaoWhereInput = {
+    ...ondeBase,
+    ...(f.situacao === "nao-resolvidas" ? { respostas: { none: { usuarioId: usuario.id } } } : {}),
+    ...(f.situacao === "erradas" ? { respostas: { some: { usuarioId: usuario.id, correta: false } } } : {}),
+  };
+
+  const selecao = {
+    id: true,
+    numero: true,
+    tipo: true,
+    enunciado: true,
+    ano: true,
+    banca: { select: { sigla: true } },
+    orgao: { select: { sigla: true, uf: true } },
+    disciplina: { select: { nome: true } },
+    assuntos: { select: { assunto: { select: { id: true, nome: true, paiId: true, disciplinaId: true } } } },
+    // Regra 2: nada de `correta` nem `comentario` aqui. Eles só saem pela ação de responder.
+    alternativas: { orderBy: { letra: "asc" }, select: { letra: true, texto: true } },
+  } satisfies Prisma.QuestaoSelect;
+
+  const [total, atual, hoje, nosFiltros] = await Promise.all([
+    prisma.questao.count({ where: onde }),
+    prisma.questao.findFirst({
+      where: { ...onde, ...(f.q ? { numero: { gte: f.q } } : {}) },
+      orderBy: { numero: "asc" },
+      select: selecao,
+    }),
+    prisma.resposta.groupBy({
+      by: ["correta"],
+      where: { usuarioId: usuario.id, criadaEm: { gte: inicioDoDiaEmSaoPaulo() } },
+      _count: { _all: true },
+    }),
+    prisma.resposta.groupBy({
+      by: ["correta"],
+      where: { usuarioId: usuario.id, questao: ondeBase },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const [anterior, proxima, antes, minhas] = atual
+    ? await Promise.all([
+        prisma.questao.findFirst({
+          where: { ...onde, numero: { lt: atual.numero } },
+          orderBy: { numero: "desc" },
+          select: { numero: true },
+        }),
+        prisma.questao.findFirst({
+          where: { ...onde, numero: { gt: atual.numero } },
+          orderBy: { numero: "asc" },
+          select: { numero: true },
+        }),
+        prisma.questao.count({ where: { ...onde, numero: { lt: atual.numero } } }),
+        prisma.resposta.findMany({
+          where: { usuarioId: usuario.id, questaoId: atual.id },
+          orderBy: { criadaEm: "desc" },
+          select: { correta: true },
+        }),
+      ])
+    : [null, null, 0, []];
+
+  const link = (numero: number) => {
+    const p = new URLSearchParams();
+    if (concurso) p.set("concurso", concurso.id);
+    if (disciplinaId) p.set("disciplina", disciplinaId);
+    if (assuntoId) p.set("assunto", assuntoId);
+    if (bancaId) p.set("banca", bancaId);
+    if (f.situacao !== "todas") p.set("situacao", f.situacao);
+    p.set("q", String(numero));
+    return `/questoes?${p.toString()}` as const;
+  };
+
+  const somar = (g: { correta: boolean; _count: { _all: number } }[]) => ({
+    respondidas: g.reduce((t, x) => t + x._count._all, 0),
+    acertos: g.find((x) => x.correta)?._count._all ?? 0,
+  });
+  const statsHoje = somar(hoje);
+  const statsFiltro = somar(nosFiltros);
+  const temFiltro = Boolean(concurso || disciplinaId || assuntoId || bancaId || f.situacao !== "todas");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Questões</h1>
+        <p className="mt-1 text-secundario">
+          {total.toLocaleString("pt-BR")} {total === 1 ? "questão" : "questões"}
+          {temFiltro ? " com estes filtros" : " para resolver"}.
+        </p>
+      </header>
+
+      <Filtros
+        valores={{
+          concurso: concurso?.id,
+          disciplina: disciplinaId,
+          assunto: assuntoId,
+          banca: bancaId,
+          situacao: f.situacao,
+        }}
+        concursos={concursos.map((c) => ({ id: c.id, nome: c.nome }))}
+        disciplinas={disciplinas}
+        assuntos={achatar(montarArvore(assuntosDaDisciplina)).map((a) => ({ id: a.id, nome: a.nome, nivel: a.nivel }))}
+        bancas={bancas.map((b) => ({ id: b.id, nome: b.sigla }))}
+      />
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="flex flex-col gap-4">
+          {atual ? (
+            <>
+              <CartaoQuestao
+                key={atual.id}
+                questao={{
+                  id: atual.id,
+                  numero: atual.numero,
+                  tipo: atual.tipo,
+                  enunciado: atual.enunciado,
+                  origem: rotuloOrigem(atual),
+                  caminho: caminhoDaQuestao(atual),
+                  alternativas: atual.alternativas,
+                }}
+                historico={historico(minhas)}
+              />
+              <nav aria-label="Navegar entre questões" className="flex items-center justify-between gap-3 text-sm">
+                {anterior ? (
+                  <Link
+                    href={link(anterior.numero)}
+                    className="inline-flex min-h-11 items-center font-medium text-foco"
+                  >
+                    ← Anterior
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                <span className="text-secundario">
+                  {antes + 1} de {total.toLocaleString("pt-BR")}
+                </span>
+                {proxima ? (
+                  <Link href={link(proxima.numero)} className="inline-flex min-h-11 items-center font-medium text-foco">
+                    Próxima →
+                  </Link>
+                ) : (
+                  <span />
+                )}
+              </nav>
+            </>
+          ) : (
+            <Cartao className="px-6 py-10 text-center">
+              <h2 className="text-[17px] font-semibold">
+                {f.situacao === "nao-resolvidas" && total === 0 && statsFiltro.respondidas > 0
+                  ? "Você resolveu todas as questões destes filtros"
+                  : f.situacao === "erradas"
+                    ? "Nenhuma questão errada aqui"
+                    : temFiltro
+                      ? "Nenhuma questão com estes filtros"
+                      : "Ainda não há questões publicadas"}
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-secundario">
+                {temFiltro
+                  ? "Troque ou limpe os filtros para ver mais questões."
+                  : "Volte em breve: a equipe está cadastrando."}
+              </p>
+            </Cartao>
+          )}
+        </div>
+
+        <aside aria-label="Seu desempenho" className="flex flex-col gap-4">
+          <Numeros titulo="Hoje" {...statsHoje} />
+          <Numeros titulo={temFiltro ? "Nestes filtros" : "No total"} {...statsFiltro} />
+          {statsFiltro.respondidas - statsFiltro.acertos > 0 && f.situacao !== "erradas" ? (
+            <Link
+              href={`/questoes?${new URLSearchParams({
+                ...(concurso ? { concurso: concurso.id } : {}),
+                ...(disciplinaId ? { disciplina: disciplinaId } : {}),
+                ...(assuntoId ? { assunto: assuntoId } : {}),
+                ...(bancaId ? { banca: bancaId } : {}),
+                situacao: "erradas",
+              }).toString()}`}
+              className="text-sm font-medium text-foco hover:text-foco-escuro"
+            >
+              Rever as que errei
+            </Link>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Numeros({ titulo, respondidas, acertos }: { titulo: string; respondidas: number; acertos: number }) {
+  return (
+    <Cartao className="px-5 py-4">
+      <p className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">{titulo}</p>
+      {respondidas === 0 ? (
+        <p className="mt-1.5 text-sm text-secundario">Nenhuma resposta ainda.</p>
+      ) : (
+        <dl className="mt-2 grid grid-cols-2 gap-2">
+          <div>
+            <dt className="text-[13px] text-secundario">Respondidas</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{respondidas}</dd>
+          </div>
+          <div>
+            <dt className="text-[13px] text-secundario">Acertos</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{Math.round((acertos / respondidas) * 100)}%</dd>
+          </div>
+        </dl>
+      )}
+    </Cartao>
+  );
+}
+
+function historico(respostas: { correta: boolean }[]): string | undefined {
+  const [ultima] = respostas;
+  if (!ultima) return undefined;
+  const vezes = respostas.length === 1 ? "1 vez" : `${respostas.length} vezes`;
+  return `Você já respondeu ${vezes}. Na última, ${ultima.correta ? "acertou" : "errou"}.`;
+}
+
+type AssuntoDaQuestao = { assunto: { id: string; nome: string; paiId: string | null; disciplinaId: string } };
+
+/** "Língua Portuguesa › Concordância verbal". Mostra o assunto mais específico. */
+function caminhoDaQuestao(q: { disciplina: { nome: string }; assuntos: AssuntoDaQuestao[] }): string {
+  const [primeiro] = q.assuntos;
+  if (!primeiro) return q.disciplina.nome;
+  const nomes = caminhos(q.assuntos.map((a) => a.assunto));
+  return `${q.disciplina.nome} › ${nomes.get(primeiro.assunto.id) ?? primeiro.assunto.nome}`;
+}
+
+function descendentes(itens: { id: string; paiId: string | null }[], raiz: string): string[] {
+  const filhos = new Map<string, string[]>();
+  for (const a of itens) if (a.paiId) filhos.set(a.paiId, [...(filhos.get(a.paiId) ?? []), a.id]);
+  const resultado: string[] = [];
+  const pilha = [raiz];
+  while (pilha.length > 0) {
+    const atual = pilha.pop() as string;
+    resultado.push(atual);
+    pilha.push(...(filhos.get(atual) ?? []));
+  }
+  return resultado;
+}

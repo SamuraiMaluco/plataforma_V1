@@ -245,3 +245,18 @@ export function alternativasParaGravar(q: QuestaoValida) {
   }
   return q.alternativas.map((a) => ({ letra: a.letra, texto: a.texto, correta: a.correta }));
 }
+
+// --- Aluno -------------------------------------------------------------------
+
+/** O que o aluno manda ao responder. Certo ou errado usa as letras C e E. */
+export const respostaSchema = z.object({
+  questaoId: z.uuid("Questão inválida."),
+  letra: z.enum(LETRAS, "Escolha uma alternativa."),
+});
+
+export const SITUACOES = ["todas", "nao-resolvidas", "erradas"] as const;
+export const ROTULO_SITUACAO: Record<(typeof SITUACOES)[number], string> = {
+  todas: "Todas",
+  "nao-resolvidas": "Que não resolvi",
+  erradas: "Que já errei",
+};
