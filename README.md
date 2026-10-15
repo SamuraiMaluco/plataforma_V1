@@ -2,7 +2,7 @@
 
 Plataforma de estudos para concursos: banco de questões, gabarito comentado e desempenho por assunto.
 
-**Fase atual: 0, Fundação.** Cadastro, confirmação de e-mail, login, recuperação de senha e painel protegido, com testes e CI. As próximas fases estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
+**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) e 1 (painel admin: disciplinas e assuntos, bancas, órgãos, provas e editor de questões com pré-visualização). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
 
 ## Stack
 
@@ -70,7 +70,7 @@ Abra http://localhost:3000. Sem `RESEND_API_KEY`, o e-mail de confirmação apar
 | `pnpm dev` | Sobe o app em modo desenvolvimento |
 | `pnpm lint` | Biome: lint e formatação (use `pnpm format` para corrigir) |
 | `pnpm typecheck` | TypeScript em todos os pacotes |
-| `pnpm test` | Testes unitários (Vitest) |
+| `pnpm test` | Testes unitários e regras do banco (Vitest; as do banco precisam de `DATABASE_URL`) |
 | `pnpm e2e` | Testes no navegador (Playwright). Na primeira vez: `pnpm --filter web exec playwright install chromium` |
 | `pnpm build` | Build de produção |
 | `pnpm db:migrate` | Cria uma migração nova a partir do schema (desenvolvimento) |
@@ -79,7 +79,7 @@ Abra http://localhost:3000. Sem `RESEND_API_KEY`, o e-mail de confirmação apar
 
 ## Tornar alguém administrador
 
-O papel nunca vem do formulário de cadastro. Para promover uma conta, rode no SQL Editor do Neon:
+O painel admin fica em `/admin` e aparece no menu só para admins. Quem não é admin recebe 404. O papel nunca vem do formulário de cadastro. Para promover uma conta, rode no SQL Editor do Neon:
 
 ```sql
 UPDATE usuarios SET papel = 'ADMIN' WHERE email = 'seu-email@exemplo.com';

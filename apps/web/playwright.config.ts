@@ -1,5 +1,10 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+
+// Os testes de admin promovem um usuário direto no banco: precisam da DATABASE_URL.
+const envDaRaiz = path.join(__dirname, "..", "..", ".env");
+if (existsSync(envDaRaiz)) process.loadEnvFile(envDaRaiz);
 
 export const PASTA_EMAILS = path.join(__dirname, "test-results", "emails");
 

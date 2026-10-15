@@ -1,13 +1,29 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 
-// Redirecionamento rápido para quem nem tem cookie de sessão. NÃO é a checagem
-// de segurança: a sessão é validada de verdade no servidor (lib/sessao.ts).
+// Roda antes de qualquer renderização.
 //
-// Só protegemos a área logada aqui. Mandar quem tem cookie para fora de
-// /entrar criaria um laço infinito quando o cookie é inválido ou expirou:
-// /painel recusa e manda para /entrar, que mandaria de volta para /painel.
-export function proxy(request: NextRequest) {
+// /painel: redirecionamento rápido para quem nem tem cookie. Não é a checagem
+// de segurança (essa é a lib/sessao.ts). Não mandamos quem TEM cookie para fora
+// de /entrar: cookie inválido criaria laço /painel <-> /entrar.
+//
+// /admin: aqui a checagem é completa (sessão no banco + papel), porque só assim
+// a resposta sai com status 404 de verdade. Em produção o Next envia o começo
+// da página antes de terminar de renderizar, e um 404 lá dentro chegaria como 200.
+// As páginas e as ações conferem o admin de novo (duas camadas).
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const sessao = getSessionCookie(request) ? await auth.api.getSession({ headers: request.headers }) : null;
+    if (sessao?.user.papel !== "ADMIN") {
+      // Reescreve para uma rota que não existe: o Next mostra a página 404 com status 404.
+      return NextResponse.rewrite(new URL("/_nao-encontrado", request.url), { status: 404 });
+    }
+    return NextResponse.next();
+  }
+
   if (!getSessionCookie(request)) {
     return NextResponse.redirect(new URL("/entrar", request.url));
   }
@@ -15,5 +31,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/painel/:path*"],
+  matcher: ["/painel/:path*", "/admin", "/admin/:path*"],
 };

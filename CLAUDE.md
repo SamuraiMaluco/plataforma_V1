@@ -6,9 +6,10 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 ## Fase atual
 
-**Fase 0, Fundação** (feita): monorepo, Prisma + Postgres, Better Auth (cadastro, confirmação de e-mail, login, recuperação de senha), painel protegido, testes e CI.
+- **Fase 0, Fundação** (feita): monorepo, Prisma + Postgres, Better Auth (cadastro, confirmação de e-mail, login, recuperação de senha), painel protegido, testes e CI. Falta o deploy na Vercel.
+- **Fase 1, Conteúdo e painel admin** (feita): disciplinas, árvore de assuntos (3 níveis), bancas, órgãos, provas, lista de questões com filtros e editor com pré-visualização. Critério de pronto: 20 questões reais cadastradas pelo painel.
 
-Próxima: **fase 1, conteúdo e painel admin** (disciplinas, árvore de assuntos, bancas, órgãos, provas, editor de questão). Uma fase só começa quando a anterior passa no critério de pronto.
+Próxima: **fase 2, resolver questões** (lista com filtros para o aluno, correção no servidor, gabarito comentado). Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
@@ -25,8 +26,10 @@ apps/web/src/
   app/(app)/     área logada: menu + painel
   app/api/auth/  rotas do Better Auth
   lib/auth.ts    configuração do Better Auth (servidor)
-  lib/sessao.ts  exigirUsuario(): ÚNICO lugar que decide se há sessão válida
-  proxy.ts       redireciona quem nem tem cookie; NÃO é checagem de segurança
+  app/(app)/admin/  painel admin: cadastros, questões (editor + prévia), Server Actions
+  lib/sessao.ts  exigirUsuario() / exigirAdmin() / exigirAdminNaAcao(): ÚNICO lugar que decide acesso
+  lib/acao.ts    formato de resposta das Server Actions e tradução dos erros do banco
+  proxy.ts       /painel: redireciona quem nem tem cookie. /admin: checagem completa (404 real)
 packages/db/      schema.prisma, migrações, cliente (adapter pg)
 packages/validators/ schemas Zod compartilhados + testes
 ```
@@ -45,6 +48,16 @@ packages/validators/ schemas Zod compartilhados + testes
 10. **Teste de regressão antes da correção**, para provar que reproduz o defeito.
 
 ## Armadilhas conhecidas
+
+**Layout e página renderizam EM PARALELO.** Checar admin só no layout não protege: a página roda as consultas e o conteúdo vai junto na resposta, mesmo com 404 (já aconteceu; há teste). Toda página admin, todo `generateMetadata` e toda função que lê dados de admin chamam `exigirAdmin()` antes do banco. Server Action chama `exigirAdminNaAcao()` na primeira linha.
+
+**404 de verdade no admin vem do proxy.** Em produção o Next envia o começo da página antes de terminar; um `notFound()` dentro dela chega como 200. Por isso o `proxy.ts` confere sessão + papel em `/admin`.
+
+**Formulário com Server Action: use `useAcaoFormulario` + `key={versao}` no `<form>`.** Depois de cada envio o React reinicia o formulário e os `<select>` voltam ao valor de quando a página abriu (sumia a banca escolhida, a esfera do órgão). Já aconteceu; há teste.
+
+**Next 16 mantém a página anterior escondida no DOM** (volta instantânea). Nos testes Playwright, use `getByRole` ou `.filter({ visible: true })`; `getByLabel` sozinho acha o elemento escondido também.
+
+**Gerar migração neste projeto:** `pnpm db:migrate` (Prisma cria a pasta em `packages/db/prisma/migrations`). Regras como "uma correta por questão" usam índice parcial (`previewFeatures = ["partialIndexes"]`); não troque por checagem só no código.
 
 **Next 16 não é o Next que você conhece.** Leia `apps/web/node_modules/next/dist/docs/` antes de usar uma API nova. `middleware` agora é `proxy.ts`.
 

@@ -1,0 +1,57 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { expect, type Page } from "@playwright/test";
+import { Client } from "pg";
+import { PASTA_EMAILS } from "../playwright.config";
+
+export function emailUnico(prefixo: string) {
+  return `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@teste.local`;
+}
+
+export async function linkDoEmail(para: string): Promise<string> {
+  // O servidor grava o e-mail de forma assíncrona: espera ele aparecer.
+  for (let tentativa = 0; tentativa < 50; tentativa++) {
+    try {
+      const { texto } = JSON.parse(await readFile(path.join(PASTA_EMAILS, `${para}.json`), "utf8"));
+      const link = texto.match(/https?:\/\/\S+/)?.[0];
+      if (link) return link;
+    } catch {
+      // ainda não chegou
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`Nenhum e-mail chegou para ${para}`);
+}
+
+// O Next tem um "alert" invisível próprio (anúncio de rota): filtramos pelo texto.
+export function aviso(page: Page, texto: string) {
+  return page.getByRole("alert").filter({ hasText: texto });
+}
+
+export async function cadastrarEConfirmar(page: Page, nome: string, email: string, senha: string) {
+  await page.goto("/cadastro");
+  await page.getByLabel("Nome").fill(nome);
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha").fill(senha);
+  await page.getByRole("button", { name: "Criar conta" }).click();
+  await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
+  await page.goto(await linkDoEmail(email));
+  await expect(page).toHaveURL(/\/painel$/);
+}
+
+/** Torna a conta admin direto no banco (não existe tela para isso, de propósito). */
+export async function tornarAdmin(email: string) {
+  const cliente = new Client({ connectionString: process.env.DATABASE_URL });
+  await cliente.connect();
+  try {
+    const r = await cliente.query("UPDATE usuarios SET papel = 'ADMIN' WHERE email = $1", [email]);
+    expect(r.rowCount).toBe(1);
+  } finally {
+    await cliente.end();
+  }
+}
+
+/** Aceita o próximo "Tem certeza?" do navegador. */
+export function aceitarConfirmacao(page: Page) {
+  page.once("dialog", (d) => d.accept());
+}

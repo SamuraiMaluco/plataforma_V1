@@ -2,9 +2,11 @@
 // Migração aplicada nunca é editada.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "esm"
+  // Índices parciais: regras como "uma alternativa correta por questão" ficam no banco.
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -33,6 +35,7 @@ model User {
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
+  questoes      Questao[] @relation("QuestaoCriadaPor")
 
   @@map("usuarios")
 }
@@ -94,4 +97,168 @@ model RateLimit {
   lastRequest BigInt
 
   @@map("limites_requisicao")
+}
+
+// ---------------------------------------------------------------------------
+// Conteúdo (fase 1). O admin cadastra; o aluno só lê o que está PUBLICADA.
+// ---------------------------------------------------------------------------
+
+enum TipoQuestao {
+  MULTIPLA_ESCOLHA
+  CERTO_ERRADO
+}
+
+enum StatusQuestao {
+  RASCUNHO // só o admin vê
+  PUBLICADA // aparece para os alunos
+  ANULADA // a banca anulou: fica no histórico, fora das listas
+  DESATUALIZADA // mudou a lei/norma: fica no histórico, fora das listas
+}
+
+enum Escolaridade {
+  FUNDAMENTAL
+  MEDIO
+  SUPERIOR
+}
+
+enum Esfera {
+  FEDERAL
+  ESTADUAL
+  MUNICIPAL
+}
+
+model Disciplina {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  nome         String
+  slug         String    @unique
+  criadaEm     DateTime  @default(now())
+  atualizadaEm DateTime  @updatedAt
+  assuntos     Assunto[]
+  questoes     Questao[]
+
+  @@map("disciplinas")
+}
+
+// Árvore: assunto pode ter subassuntos (paiId). Sempre da mesma disciplina do pai.
+model Assunto {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  nome         String
+  slug         String
+  disciplinaId String           @db.Uuid
+  // Disciplina com assuntos não pode ser apagada sem antes tratar os assuntos.
+  disciplina   Disciplina       @relation(fields: [disciplinaId], references: [id], onDelete: Restrict)
+  paiId        String?          @db.Uuid
+  pai          Assunto?         @relation("ArvoreDeAssuntos", fields: [paiId], references: [id], onDelete: Restrict)
+  filhos       Assunto[]        @relation("ArvoreDeAssuntos")
+  criadoEm     DateTime         @default(now())
+  atualizadoEm DateTime         @updatedAt
+  questoes     QuestaoAssunto[]
+
+  // Nome repetido no mesmo nível: proibido. Postgres trata NULL como diferente,
+  // então a raiz (paiId nulo) precisa de um índice próprio.
+  @@unique([disciplinaId, paiId, slug], map: "assuntos_irmaos_slug_key")
+  @@unique([disciplinaId, slug], where: { paiId: null }, map: "assuntos_raiz_slug_key")
+  @@index([paiId])
+  @@map("assuntos")
+}
+
+model Banca {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  nome         String
+  sigla        String   @unique
+  criadaEm     DateTime @default(now())
+  atualizadaEm DateTime @updatedAt
+  provas       Prova[]
+
+  @@map("bancas")
+}
+
+model Orgao {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  nome         String
+  sigla        String
+  esfera       Esfera
+  // Ex.: "SP" para órgão estadual; vazio para federal.
+  uf           String?  @db.Char(2)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  provas       Prova[]
+
+  // Mesma sigla pode existir em UFs diferentes (TJSP, TJRJ...), nunca repetida
+  // na mesma esfera/UF. Órgão federal tem uf nulo: índice próprio.
+  @@unique([sigla, esfera, uf])
+  @@unique([sigla, esfera], where: { uf: null }, map: "orgaos_sigla_esfera_sem_uf_key")
+  @@map("orgaos")
+}
+
+model Prova {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  bancaId      String       @db.Uuid
+  banca        Banca        @relation(fields: [bancaId], references: [id], onDelete: Restrict)
+  orgaoId      String       @db.Uuid
+  orgao        Orgao        @relation(fields: [orgaoId], references: [id], onDelete: Restrict)
+  cargo        String
+  ano          Int          @db.SmallInt
+  escolaridade Escolaridade
+  criadaEm     DateTime     @default(now())
+  atualizadaEm DateTime     @updatedAt
+  questoes     Questao[]
+
+  @@unique([bancaId, orgaoId, cargo, ano])
+  @@index([ano])
+  @@map("provas")
+}
+
+model Questao {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  // Número curto e sequencial para citar a questão ("Q 412").
+  numero       Int              @unique @default(autoincrement())
+  tipo         TipoQuestao
+  status       StatusQuestao    @default(RASCUNHO)
+  enunciado    String
+  comentario   String?
+  disciplinaId String           @db.Uuid
+  disciplina   Disciplina       @relation(fields: [disciplinaId], references: [id], onDelete: Restrict)
+  // Questão inédita não tem prova.
+  provaId      String?          @db.Uuid
+  prova        Prova?           @relation(fields: [provaId], references: [id], onDelete: Restrict)
+  // Para importação em lote no futuro: identifica a questão de origem e evita duplicar.
+  codigoExterno String?         @unique
+  criadoPorId  String
+  criadoPor    User             @relation("QuestaoCriadaPor", fields: [criadoPorId], references: [id], onDelete: Restrict)
+  criadaEm     DateTime         @default(now())
+  atualizadaEm DateTime         @updatedAt
+  alternativas Alternativa[]
+  assuntos     QuestaoAssunto[]
+
+  @@index([status, disciplinaId])
+  @@index([provaId])
+  @@map("questoes")
+}
+
+model QuestaoAssunto {
+  questaoId String  @db.Uuid
+  questao   Questao @relation(fields: [questaoId], references: [id], onDelete: Cascade)
+  assuntoId String  @db.Uuid
+  // Assunto em uso por alguma questão não pode ser apagado.
+  assunto   Assunto @relation(fields: [assuntoId], references: [id], onDelete: Restrict)
+
+  @@id([questaoId, assuntoId])
+  @@index([assuntoId])
+  @@map("questoes_assuntos")
+}
+
+// Múltipla escolha: A a E (ou A a D). Certo/errado: duas alternativas, C e E.
+model Alternativa {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  questaoId String  @db.Uuid
+  questao   Questao @relation(fields: [questaoId], references: [id], onDelete: Cascade)
+  letra     String  @db.Char(1)
+  texto     String
+  correta   Boolean @default(false)
+
+  @@unique([questaoId, letra])
+  // Regra no banco: no máximo uma alternativa correta por questão.
+  @@unique([questaoId], where: { correta: true }, map: "alternativas_uma_correta_key")
+  @@map("alternativas")
 }

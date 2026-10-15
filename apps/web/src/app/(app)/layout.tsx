@@ -44,6 +44,24 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
 async function UsuarioNoMenu() {
   const usuario = await exigirUsuario();
   return (
+    <div className="flex flex-col gap-4">
+      {/* Só aparece para admin. Esconder o link não é a proteção: a área admin confere no servidor. */}
+      {usuario.papel === "ADMIN" ? (
+        <Link
+          href="/admin"
+          className="flex min-h-11 items-center rounded-lg border border-white/15 px-3 text-sm font-medium text-white/85 hover:bg-white/8 hover:text-white"
+        >
+          Administração
+        </Link>
+      ) : null}
+      <CartaoUsuario nome={usuario.nome} />
+    </div>
+  );
+}
+
+function CartaoUsuario({ nome }: { nome: string }) {
+  const usuario = { nome };
+  return (
     <div className="flex items-center gap-2.5 px-2">
       <span
         aria-hidden="true"

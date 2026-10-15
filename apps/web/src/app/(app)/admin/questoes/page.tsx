@@ -1,0 +1,208 @@
+import { type Prisma, prisma } from "@app/db";
+import { ROTULO_STATUS, ROTULO_TIPO, STATUS_QUESTAO } from "@app/validators";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { z } from "zod";
+import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
+import { Cartao, Selo } from "@/components/ui";
+import { rotuloProva } from "@/lib/rotulos";
+import { exigirAdmin } from "@/lib/sessao";
+
+// Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
+export const instant = false;
+
+export const metadata: Metadata = { title: "Questões" };
+
+const POR_PAGINA = 30;
+const filtrosSchema = z.object({
+  status: z.enum(STATUS_QUESTAO).optional().catch(undefined),
+  disciplina: z.uuid().optional().catch(undefined),
+  busca: z.string().trim().max(100).optional().catch(undefined),
+  pagina: z.coerce.number().int().min(1).max(10000).catch(1),
+});
+
+const tomDoStatus = { RASCUNHO: "neutro", PUBLICADA: "acerto", ANULADA: "erro", DESATUALIZADA: "erro" } as const;
+
+export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin/questoes">) {
+  // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
+  await exigirAdmin();
+  const brutos = await searchParams;
+  const f = filtrosSchema.parse({
+    status: brutos.status,
+    disciplina: brutos.disciplina,
+    busca: brutos.busca || undefined,
+    pagina: brutos.pagina ?? 1,
+  });
+
+  const onde: Prisma.QuestaoWhereInput = {
+    ...(f.status ? { status: f.status } : {}),
+    ...(f.disciplina ? { disciplinaId: f.disciplina } : {}),
+    ...(f.busca
+      ? /^\d+$/.test(f.busca)
+        ? { numero: Number(f.busca) }
+        : { enunciado: { contains: f.busca, mode: "insensitive" as const } }
+      : {}),
+  };
+
+  const [questoes, total, disciplinas] = await Promise.all([
+    prisma.questao.findMany({
+      where: onde,
+      orderBy: { numero: "desc" },
+      skip: (f.pagina - 1) * POR_PAGINA,
+      take: POR_PAGINA,
+      select: {
+        id: true,
+        numero: true,
+        tipo: true,
+        status: true,
+        enunciado: true,
+        disciplina: { select: { nome: true } },
+        prova: {
+          select: {
+            ano: true,
+            cargo: true,
+            escolaridade: true,
+            banca: { select: { sigla: true } },
+            orgao: { select: { sigla: true, uf: true } },
+          },
+        },
+      },
+    }),
+    prisma.questao.count({ where: onde }),
+    prisma.disciplina.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+  ]);
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  const temFiltro = Boolean(f.status || f.disciplina || f.busca);
+
+  const linkPagina = (pagina: number) => {
+    const p = new URLSearchParams();
+    if (f.status) p.set("status", f.status);
+    if (f.disciplina) p.set("disciplina", f.disciplina);
+    if (f.busca) p.set("busca", f.busca);
+    p.set("pagina", String(pagina));
+    return `/admin/questoes?${p.toString()}` as const;
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <CabecalhoSecao
+        titulo="Questões"
+        descricao={`${total} ${total === 1 ? "questão" : "questões"}${temFiltro ? " com estes filtros" : ""}.`}
+        acao={
+          <Link
+            href="/admin/questoes/nova"
+            className="inline-flex min-h-11 items-center rounded-lg bg-foco px-5 font-semibold text-white hover:bg-foco-escuro"
+          >
+            Nova questão
+          </Link>
+        }
+      />
+
+      {/* Filtros por GET: dá para salvar o link de uma busca. Nada sensível vai na URL. */}
+      <search>
+        <form className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Busca
+            <input
+              name="busca"
+              defaultValue={f.busca}
+              placeholder="Trecho do enunciado ou número"
+              className="min-h-11 w-64 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Disciplina
+            <select
+              name="disciplina"
+              defaultValue={f.disciplina ?? ""}
+              className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
+            >
+              <option value="">Todas</option>
+              {disciplinas.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Status
+            <select
+              name="status"
+              defaultValue={f.status ?? ""}
+              className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
+            >
+              <option value="">Todos</option>
+              {STATUS_QUESTAO.map((s) => (
+                <option key={s} value={s}>
+                  {ROTULO_STATUS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+          >
+            Filtrar
+          </button>
+          {temFiltro ? (
+            <Link
+              href="/admin/questoes"
+              className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-foco"
+            >
+              Limpar
+            </Link>
+          ) : null}
+        </form>
+      </search>
+
+      <Cartao>
+        {questoes.length === 0 ? (
+          <EstadoVazio titulo={temFiltro ? "Nenhuma questão com estes filtros" : "Nenhuma questão ainda"}>
+            {temFiltro ? "Tente outros filtros." : "Crie a primeira pelo botão Nova questão."}
+          </EstadoVazio>
+        ) : (
+          <ul className="divide-y divide-borda">
+            {questoes.map((q) => (
+              <li key={q.id}>
+                <Link href={`/admin/questoes/${q.id}`} className="block px-5 py-4 hover:bg-superficie sm:px-6">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-secundario">
+                    <span className="font-semibold text-tinta">Q {q.numero}</span>
+                    <Selo tom={tomDoStatus[q.status]}>{ROTULO_STATUS[q.status]}</Selo>
+                    <span>{ROTULO_TIPO[q.tipo]}</span>
+                    <span>{q.disciplina.nome}</span>
+                    <span>{q.prova ? rotuloProva(q.prova) : "Inédita"}</span>
+                  </div>
+                  <p className="mt-1.5 line-clamp-2 font-serif text-[15px] leading-relaxed">{q.enunciado}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
+
+      {paginas > 1 ? (
+        <nav aria-label="Páginas" className="flex items-center justify-between gap-3 text-sm">
+          {f.pagina > 1 ? (
+            <Link href={linkPagina(f.pagina - 1)} className="font-medium text-foco">
+              ← Anteriores
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-secundario">
+            Página {f.pagina} de {paginas}
+          </span>
+          {f.pagina < paginas ? (
+            <Link href={linkPagina(f.pagina + 1)} className="font-medium text-foco">
+              Próximas →
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      ) : null}
+    </div>
+  );
+}

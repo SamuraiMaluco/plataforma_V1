@@ -1,18 +1,53 @@
 import "server-only";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { auth } from "./auth";
 
 export type UsuarioAtual = { id: string; nome: string; email: string; papel: string };
 
+// Uma leitura de sessão por requisição, mesmo que várias partes da tela peçam.
+const lerSessao = cache(async () => auth.api.getSession({ headers: await headers() }));
+
+function paraUsuario(sessao: NonNullable<Awaited<ReturnType<typeof lerSessao>>>): UsuarioAtual {
+  const { user } = sessao;
+  return { id: user.id, nome: user.name, email: user.email, papel: String(user.papel ?? "ALUNO") };
+}
+
 /**
  * Camada única de acesso à sessão: lê o cookie, confere no banco e devolve só
  * o que as telas precisam. Sem sessão válida, manda para /entrar.
- * Lê a requisição, então quem chama precisa estar dentro de um <Suspense>.
+ * Lê a requisição, então quem chama precisa estar dentro de um <Suspense>
+ * (ou num segmento com `instant = false`).
  */
 export async function exigirUsuario(): Promise<UsuarioAtual> {
-  const sessao = await auth.api.getSession({ headers: await headers() });
+  const sessao = await lerSessao();
   if (!sessao) redirect("/entrar");
-  const { user } = sessao;
-  return { id: user.id, nome: user.name, email: user.email, papel: String(user.papel ?? "ALUNO") };
+  return paraUsuario(sessao);
+}
+
+/** Usuário logado ou null, sem redirecionar. */
+export async function usuarioOpcional(): Promise<UsuarioAtual | null> {
+  const sessao = await lerSessao();
+  return sessao ? paraUsuario(sessao) : null;
+}
+
+/**
+ * Área administrativa. Quem não é admin (ou nem está logado) recebe 404:
+ * um 403 confirmaria que a página existe.
+ */
+export async function exigirAdmin(): Promise<UsuarioAtual> {
+  const usuario = await usuarioOpcional();
+  if (usuario?.papel !== "ADMIN") notFound();
+  return usuario;
+}
+
+/**
+ * Versão para Server Actions: elas podem ser chamadas por POST direto, sem
+ * passar pela tela, então cada ação confere de novo. Lança erro em vez de 404.
+ */
+export async function exigirAdminNaAcao(): Promise<UsuarioAtual> {
+  const usuario = await usuarioOpcional();
+  if (usuario?.papel !== "ADMIN") throw new Error("Acesso negado.");
+  return usuario;
 }

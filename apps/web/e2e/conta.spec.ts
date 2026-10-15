@@ -1,44 +1,7 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import { PASTA_EMAILS } from "../playwright.config";
+import { expect, test } from "@playwright/test";
+import { aviso, cadastrarEConfirmar, emailUnico, linkDoEmail } from "./util";
 
 // Fluxo completo de conta, do cadastro à troca de senha, num navegador real.
-
-function emailUnico(prefixo: string) {
-  return `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@teste.local`;
-}
-
-async function linkDoEmail(para: string): Promise<string> {
-  // O servidor grava o e-mail de forma assíncrona: espera ele aparecer.
-  for (let tentativa = 0; tentativa < 50; tentativa++) {
-    try {
-      const { texto } = JSON.parse(await readFile(path.join(PASTA_EMAILS, `${para}.json`), "utf8"));
-      const link = texto.match(/https?:\/\/\S+/)?.[0];
-      if (link) return link;
-    } catch {
-      // ainda não chegou
-    }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`Nenhum e-mail chegou para ${para}`);
-}
-
-// O Next tem um "alert" invisível próprio (anúncio de rota): filtramos pelo texto.
-function aviso(page: Page, texto: string) {
-  return page.getByRole("alert").filter({ hasText: texto });
-}
-
-async function cadastrarEConfirmar(page: Page, nome: string, email: string, senha: string) {
-  await page.goto("/cadastro");
-  await page.getByLabel("Nome").fill(nome);
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(senha);
-  await page.getByRole("button", { name: "Criar conta" }).click();
-  await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
-  await page.goto(await linkDoEmail(email));
-  await expect(page).toHaveURL(/\/painel$/);
-}
 
 test("área logada exige login", async ({ page }) => {
   await page.goto("/painel");

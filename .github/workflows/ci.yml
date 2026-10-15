@@ -72,6 +72,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
       - run: pnpm db:deploy
+      - name: Regras do banco (uma correta por questão, nomes únicos, RESTRICT)
+        run: pnpm --filter @app/db test
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4

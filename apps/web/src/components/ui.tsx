@@ -34,28 +34,29 @@ export function Cartao({ className = "", ...props }: ComponentProps<"div">) {
   return <div className={`rounded-cartao border border-borda bg-cartao shadow-cartao ${className}`} {...props} />;
 }
 
-export function Campo({
+type ExtrasDeCampo = { rotulo: string; erro?: string; dica?: string; id: string; className?: string };
+
+const estiloEntrada = (erro?: string) =>
+  `rounded-lg border bg-cartao px-3 text-[15px] outline-none transition placeholder:text-secundario/70 focus:border-foco focus:ring-2 focus:ring-foco/20 ${
+    erro ? "border-erro" : "border-borda-forte"
+  }`;
+
+/** Rótulo + controle + erro ou dica, com os ids de acessibilidade ligados. */
+function Moldura({
   rotulo,
   erro,
   dica,
   id,
-  ...props
-}: ComponentProps<"input"> & { rotulo: string; erro?: string; dica?: string; id: string }) {
+  className = "",
+  children,
+}: ExtrasDeCampo & { children: (aria: { "aria-invalid"?: true; "aria-describedby"?: string }) => ReactNode }) {
   const idAjuda = erro ? `${id}-erro` : dica ? `${id}-dica` : undefined;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={`flex flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className="text-sm font-medium">
         {rotulo}
       </label>
-      <input
-        id={id}
-        aria-invalid={erro ? true : undefined}
-        aria-describedby={idAjuda}
-        className={`min-h-11 rounded-lg border bg-cartao px-3 text-[15px] outline-none transition placeholder:text-secundario/70 focus:border-foco focus:ring-2 focus:ring-foco/20 ${
-          erro ? "border-erro" : "border-borda-forte"
-        }`}
-        {...props}
-      />
+      {children({ "aria-invalid": erro ? true : undefined, "aria-describedby": idAjuda })}
       {erro ? (
         <p id={`${id}-erro`} className="text-sm text-erro">
           {erro}
@@ -66,6 +67,78 @@ export function Campo({
         </p>
       ) : null}
     </div>
+  );
+}
+
+export function Campo({ rotulo, erro, dica, id, className, ...props }: ComponentProps<"input"> & ExtrasDeCampo) {
+  return (
+    <Moldura rotulo={rotulo} erro={erro} dica={dica} id={id} className={className}>
+      {(aria) => <input id={id} className={`min-h-11 ${estiloEntrada(erro)}`} {...aria} {...props} />}
+    </Moldura>
+  );
+}
+
+export function Seletor({
+  rotulo,
+  erro,
+  dica,
+  id,
+  className,
+  children,
+  ...props
+}: ComponentProps<"select"> & ExtrasDeCampo) {
+  return (
+    <Moldura rotulo={rotulo} erro={erro} dica={dica} id={id} className={className}>
+      {(aria) => (
+        <select id={id} className={`min-h-11 ${estiloEntrada(erro)}`} {...aria} {...props}>
+          {children}
+        </select>
+      )}
+    </Moldura>
+  );
+}
+
+export function AreaTexto({
+  rotulo,
+  erro,
+  dica,
+  id,
+  className,
+  serifa = false,
+  ...props
+}: ComponentProps<"textarea"> & ExtrasDeCampo & { serifa?: boolean }) {
+  return (
+    <Moldura rotulo={rotulo} erro={erro} dica={dica} id={id} className={className}>
+      {(aria) => (
+        <textarea
+          id={id}
+          className={`min-h-24 py-2.5 leading-relaxed ${serifa ? "font-serif text-base" : ""} ${estiloEntrada(erro)}`}
+          {...aria}
+          {...props}
+        />
+      )}
+    </Moldura>
+  );
+}
+
+/** Selo de status. A cor nunca é a única pista: o texto está sempre lá. */
+export function Selo({
+  tom = "neutro",
+  children,
+}: {
+  tom?: "neutro" | "foco" | "acerto" | "erro";
+  children: ReactNode;
+}) {
+  const tons = {
+    neutro: "bg-trilho text-secundario",
+    foco: "bg-foco-claro text-foco",
+    acerto: "bg-acerto-claro text-acerto",
+    erro: "bg-erro-claro text-erro",
+  };
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tons[tom]}`}>
+      {children}
+    </span>
   );
 }
 
