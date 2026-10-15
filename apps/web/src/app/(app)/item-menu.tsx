@@ -24,7 +24,7 @@ const icones = {
   desempenho: <path d="M3 20h18M6 16v-5M11 16V6M16 16v-8" />,
 };
 
-const estiloItem = "flex min-h-11 items-center gap-3 rounded-lg px-3";
+const estiloItem = "flex min-h-11 items-center gap-3 rounded-lg px-3 whitespace-nowrap";
 
 export function ItemMenu({ href, icone, children }: { href?: Route; icone: keyof typeof icones; children: ReactNode }) {
   const caminho = usePathname();
@@ -39,6 +39,7 @@ export function ItemMenu({ href, icone, children }: { href?: Route; icone: keyof
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      className="shrink-0"
     >
       {icones[icone]}
     </svg>
@@ -51,7 +52,7 @@ export function ItemMenu({ href, icone, children }: { href?: Route; icone: keyof
         <span className={`${estiloItem} text-white/60`} aria-disabled="true">
           {svg}
           <span className="flex-1">{children}</span>
-          <span className="text-[11px] text-white/70">em breve</span>
+          <span className="whitespace-nowrap text-[11px] text-white/70">em breve</span>
         </span>
       </li>
     );
