@@ -12,7 +12,8 @@
     "migrate:deploy": "prisma migrate deploy",
     "studio": "prisma studio",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed": "tsx prisma/seed/index.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
@@ -21,7 +22,9 @@
     "prisma": "7.10.0"
   },
   "devDependencies": {
+    "@app/validators": "workspace:*",
     "@types/node": "22.18.6",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.0.4"
   }

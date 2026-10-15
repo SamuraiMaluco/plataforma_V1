@@ -85,6 +85,7 @@ No pgAdmin, as tabelas ficam em **plataforma › Schemas › public › Tables**
 | `pnpm db:migrate` | Cria uma migração nova a partir do schema (desenvolvimento) |
 | `pnpm db:deploy` | Aplica as migrações pendentes |
 | `pnpm db:studio` | Abre o Prisma Studio para ver os dados |
+| `pnpm db:seed` | Cadastra 20 questões de teste (banca e órgão fictícios). Precisa de um admin. Pode rodar de novo sem duplicar |
 
 ## Tornar alguém administrador
 
