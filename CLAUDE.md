@@ -6,7 +6,7 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 ## Fase atual
 
-- **Fase 0, Fundação** (feita): monorepo, Prisma + Postgres, Better Auth (cadastro, confirmação de e-mail, login, recuperação de senha), painel protegido, testes e CI. Falta o deploy na Vercel.
+- **Fase 0, Fundação** (feita): monorepo, Prisma + Postgres, Better Auth (cadastro, confirmação de e-mail, login, recuperação de senha), painel protegido, testes e CI. O deploy no Railway fica para depois.
 - **Fase 1, Conteúdo e painel admin** (feita): disciplinas, árvore de assuntos (3 níveis), bancas, órgãos, provas, lista de questões com filtros e editor com pré-visualização. Critério de pronto: 20 questões reais cadastradas pelo painel.
 
 Próxima: **fase 2, resolver questões** (lista com filtros para o aluno, correção no servidor, gabarito comentado). Uma fase só começa quando a anterior passa no critério de pronto.
@@ -17,6 +17,8 @@ Próxima: **fase 2, resolver questões** (lista com filtros para o aluno, corre�
 - Pagamento: **PagBank, API de Checkout**, vendendo **acesso por período** (30 ou 365 dias, Pix ou cartão), sem renovação automática na V1.
 - Visual: uma cor de foco (`#1F5FA8`), fundo oceano só na moldura e no menu, cartões brancos com raio de 10 px, Schibsted Grotesk na interface e Source Serif 4 no texto de questão. **Ícones só no menu.** Tokens em `apps/web/src/app/globals.css`.
 - Nome da plataforma ainda não escolhido: fica em `apps/web/src/lib/marca.ts`.
+- **Banco e hospedagem:** em desenvolvimento, Postgres local administrado pelo **pgAdmin**. Produção no **Railway** (site e Postgres no mesmo projeto; migrações no Pre-Deploy com `pnpm db:deploy`). Não usamos Neon nem Vercel.
+- Gerenciador de pacotes é **pnpm**. `npm install` não funciona neste monorepo.
 
 ## Estrutura
 
@@ -69,7 +71,7 @@ packages/validators/ schemas Zod compartilhados + testes
 
 **Toda ação assíncrona usa `try / catch / finally`** com o `finally` restaurando o loading. Sem isso o botão gira para sempre quando a API recusa.
 
-**Prisma 7:** o cliente é gerado em `packages/db/src/generated` (fora do git) e exige o adapter `pg`. A config fica em `packages/db/prisma.config.ts` e lê o `.env` da raiz. Migrações usam `DIRECT_URL` (no Neon, a conexão sem pooling).
+**Prisma 7:** o cliente é gerado em `packages/db/src/generated` (fora do git) e exige o adapter `pg`. A config fica em `packages/db/prisma.config.ts` e lê o `.env` da raiz. Migrações usam `DIRECT_URL` se existir (só necessário com pooler na frente do banco); senão, `DATABASE_URL`.
 
 **Better Auth:** os modelos `User`, `Session`, `Account`, `Verification` e `RateLimit` precisam manter nomes de modelo e campo em inglês; as tabelas têm nomes em português via `@@map`. O limite de tentativas fica no banco e só liga em produção.
 

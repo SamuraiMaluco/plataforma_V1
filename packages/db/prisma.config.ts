@@ -11,8 +11,9 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    // Migrações usam a conexão DIRETA. No Neon, a conexão "pooled" (a do app)
-    // passa por um pooler que atrapalha migrações. Sem DIRECT_URL, usa DATABASE_URL.
+    // Migrações usam a conexão DIRETA. Se um dia houver um pooler na frente do
+    // banco (PgBouncer etc.), ele atrapalha migrações: aí use DIRECT_URL.
+    // Sem DIRECT_URL, usa DATABASE_URL.
     // `generate` não precisa de banco, por isso não usamos env(): ele quebraria
     // o `generate` na CI sem as variáveis.
     url: process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? "",

@@ -10,7 +10,7 @@ Plataforma de estudos para concursos: banco de questões, gabarito comentado e d
 | --- | --- |
 | Web | Next.js 16 (App Router, Cache Components) + React 19 |
 | Visual | Tailwind CSS 4, fontes Schibsted Grotesk e Source Serif 4 |
-| Banco | PostgreSQL (Neon) + Prisma 7 com adapter `pg` |
+| Banco | PostgreSQL (local com pgAdmin; produção no Railway) + Prisma 7 com adapter `pg` |
 | Login | Better Auth (e-mail e senha, verificação, recuperação) |
 | E-mail | Resend |
 | Validação | Zod (mesmos schemas no navegador e nos testes) |
@@ -29,15 +29,22 @@ packages/validators/ schemas Zod e seus testes
 ### 1. Instale uma vez
 
 - **Node.js 22 LTS**: https://nodejs.org
-- **pnpm**: no PowerShell, rode `corepack enable` (se pedir permissão, abra o PowerShell como administrador).
+- **pnpm** (o projeto não roda com `npm`): `npm install -g pnpm@10.28.0`. Se o PowerShell bloquear scripts, rode uma vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **PostgreSQL 16 ou 17 com pgAdmin 4**: o instalador do PostgreSQL para Windows (https://www.postgresql.org/download/windows/) já traz o pgAdmin. Anote a senha do usuário `postgres` que ele pede.
 - **Git**: https://git-scm.com
 
-### 2. Banco de dados
+### 2. Banco de dados (pgAdmin)
 
-O mais simples no Windows é usar um **branch de desenvolvimento no Neon** em vez de instalar Postgres:
+1. Abra o pgAdmin, conecte em **Servers › PostgreSQL** com a senha do `postgres`.
+2. Clique com o botão direito em **Databases › Create › Database…**, nome `plataforma`, e salve.
+3. No `.env`, a conexão fica assim (troque `SUA_SENHA`):
 
-1. No painel do Neon, crie um projeto (ou use um existente) e crie um branch chamado `dev`.
-2. Em **Connect**, copie a string **com** pooling (vai em `DATABASE_URL`) e a string **sem** pooling (vai em `DIRECT_URL`).
+```text
+DATABASE_URL=postgresql://postgres:SUA_SENHA@localhost:5432/plataforma
+DIRECT_URL=
+```
+
+Se a senha tiver caracteres especiais, troque-os pelo código na URL: `@` vira `%40`, `#` vira `%23`, `/` vira `%2F`.
 
 ### 3. Configure e suba
 
@@ -45,7 +52,7 @@ O mais simples no Windows é usar um **branch de desenvolvimento no Neon** em ve
 cd plataforma_V1
 pnpm install
 Copy-Item .env.example .env
-code .env    # preencha DATABASE_URL, DIRECT_URL e BETTER_AUTH_SECRET
+code .env    # preencha DATABASE_URL e BETTER_AUTH_SECRET
 ```
 
 Para gerar o `BETTER_AUTH_SECRET`:
@@ -63,6 +70,8 @@ pnpm dev
 
 Abra http://localhost:3000. Sem `RESEND_API_KEY`, o e-mail de confirmação aparece **no terminal** do `pnpm dev`, com o link para clicar.
 
+No pgAdmin, as tabelas ficam em **plataforma › Schemas › public › Tables** (`usuarios`, `questoes`, `alternativas`…). Botão direito na tabela › **View/Edit Data** para ver as linhas.
+
 ## Comandos
 
 | Comando | O que faz |
@@ -79,23 +88,30 @@ Abra http://localhost:3000. Sem `RESEND_API_KEY`, o e-mail de confirmação apar
 
 ## Tornar alguém administrador
 
-O painel admin fica em `/admin` e aparece no menu só para admins. Quem não é admin recebe 404. O papel nunca vem do formulário de cadastro. Para promover uma conta, rode no SQL Editor do Neon:
+O painel admin fica em `/admin` e aparece no menu só para admins. Quem não é admin recebe 404. O papel nunca vem do formulário de cadastro. Para promover uma conta, abra o **Query Tool** do pgAdmin no banco `plataforma` (ou o console do Postgres no Railway, em produção) e rode:
 
 ```sql
 UPDATE usuarios SET papel = 'ADMIN' WHERE email = 'seu-email@exemplo.com';
 ```
 
-## Deploy (Vercel + Neon)
+## Deploy (Railway: site + banco)
 
-1. **Banco de produção:** no Neon, use o branch principal (`main`). Com as strings dele no `.env`, rode `pnpm db:deploy` uma vez. Repita a cada nova migração, antes do deploy.
-2. **Vercel:** importe o repositório e configure:
-   - **Root Directory:** `apps/web`
-   - **Build Command:** `cd ../.. && pnpm turbo run build --filter=web`
-   - **Install Command:** deixe o padrão
-3. **Variáveis de ambiente** (Settings › Environment Variables): `DATABASE_URL` (pooled do branch `main`), `BETTER_AUTH_SECRET` (um novo, diferente do local), `BETTER_AUTH_URL` (o endereço `https://…vercel.app`), `RESEND_API_KEY` e `EMAIL_FROM`.
-4. **Resend:** sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta Resend. Dá para testar a produção com o seu e-mail; para alunos reais, verifique um domínio.
+Site e banco ficam no mesmo projeto do Railway. Ainda não feito; quando for a hora:
 
-A fase 0 está pronta quando cadastro, confirmação e login funcionam no endereço da Vercel e a CI está verde.
+1. **Projeto:** no Railway, **New Project › Deploy from GitHub repo** e escolha `plataforma_V1`.
+2. **Banco:** no mesmo projeto, **+ New › Database › PostgreSQL**.
+3. **Configurações do serviço do site** (Settings):
+   - **Build Command:** `pnpm turbo run build --filter=web`
+   - **Pre-Deploy Command:** `pnpm db:deploy` (aplica as migrações antes de cada versão nova subir)
+   - **Start Command:** `pnpm --filter web start`
+   - **Networking › Generate Domain** para ter o endereço `https://…up.railway.app`
+4. **Variáveis do site** (Variables):
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (referência ao banco do mesmo projeto)
+   - `BETTER_AUTH_SECRET`: um novo, diferente do local
+   - `BETTER_AUTH_URL`: o endereço gerado no passo 3
+   - `RESEND_API_KEY` e `EMAIL_FROM`
+5. **Resend:** sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta Resend. Dá para testar a produção com o seu e-mail; para alunos reais, verifique um domínio.
+6. **pgAdmin na produção:** no banco do Railway, aba **Connect**, use a URL **pública** para registrar um servidor novo no pgAdmin. Cuidado: ali é o banco dos alunos.
 
 ## Regras do projeto
 
