@@ -23,7 +23,9 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
             <ItemMenu href="/questoes" icone="questoes">
               Questões
             </ItemMenu>
-            <ItemMenu icone="simulados">Simulados</ItemMenu>
+            <ItemMenu href="/simulados" icone="simulados">
+              Simulados
+            </ItemMenu>
             <ItemMenu icone="cadernos">Cadernos</ItemMenu>
             <ItemMenu icone="desempenho">Desempenho</ItemMenu>
           </ul>

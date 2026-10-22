@@ -12,7 +12,9 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 - **Fase 2a, Questões do aluno** (feita): `/questoes` com filtros (concurso, disciplina, assunto com subassuntos, banca, "que não resolvi", "que já errei"), uma questão por vez, correção no servidor (`responderQuestao`), comentário depois da resposta, histórico em `respostas`, números de hoje e dos filtros, painel com números reais.
 
-Próxima: **fase 2b, simulados do aluno** (fazer um simulado publicado com tempo, gabarito só no fim, resultado por disciplina). Uma fase só começa quando a anterior passa no critério de pronto.
+- **Fase 2b, Simulados do aluno** (feita): `/simulados` (lista por concurso), página do simulado com tentativas anteriores, prova com relógio, mapa de questões e resposta salva a cada clique (`respostas_simulado`), finalizar manual ou pelo fim do tempo, resultado com resumo, tabela por disciplina e correção comentada. Uma tentativa em andamento por aluno e simulado (índice parcial); pode refazer.
+
+Próxima: **fase 3, desempenho e cadernos** (definir escopo com o Thiago). Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
@@ -32,13 +34,13 @@ Próxima: **fase 2b, simulados do aluno** (fazer um simulado publicado com tempo
 ```text
 apps/web/src/
   app/(conta)/   entrar, cadastro, esqueci-senha, redefinir-senha (fundo oceano + cartão)
-  app/(app)/     área logada: menu + painel + questoes (aluno resolve)
+  app/(app)/     área logada: menu + painel + questoes (aluno resolve) + simulados (aluno faz)
   app/api/auth/  rotas do Better Auth
   lib/auth.ts    configuração do Better Auth (servidor)
   app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), cadastros, Server Actions
   lib/sessao.ts  exigirUsuario() / exigirAdmin() / exigirAdminNaAcao(): ÚNICO lugar que decide acesso
   lib/acao.ts    formato de resposta das Server Actions e tradução dos erros do banco
-  proxy.ts       /painel e /questoes: redirecionam quem nem tem cookie. /admin: checagem completa (404 real)
+  proxy.ts       /painel, /questoes e /simulados: redirecionam quem nem tem cookie. /admin: checagem completa (404 real)
 packages/db/      schema.prisma, migrações, cliente (adapter pg)
 packages/validators/ schemas Zod compartilhados + testes
 ```
@@ -77,6 +79,8 @@ packages/validators/ schemas Zod compartilhados + testes
 **Formulários de conta usam `usePronto()`.** O botão fica desativado até o JavaScript carregar. Sem isso, um clique rápido envia o formulário via GET e **a senha vai para a URL** (já aconteceu; há teste). Todo `<form>` novo tem `method="post"`.
 
 **Gabarito fora da página.** A consulta da tela do aluno nunca seleciona `correta` nem `comentario`; eles só saem de `responderQuestao`, depois de gravar a resposta. Há teste olhando o HTML. A navegação é por número da questão (`?q=`), não por página, para o filtro "que não resolvi" não pular questão.
+
+**Prazo do simulado é do servidor.** `tentativas.prazo` é gravado ao começar; o relógio da tela só mostra. `salvarRespostaSimulado` recusa depois do prazo (+15 s de folga) e finaliza; abrir uma tentativa vencida também finaliza. `finalizar()` é idempotente (`updateMany ... where finalizadaEm null`). Simulado que alguém já fez não pode ser apagado (RESTRICT).
 
 **Toda ação assíncrona usa `try / catch / finally`** com o `finally` restaurando o loading. Sem isso o botão gira para sempre quando a API recusa.
 

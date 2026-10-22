@@ -118,10 +118,13 @@ export async function apagarSimulado(id: string): Promise<Resultado> {
   const s = await prisma.simulado.findUnique({ where: { id }, select: { status: true, concursoId: true } });
   if (!s) return { ok: false, mensagem: "Este simulado não existe mais." };
   if (s.status !== "RASCUNHO") return { ok: false, mensagem: "Volte o simulado para rascunho antes de apagar." };
-  const r = await gravar(async () => {
-    await prisma.simulado.delete({ where: { id } });
-    return { ok: true };
-  }, {});
+  const r = await gravar(
+    async () => {
+      await prisma.simulado.delete({ where: { id } });
+      return { ok: true };
+    },
+    { emUso: "Alunos já fizeram este simulado. Ele fica em rascunho, mas não pode ser apagado." },
+  );
   if (r.ok) redirect(`/admin/concursos/${s.concursoId}`);
   return r;
 }

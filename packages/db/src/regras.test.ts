@@ -162,4 +162,21 @@ describe.skipIf(!temBanco)("regras do banco", () => {
     await prisma.simulado.delete({ where: { id: s.id } });
     expect(await prisma.questao.findUnique({ where: { id: q.id } })).not.toBeNull();
   });
+
+  it("só uma tentativa em andamento por aluno e simulado; simulado feito não é apagado", async () => {
+    const q = await novaQuestao();
+    const c = await novoConcurso("tentativa");
+    const s = await prisma.simulado.create({
+      data: { concursoId: c.id, titulo: "S1", questoes: { create: [{ questaoId: q.id, ordem: 0 }] } },
+    });
+    const t = await prisma.tentativa.create({ data: { usuarioId: autorId, simuladoId: s.id } });
+    await expect(prisma.tentativa.create({ data: { usuarioId: autorId, simuladoId: s.id } })).rejects.toMatchObject({
+      code: "P2002",
+    });
+    // Finalizada, libera uma nova.
+    await prisma.tentativa.update({ where: { id: t.id }, data: { finalizadaEm: new Date() } });
+    await prisma.tentativa.create({ data: { usuarioId: autorId, simuladoId: s.id } });
+    await expect(prisma.simulado.delete({ where: { id: s.id } })).rejects.toMatchObject({ code: "P2003" });
+    await prisma.tentativa.deleteMany({ where: { simuladoId: s.id } });
+  });
 });

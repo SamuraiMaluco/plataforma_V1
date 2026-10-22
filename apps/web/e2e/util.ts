@@ -89,3 +89,45 @@ export async function criarQuestaoPublicada(
     await cliente.end();
   }
 }
+
+/** Concurso e simulado publicados com as questões dadas, na ordem. */
+export async function criarSimuladoPublicado(
+  questaoIds: string[],
+  dados: { titulo: string; tempoMinutos?: number },
+): Promise<{ simuladoId: string }> {
+  const cliente = new Client({ connectionString: process.env.DATABASE_URL });
+  await cliente.connect();
+  try {
+    const sufixo = Math.random().toString(36).slice(2, 8);
+    const { rows: concurso } = await cliente.query(
+      `INSERT INTO concursos (id, nome, slug, status, "atualizadoEm") VALUES (gen_random_uuid(), $1, $2, 'PUBLICADO', now()) RETURNING id`,
+      [`Concurso E2E ${sufixo}`, `concurso-e2e-${sufixo}`],
+    );
+    const { rows: simulado } = await cliente.query(
+      `INSERT INTO simulados (id, "concursoId", titulo, "tempoMinutos", status, "atualizadoEm")
+       VALUES (gen_random_uuid(), $1, $2, $3, 'PUBLICADO', now()) RETURNING id`,
+      [concurso[0].id, dados.titulo, dados.tempoMinutos ?? null],
+    );
+    for (const [ordem, questaoId] of questaoIds.entries()) {
+      await cliente.query(`INSERT INTO simulados_questoes ("simuladoId", "questaoId", ordem) VALUES ($1, $2, $3)`, [
+        simulado[0].id,
+        questaoId,
+        ordem,
+      ]);
+    }
+    return { simuladoId: simulado[0].id };
+  } finally {
+    await cliente.end();
+  }
+}
+
+/** Roda um SQL de apoio no banco de teste (ex.: vencer o prazo de uma tentativa). */
+export async function sql(texto: string, valores: unknown[] = []) {
+  const cliente = new Client({ connectionString: process.env.DATABASE_URL });
+  await cliente.connect();
+  try {
+    return (await cliente.query(texto, valores)).rows;
+  } finally {
+    await cliente.end();
+  }
+}

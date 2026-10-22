@@ -37,6 +37,7 @@ model User {
   accounts      Account[]
   questoes      Questao[]  @relation("QuestaoCriadaPor")
   respostas     Resposta[]
+  tentativas    Tentativa[]
 
   @@map("usuarios")
 }
@@ -220,6 +221,7 @@ model Questao {
   assuntos     QuestaoAssunto[]
   simulados    SimuladoQuestao[]
   respostas    Resposta[]
+  respostasSimulado RespostaSimulado[]
 
   @@index([status, disciplinaId])
   @@index([bancaId])
@@ -297,6 +299,7 @@ model Simulado {
   criadoEm     DateTime          @default(now())
   atualizadoEm DateTime          @updatedAt
   questoes     SimuladoQuestao[]
+  tentativas   Tentativa[]
 
   @@unique([concursoId, titulo])
   @@map("simulados")
@@ -336,4 +339,45 @@ model Resposta {
   @@index([usuarioId, questaoId])
   @@index([usuarioId, criadaEm])
   @@map("respostas")
+}
+
+// Uma vez que o aluno faz um simulado. Pode refazer quantas vezes quiser, mas
+// só tem uma tentativa em andamento por simulado (índice parcial abaixo).
+model Tentativa {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  usuarioId    String
+  usuario      User               @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  simuladoId   String             @db.Uuid
+  // Simulado que alguém já fez não pode ser apagado: o resultado do aluno é dele.
+  simulado     Simulado           @relation(fields: [simuladoId], references: [id], onDelete: Restrict)
+  iniciadaEm   DateTime           @default(now())
+  // Hora limite, calculada no servidor ao começar. Vazio = sem tempo.
+  prazo        DateTime?
+  // Vazio = em andamento.
+  finalizadaEm DateTime?
+  // Preenchidos ao finalizar (fotografia do resultado).
+  acertos      Int?               @db.SmallInt
+  total        Int?               @db.SmallInt
+  respostas    RespostaSimulado[]
+
+  @@unique([usuarioId, simuladoId], where: { finalizadaEm: null }, map: "tentativas_uma_em_andamento_key")
+  @@index([usuarioId, simuladoId])
+  @@index([simuladoId])
+  @@map("tentativas")
+}
+
+// Resposta dentro de uma tentativa: pode trocar até finalizar; a correção
+// (`correta`) só é calculada no fim.
+model RespostaSimulado {
+  tentativaId  String    @db.Uuid
+  tentativa    Tentativa @relation(fields: [tentativaId], references: [id], onDelete: Cascade)
+  questaoId    String    @db.Uuid
+  questao      Questao   @relation(fields: [questaoId], references: [id], onDelete: Cascade)
+  letra        String    @db.Char(1)
+  correta      Boolean?
+  atualizadaEm DateTime  @updatedAt
+
+  @@id([tentativaId, questaoId])
+  @@index([questaoId])
+  @@map("respostas_simulado")
 }
