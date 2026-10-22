@@ -21,6 +21,13 @@ export default function ErroDaArea({ error, retry }: { error: Error & { digest?:
         Já registramos o problema. Tente de novo; se continuar, avise a equipe com o código abaixo.
       </p>
       {error.digest ? <p className="mt-3 font-mono text-[13px] text-secundario">Código: {error.digest}</p> : null}
+      {/does not exist in the current database/.test(error.message) ? (
+        // Erro típico de banco atrasado em relação ao código (faltou aplicar migração).
+        <p className="mx-auto mt-4 max-w-md rounded-lg border border-borda bg-superficie px-4 py-3 text-sm">
+          O banco de dados está desatualizado. No terminal, rode <code className="font-semibold">pnpm atualizar</code> e
+          suba o site de novo.
+        </p>
+      ) : null}
       {process.env.NODE_ENV !== "production" ? (
         <pre className="mx-auto mt-4 max-w-2xl overflow-x-auto rounded-lg bg-superficie p-3 text-left text-[12px] text-erro">
           {error.message}

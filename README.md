@@ -76,7 +76,7 @@ No pgAdmin, as tabelas ficam em **plataforma › Schemas › public › Tables**
 
 | Comando | O que faz |
 | --- | --- |
-| `pnpm dev` | Sobe o app em modo desenvolvimento |
+| `pnpm dev` | Confere se o banco está atualizado e sobe o app em modo desenvolvimento |
 | `pnpm lint` | Biome: lint e formatação (use `pnpm format` para corrigir) |
 | `pnpm typecheck` | TypeScript em todos os pacotes |
 | `pnpm test` | Testes unitários e regras do banco (Vitest; as do banco precisam de `DATABASE_URL`) |

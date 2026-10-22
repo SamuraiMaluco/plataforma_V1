@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "seed": "prisma generate && tsx prisma/seed/index.ts",
-    "importar": "prisma generate && tsx prisma/importar.ts"
+    "importar": "prisma generate && tsx prisma/importar.ts",
+    "conferir": "tsx prisma/conferir.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

@@ -108,6 +108,8 @@ packages/validators/ schemas Zod compartilhados + testes
 
 **E-mail:** sem `RESEND_API_KEY` em desenvolvimento, o e-mail sai no terminal. Em produção a falta da chave é erro de propósito. Nos testes e2e, `E2E_EMAIL_DIR` grava os e-mails em arquivo (nunca em produção).
 
+**Banco atrasado em relação ao código** dá "The column `(not available)` does not exist" só quando a tela usa a coluna nova (aconteceu nas anotações). O `pnpm dev` da raiz roda antes `pnpm --filter @app/db conferir`, que compara as pastas de migração com `_prisma_migrations` e para com a instrução `pnpm atualizar`.
+
 **Variável vazia no `.env` é "", não undefined.** Para cair no valor seguinte use `||`, nunca `??` (o `DIRECT_URL=` vazio quebrou o `db:deploy`).
 
 **Variáveis no Turborepo:** o modo estrito filtra variáveis de ambiente. Variável nova usada no build vai em `turbo.json` → `tasks.build.env`.
