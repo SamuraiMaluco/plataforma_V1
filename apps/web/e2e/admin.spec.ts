@@ -21,7 +21,14 @@ test("aluno recebe 404 em toda a área admin, sem ver nada dela", async ({ page 
   await cadastrarEConfirmar(page, "Aluno Comum", emailUnico("aluno"), "segura123");
   await expect(page.getByRole("link", { name: "Administração" })).toHaveCount(0);
 
-  for (const rota of ["/admin", "/admin/questoes", "/admin/questoes/nova", "/admin/disciplinas", "/admin/concursos"]) {
+  for (const rota of [
+    "/admin",
+    "/admin/questoes",
+    "/admin/questoes/nova",
+    "/admin/disciplinas",
+    "/admin/concursos",
+    "/admin/importar",
+  ]) {
     const resposta = await page.goto(rota);
     expect(resposta?.status(), rota).toBe(404);
     const html = (await resposta?.text()) ?? "";
@@ -218,4 +225,69 @@ test("admin monta disciplina, assuntos, banca e órgão, cria questões e monta 
   await expect(page.getByText("Nenhum simulado ainda")).toBeVisible();
   await page.goto(urlPublicada);
   await expect(page.getByLabel("Enunciado").filter({ visible: true })).toHaveValue(/concordância verbal/);
+});
+
+test("admin importa questões de um JSON, sem duplicar ao reenviar", async ({ page }) => {
+  test.setTimeout(120_000);
+  await entrarComoAdmin(page);
+  const marca = `imp${s}`.toLowerCase();
+  const arquivo = {
+    questoes: [
+      {
+        disciplina: `Direito Importado ${s}`,
+        assunto: "Constituição > Direitos fundamentais",
+        enunciado: `Sobre os direitos fundamentais (${marca}), assinale a correta.`,
+        alternativas: ["A) Primeira", "B) Segunda", "C) Terceira", "D) Quarta"],
+        gabarito: "b",
+        comentario: "A segunda é a correta.",
+        banca: `BI${s}`,
+        ano: 2024,
+      },
+      {
+        disciplina: `Direito Importado ${s}`,
+        enunciado: `Item de certo ou errado (${marca}) sem comentário.`,
+        gabarito: "Errado",
+      },
+      { disciplina: "X", enunciado: "Curto" },
+    ],
+  };
+  const carregar = async () => {
+    await page.goto("/admin/importar");
+    await page.getByLabel("Arquivo .json").setInputFiles({
+      name: "compilado.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(arquivo)),
+    });
+    await expect(page.getByText("Carregado: compilado.json.", { exact: false })).toBeVisible();
+  };
+
+  await carregar();
+  await page.getByLabel(/^Publicadas/).check();
+  await page.getByRole("button", { name: "Verificar arquivo" }).click();
+  await expect(page.getByRole("heading", { name: "Prévia: nada foi gravado ainda" })).toBeVisible();
+  await expect(page.getByText("1 vão como rascunho por falta de comentário ou assunto.")).toBeVisible();
+  await expect(page.getByText(/Serão criados: 1 disciplinas, 2 assuntos, 1 bancas/)).toBeVisible();
+  await expect(page.getByText(/Questão 3:/)).toBeVisible();
+  // A prévia não gravou nada.
+  await page.goto(`/admin/questoes?busca=${marca}`);
+  await expect(page.getByText("0 questões com estes filtros.")).toBeVisible();
+
+  await carregar();
+  await page.getByLabel(/^Publicadas/).check();
+  await page.getByRole("button", { name: "Verificar arquivo" }).click();
+  await page.getByRole("button", { name: "Importar 2 questões" }).click();
+  await expect(page.getByRole("heading", { name: "Importação concluída" })).toBeVisible();
+
+  // Estão no banco: uma publicada (completa) e uma em rascunho (sem comentário).
+  await page.goto(`/admin/questoes?busca=${marca}`);
+  await expect(page.getByText("2 questões com estes filtros.")).toBeVisible();
+  await page.goto(`/admin/questoes?busca=${marca}&status=PUBLICADA`);
+  await expect(page.getByText("1 questão com estes filtros.")).toBeVisible();
+  await expect(page.getByText(`BI${s} · 2024`)).toBeVisible();
+
+  // Reenviar o mesmo arquivo não duplica: as duas aparecem como "Já existe".
+  await carregar();
+  await page.getByRole("button", { name: "Verificar arquivo" }).click();
+  await expect(page.getByRole("cell", { name: "Já existe", exact: true }).filter({ visible: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Importar \d/ }).filter({ visible: true })).toHaveCount(0);
 });

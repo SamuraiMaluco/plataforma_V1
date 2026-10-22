@@ -22,6 +22,8 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 - **Revisão de escala e segurança** (feita): limite de ações por aluno no banco (`limites_acao`, `lib/limite.ts`), limpeza do documento das anotações no servidor (allowlist), máximo de 1000 páginas por aluno e 100 KB por página, CSP + HSTS, cache dos filtros (`lib/catalogo.ts`), índice `questoes(status, numero)`, coluna `notas.resumo` para as listas, pool de conexões configurável (`DB_POOL_MAX`), salvamento das notas só quando algo mudou. Modo **tela cheia** no caderno.
 
+- **Importação de questões em JSON** (feita): Administração › **Importar** (`/admin/importar`) e `pnpm db:importar arquivo.json [--gravar] [--publicar] [--atualizar] [--nao-criar]`. Formato e validação em `packages/validators/src/importacao.ts` (cada questão validada sozinha; aceita `correta` ou `gabarito`; tira "A)" da frente das alternativas). Gravação em `packages/db/src/importar.ts`: uma transação; "verificar" roda o mesmo caminho e desfaz; código estável (`codigo` do arquivo ou hash de disciplina + enunciado) evita duplicar; publicar sem comentário ou assunto vira rascunho. Modelo em `apps/web/public/modelos/questoes-modelo.json`; a tela tem as instruções para converter com IA.
+
 Próxima: **definir com o Thiago** entre cursos/aulas com player flutuante e pagamento (fase 4). Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
@@ -45,7 +47,7 @@ apps/web/src/
   app/(app)/     área logada: painel, questoes + simulados (Praticar), anotacoes, desempenho, conta
   app/api/auth/  rotas do Better Auth
   lib/auth.ts    configuração do Better Auth (servidor)
-  app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), cadastros, Server Actions
+  app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), importar JSON, cadastros, Server Actions
   lib/sessao.ts  exigirUsuario() / exigirAdmin() / exigirAdminNaAcao(): ÚNICO lugar que decide acesso
   lib/acao.ts    formato de resposta das Server Actions e tradução dos erros do banco
   proxy.ts       área do aluno: redireciona quem nem tem cookie. /admin: checagem completa (404 real)

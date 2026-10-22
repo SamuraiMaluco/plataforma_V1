@@ -1,0 +1,48 @@
+{
+  "origem": {
+    "banca": "CEBRASPE",
+    "orgao": { "sigla": "PF", "nome": "Polícia Federal", "esfera": "FEDERAL" },
+    "ano": 2021
+  },
+  "questoes": [
+    {
+      "codigo": "pf-2021-agente-001",
+      "disciplina": "Língua Portuguesa",
+      "assunto": "Sintaxe > Crase",
+      "enunciado": "Assinale a alternativa em que o acento indicativo de crase está empregado corretamente.",
+      "alternativas": [
+        "Vou à escola todos os dias.",
+        "Fui à pé até o trabalho.",
+        "Cheguei à uma conclusão.",
+        "Refiro-me à você.",
+        "Assisti à filmes antigos."
+      ],
+      "correta": "A",
+      "comentario": "Há crase antes de palavra feminina que aceita artigo: ir a + a escola. Nas demais, a palavra seguinte não admite artigo feminino."
+    },
+    {
+      "codigo": "pf-2021-agente-002",
+      "disciplina": "Direito Constitucional",
+      "assunto": "Direitos e garantias fundamentais",
+      "enunciado": "A casa é asilo inviolável do indivíduo, mas nela se pode penetrar sem consentimento do morador, durante o dia, por determinação judicial.",
+      "correta": "Certo",
+      "comentario": "É o que diz o art. 5º, XI, da Constituição Federal."
+    },
+    {
+      "disciplina": "Raciocínio Lógico",
+      "assunto": ["Lógica proposicional", "Negação"],
+      "enunciado": "A negação de \"Todos os candidatos estudaram\" é:",
+      "alternativas": [
+        "Nenhum candidato estudou.",
+        "Algum candidato não estudou.",
+        "Todos os candidatos não estudaram.",
+        "Algum candidato estudou."
+      ],
+      "correta": "B",
+      "comentario": "A negação de \"todo A é B\" é \"algum A não é B\".",
+      "banca": "FGV",
+      "orgao": { "sigla": "TJSP", "nome": "Tribunal de Justiça de São Paulo", "esfera": "ESTADUAL", "uf": "SP" },
+      "ano": 2023
+    }
+  ]
+}

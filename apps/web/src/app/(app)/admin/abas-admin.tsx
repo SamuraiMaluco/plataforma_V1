@@ -8,6 +8,7 @@ const ABAS: { href: Route; rotulo: string; exato?: boolean }[] = [
   { href: "/admin", rotulo: "Visão geral", exato: true },
   { href: "/admin/concursos", rotulo: "Concursos e simulados" },
   { href: "/admin/questoes", rotulo: "Banco de questões" },
+  { href: "/admin/importar", rotulo: "Importar" },
   { href: "/admin/disciplinas", rotulo: "Disciplinas e assuntos" },
   { href: "/admin/bancas", rotulo: "Bancas" },
   { href: "/admin/orgaos", rotulo: "Órgãos" },

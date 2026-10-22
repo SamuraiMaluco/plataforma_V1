@@ -85,7 +85,13 @@ No pgAdmin, as tabelas ficam em **plataforma › Schemas › public › Tables**
 | `pnpm db:migrate` | Cria uma migração nova a partir do schema (desenvolvimento) |
 | `pnpm db:deploy` | Aplica as migrações pendentes |
 | `pnpm db:studio` | Abre o Prisma Studio para ver os dados |
+| `pnpm atualizar` | Depois de baixar uma versão nova: instala pacotes, aplica as migrações e gera o cliente do banco |
+| `pnpm db:importar arquivo.json` | Importa questões de um JSON (só mostra o que faria; `--gravar` para gravar, `--publicar` para publicar as completas) |
 | `pnpm db:seed` | Cadastra 20 questões de teste e um concurso de exemplo com um simulado publicado. Precisa de um admin. Pode rodar de novo sem duplicar |
+
+## Importar questões em JSON
+
+Em **Administração › Importar**: escolha o arquivo, clique em **Verificar arquivo** (mostra quantas são novas, quais já existem e quais têm erro, sem gravar nada) e depois em **Importar**. O formato e um exemplo estão na própria tela (`apps/web/public/modelos/questoes-modelo.json`), junto com as instruções prontas para pedir a uma IA que converta um PDF de prova. Reenviar o mesmo arquivo não duplica.
 
 ## Tornar alguém administrador
 

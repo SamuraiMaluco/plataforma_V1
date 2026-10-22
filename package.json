@@ -17,7 +17,9 @@
     "db:migrate": "pnpm --filter @app/db migrate:dev",
     "db:deploy": "pnpm --filter @app/db migrate:deploy",
     "db:studio": "pnpm --filter @app/db studio",
-    "db:seed": "pnpm --filter @app/db seed"
+    "db:seed": "pnpm --filter @app/db seed",
+    "atualizar": "pnpm install && pnpm db:deploy && pnpm db:generate",
+    "db:importar": "pnpm --filter @app/db importar"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

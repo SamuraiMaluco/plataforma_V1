@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   typedRoutes: true,
   poweredByHeader: false,
+  experimental: {
+    // Importação de questões em JSON manda o arquivo (até 5 MB) numa Server Action.
+    serverActions: { bodySizeLimit: "6mb" },
+  },
   async headers() {
     return [
       {

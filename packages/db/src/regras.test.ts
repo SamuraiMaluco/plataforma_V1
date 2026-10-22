@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { analisarArquivo } from "@app/validators";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { prisma, registrarAcao } from "./index";
+import { importarQuestoes, prisma, registrarAcao } from "./index";
 
 // Testes das regras que vivem NO BANCO (índices e chaves), contra um Postgres de
 // verdade. Sem DATABASE_URL (ex.: job de lint da CI) eles são pulados.
@@ -189,5 +190,62 @@ describe.skipIf(!temBanco)("regras do banco", () => {
     // Minuto seguinte: recomeça.
     expect(await registrarAcao(prisma, chave, 60_000, t0 + 60_000)).toBe(1);
     await prisma.limiteAcao.delete({ where: { chave } });
+  });
+
+  it("importação: simular não grava, reimportar não duplica, publicar sem comentário vira rascunho", async () => {
+    const disc = `Importada ${sufixo}`;
+    const { itens, erros } = analisarArquivo({
+      origem: { banca: `B${sufixo}` },
+      questoes: [
+        {
+          disciplina: disc,
+          assunto: "Tema > Subtema",
+          enunciado: `Primeira importada ${sufixo}?`,
+          alternativas: ["a", "b", "c", "d"],
+          correta: "B",
+          comentario: "Porque sim.",
+        },
+        {
+          disciplina: disc,
+          assunto: "Tema",
+          enunciado: `Segunda importada ${sufixo}, certo ou errado.`,
+          correta: "Errado",
+        },
+        {
+          disciplina: disc,
+          enunciado: `Terceira com órgão desconhecido ${sufixo}.`,
+          correta: "C",
+          orgao: `ZZ${sufixo}`,
+        },
+      ],
+    });
+    expect(erros).toEqual([]);
+    const opcoes = { status: "PUBLICADA" as const, criarFaltantes: true, duplicadas: "pular" as const, autorId };
+
+    const previa = await importarQuestoes(prisma, itens, { ...opcoes, simular: true });
+    expect([previa.novas, previa.comErro, previa.comoRascunho]).toEqual([2, 1, 1]);
+    expect(previa.criados.assuntos).toEqual(["Tema", "Tema › Subtema"]);
+    expect(await prisma.disciplina.count({ where: { nome: disc } })).toBe(0);
+
+    const feita = await importarQuestoes(prisma, itens, { ...opcoes, simular: false });
+    expect(feita.novas).toBe(2);
+    const status = await prisma.questao.findMany({
+      where: { disciplina: { nome: disc } },
+      orderBy: { numero: "asc" },
+      select: { status: true, banca: { select: { sigla: true } } },
+    });
+    expect(status.map((q) => q.status)).toEqual(["PUBLICADA", "RASCUNHO"]);
+    expect(status[0]?.banca?.sigla).toBe(`B${sufixo}`.toUpperCase());
+
+    const de_novo = await importarQuestoes(prisma, itens, { ...opcoes, simular: false });
+    expect([de_novo.novas, de_novo.puladas]).toEqual([0, 2]);
+    expect(await prisma.questao.count({ where: { disciplina: { nome: disc } } })).toBe(2);
+
+    // Limpeza (questões, assuntos, disciplina e banca criadas aqui).
+    await prisma.questao.deleteMany({ where: { disciplina: { nome: disc } } });
+    await prisma.assunto.deleteMany({ where: { disciplina: { nome: disc }, NOT: { paiId: null } } });
+    await prisma.assunto.deleteMany({ where: { disciplina: { nome: disc } } });
+    await prisma.disciplina.deleteMany({ where: { nome: disc } });
+    await prisma.banca.deleteMany({ where: { sigla: `B${sufixo}`.toUpperCase() } });
   });
 });

@@ -89,12 +89,20 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
         titulo="Banco de questões"
         descricao={`${total} ${total === 1 ? "questão" : "questões"}${temFiltro ? " com estes filtros" : ""}. Cada uma pode entrar em quantos simulados precisar.`}
         acao={
-          <Link
-            href="/admin/questoes/nova"
-            className="inline-flex min-h-11 items-center rounded-lg bg-foco px-5 font-semibold text-white hover:bg-foco-escuro"
-          >
-            Nova questão
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/importar"
+              className="inline-flex min-h-11 items-center rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+            >
+              Importar JSON
+            </Link>
+            <Link
+              href="/admin/questoes/nova"
+              className="inline-flex min-h-11 items-center rounded-lg bg-foco px-5 font-semibold text-white hover:bg-foco-escuro"
+            >
+              Nova questão
+            </Link>
+          </div>
         }
       />
 

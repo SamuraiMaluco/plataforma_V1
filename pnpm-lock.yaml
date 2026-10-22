@@ -102,6 +102,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@app/validators':
+        specifier: workspace:*
+        version: link:../validators
       '@prisma/adapter-pg':
         specifier: 7.10.0
         version: 7.10.0
@@ -115,9 +118,6 @@ importers:
         specifier: 7.10.0
         version: 7.10.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3)
     devDependencies:
-      '@app/validators':
-        specifier: workspace:*
-        version: link:../validators
       '@types/node':
         specifier: 22.18.6
         version: 22.18.6
