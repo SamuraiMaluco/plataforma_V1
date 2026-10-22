@@ -8,6 +8,7 @@ import { achatar, caminhos, montarArvore } from "@/lib/arvore";
 import { inicioDoDiaEmSaoPaulo } from "@/lib/datas";
 import { rotuloOrigem } from "@/lib/rotulos";
 import { exigirUsuario } from "@/lib/sessao";
+import { AbasPraticar } from "../abas-praticar";
 import { CartaoQuestao } from "./cartao-questao";
 import { Filtros } from "./filtros";
 
@@ -161,6 +162,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
 
   return (
     <div className="flex flex-col gap-6">
+      <AbasPraticar />
       <header>
         <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Questões</h1>
         <p className="mt-1 text-secundario">

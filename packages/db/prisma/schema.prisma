@@ -38,6 +38,7 @@ model User {
   questoes      Questao[]  @relation("QuestaoCriadaPor")
   respostas     Resposta[]
   tentativas    Tentativa[]
+  notas         Nota[]
 
   @@map("usuarios")
 }
@@ -138,6 +139,7 @@ model Disciplina {
   assuntos     Assunto[]
   questoes     Questao[]
   concursos    ConcursoDisciplina[]
+  notas        Nota[]
 
   @@map("disciplinas")
 }
@@ -156,6 +158,7 @@ model Assunto {
   criadoEm     DateTime         @default(now())
   atualizadoEm DateTime         @updatedAt
   questoes     QuestaoAssunto[]
+  notas        Nota[]
 
   // Nome repetido no mesmo nível: proibido. Postgres trata NULL como diferente,
   // então a raiz (paiId nulo) precisa de um índice próprio.
@@ -380,4 +383,31 @@ model RespostaSimulado {
   @@id([tentativaId, questaoId])
   @@index([questaoId])
   @@map("respostas_simulado")
+}
+
+// Anotações do aluno: um caderno por disciplina, páginas por assunto ou livres.
+// Particulares: só o dono vê (outro aluno recebe 404). Quando as aulas chegarem,
+// a nota ganha um `aulaId` opcional e abre ao lado do player.
+model Nota {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  usuarioId    String
+  usuario      User       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  disciplinaId String     @db.Uuid
+  // Disciplina com anotações de alunos não some sem aviso: o admin é barrado.
+  disciplina   Disciplina @relation(fields: [disciplinaId], references: [id], onDelete: Restrict)
+  assuntoId    String?    @db.Uuid
+  // Assunto apagado pelo admin: a página continua, vira "sem assunto".
+  assunto      Assunto?   @relation(fields: [assuntoId], references: [id], onDelete: SetNull)
+  titulo       String
+  // Documento do editor (JSON do Tiptap).
+  conteudo     Json
+  // Texto puro extraído no servidor: busca e prévia sem abrir o JSON.
+  texto        String     @default("")
+  criadaEm     DateTime   @default(now())
+  atualizadaEm DateTime   @updatedAt
+
+  @@index([usuarioId, disciplinaId])
+  @@index([usuarioId, atualizadaEm])
+  @@index([assuntoId])
+  @@map("notas")
 }

@@ -1,0 +1,99 @@
+import { expect, test } from "@playwright/test";
+import { aviso, cadastrarEConfirmar, criarQuestaoPublicada, emailUnico } from "./util";
+
+// Menu do aluno: Praticar (questões + simulados), Anotações, Desempenho e Minha conta.
+
+test("Praticar junta questões e simulados", async ({ page }) => {
+  await cadastrarEConfirmar(page, "Davi Rocha", emailUnico("praticar"), "segura123");
+  const menu = page.getByRole("navigation", { name: "Navegação principal" });
+  await menu.getByRole("link", { name: "Praticar" }).click();
+  await expect(page).toHaveURL(/\/questoes$/);
+  const abas = page.getByRole("navigation", { name: "Praticar" });
+  await abas.getByRole("link", { name: "Simulados" }).click();
+  await expect(page).toHaveURL(/\/simulados$/);
+  // O item do menu continua marcado dentro de Simulados.
+  await expect(menu.getByRole("link", { name: "Praticar" })).toHaveAttribute("aria-current", "page");
+});
+
+test("anotações: página nova salva sozinha e é só do dono", async ({ page }) => {
+  test.setTimeout(90_000);
+  const email = emailUnico("notas");
+  await cadastrarEConfirmar(page, "Elisa Prado", email, "segura123");
+  const { disciplinaId } = await criarQuestaoPublicada(email, {
+    enunciado: "Questão só para a disciplina existir.",
+    comentario: "Comentário.",
+    correta: "A",
+  });
+
+  await page.goto(`/anotacoes/${disciplinaId}`);
+  await expect(page.getByText(/está em branco/)).toBeVisible();
+  await page.getByRole("button", { name: "Nova página" }).click();
+  await expect(page).toHaveURL(/\?nota=[0-9a-f-]{36}$/);
+  const urlNota = page.url();
+
+  await page.getByLabel("Título da página").fill("Resumo de crase");
+  const texto = page.getByLabel("Texto da anotação");
+  await texto.click();
+  await page.getByRole("button", { name: "Título", exact: true }).click();
+  await page.keyboard.type("Regra geral");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Crase é a fusão da preposição a com o artigo a.");
+  await expect(page.getByText(/^Salvo às/)).toBeVisible({ timeout: 10_000 });
+
+  await page.reload();
+  await expect(page.getByLabel("Título da página")).toHaveValue("Resumo de crase");
+  await expect(page.getByRole("heading", { name: "Regra geral" })).toBeVisible();
+  await expect(page.getByText("Crase é a fusão da preposição a com o artigo a.")).toBeVisible();
+  await page.goto("/anotacoes");
+  await expect(page.getByRole("link", { name: /Resumo de crase/ })).toBeVisible();
+
+  // Outro aluno com o link: 404 (regra 4), e o texto não vai na resposta.
+  await page.context().clearCookies();
+  await cadastrarEConfirmar(page, "Outro Aluno", emailUnico("curioso"), "segura123");
+  const resposta = await page.goto(urlNota);
+  expect(resposta?.status()).toBe(404);
+  expect(await resposta?.text()).not.toContain("Crase é a fusão");
+});
+
+test("desempenho começa vazio e conta a resposta dada", async ({ page }) => {
+  const email = emailUnico("desempenho");
+  await cadastrarEConfirmar(page, "Fábio Nunes", email, "segura123");
+  await page.goto("/desempenho");
+  await expect(page.getByRole("heading", { name: "Seu desempenho aparece aqui" })).toBeVisible();
+
+  const { disciplinaId } = await criarQuestaoPublicada(email, {
+    enunciado: "Questão para medir desempenho.",
+    comentario: "Comentário.",
+    correta: "A",
+  });
+  await page.goto(`/questoes?disciplina=${disciplinaId}`);
+  await page.getByRole("radio", { name: /Alternativa A / }).check({ force: true });
+  await page.getByRole("button", { name: "Responder" }).click();
+  await expect(page.getByText("Você acertou.")).toBeVisible();
+
+  await page.goto("/desempenho");
+  await expect(page.getByText("100%").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Por matéria" })).toBeVisible();
+  await expect(page.getByText("1 de 1")).toBeVisible();
+});
+
+test("minha conta: troca nome e senha", async ({ page }) => {
+  await cadastrarEConfirmar(page, "Gabi Torres", emailUnico("conta"), "segura123");
+  await page.getByRole("link", { name: "Minha conta" }).click();
+  await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+
+  await page.getByLabel("Nome", { exact: true }).fill("Gabriela Torres");
+  await page.getByRole("button", { name: "Salvar nome" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Nome atualizado." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Gabriela Torres" })).toBeVisible();
+
+  await page.getByLabel("Senha atual").fill("errada123");
+  await page.getByLabel("Nova senha", { exact: true }).fill("novasenha1");
+  await page.getByLabel("Repita a nova senha").fill("novasenha1");
+  await page.getByRole("button", { name: "Alterar senha" }).click();
+  await expect(aviso(page, "A senha atual está incorreta.")).toBeVisible();
+
+  await page.getByLabel("Senha atual").fill("segura123");
+  await page.getByRole("button", { name: "Alterar senha" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Senha alterada." })).toBeVisible();
+});

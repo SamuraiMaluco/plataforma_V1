@@ -19,6 +19,8 @@ export function mensagemDeErro(erro: { code?: string; status?: number; message?:
       return "A senha está curta demais.";
     case "PASSWORD_TOO_LONG":
       return "A senha está longa demais.";
+    case "INVALID_PASSWORD":
+      return "A senha atual está incorreta.";
     case "INVALID_TOKEN":
       return "Este link expirou ou já foi usado. Peça um novo.";
     default:

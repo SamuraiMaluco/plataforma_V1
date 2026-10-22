@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Cartao, Selo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/sessao";
+import { AbasPraticar } from "../abas-praticar";
 
 // Depende do aluno (tentativas dele): a página espera pelos dados.
 export const instant = false;
@@ -38,6 +39,7 @@ export default async function PaginaSimulados() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AbasPraticar />
       <header>
         <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Simulados</h1>
         <p className="mt-1 text-secundario">

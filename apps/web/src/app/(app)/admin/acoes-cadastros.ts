@@ -57,9 +57,12 @@ export async function apagarDisciplina(id: string): Promise<Resultado> {
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Disciplina inválida." };
   const uso = await prisma.disciplina.findUnique({
     where: { id },
-    select: { _count: { select: { assuntos: true, questoes: true, concursos: true } } },
+    select: { _count: { select: { assuntos: true, questoes: true, concursos: true, notas: true } } },
   });
   if (!uso) return { ok: false, mensagem: "Esta disciplina não existe mais." };
+  if (uso._count.notas > 0) {
+    return { ok: false, mensagem: "Alunos têm anotações nesta disciplina. Renomeie em vez de apagar." };
+  }
   if (uso._count.concursos > 0) {
     return { ok: false, mensagem: "Esta disciplina está no edital de algum concurso. Tire-a de lá antes." };
   }

@@ -8,25 +8,30 @@ import type { ReactNode } from "react";
 // Os únicos ícones do produto: os do menu. Traço fino, cor do texto.
 const icones = {
   inicio: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
-  questoes: (
+  praticar: (
     <>
       <rect x="4" y="3" width="16" height="18" rx="2" />
       <path d="M8 8h8M8 12h8M8 16h5" />
     </>
   ),
-  simulados: (
-    <>
-      <circle cx="12" cy="13" r="8" />
-      <path d="M12 9v4l2.5 2.5M9 2h6" />
-    </>
-  ),
-  cadernos: <path d="M6 3h12v18l-6-4-6 4z" />,
+  anotacoes: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />,
   desempenho: <path d="M3 20h18M6 16v-5M11 16V6M16 16v-8" />,
 };
 
 const estiloItem = "flex min-h-11 items-center gap-3 rounded-lg px-3 whitespace-nowrap";
 
-export function ItemMenu({ href, icone, children }: { href?: Route; icone: keyof typeof icones; children: ReactNode }) {
+export function ItemMenu({
+  href,
+  tambem = [],
+  icone,
+  children,
+}: {
+  href?: Route;
+  /** Outras rotas em que o item também fica marcado (ex.: Praticar em /simulados). */
+  tambem?: string[];
+  icone: keyof typeof icones;
+  children: ReactNode;
+}) {
   const caminho = usePathname();
   const svg = (
     <svg
@@ -58,7 +63,7 @@ export function ItemMenu({ href, icone, children }: { href?: Route; icone: keyof
     );
   }
 
-  const ativo = caminho === href || caminho.startsWith(`${href}/`);
+  const ativo = [href, ...tambem].some((r) => caminho === r || caminho.startsWith(`${r}/`));
   return (
     <li>
       <Link

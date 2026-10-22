@@ -14,7 +14,13 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 - **Fase 2b, Simulados do aluno** (feita): `/simulados` (lista por concurso), página do simulado com tentativas anteriores, prova com relógio, mapa de questões e resposta salva a cada clique (`respostas_simulado`), finalizar manual ou pelo fim do tempo, resultado com resumo, tabela por disciplina e correção comentada. Uma tentativa em andamento por aluno e simulado (índice parcial); pode refazer.
 
-Próxima: **fase 3, desempenho e cadernos** (definir escopo com o Thiago). Uma fase só começa quando a anterior passa no critério de pronto.
+- **Fase 3, Área do aluno** (feita): menu **Início · Praticar · Anotações · Desempenho** + **Minha conta** (no cartão do usuário).
+  - **Praticar** junta `/questoes` e `/simulados` (abas `AbasPraticar`; o item do menu fica marcado nas duas rotas via `tambem`).
+  - **Anotações** (o diferencial): um caderno por disciplina, páginas por assunto ou "sem assunto", editor Tiptap com formatação simples (títulos, negrito, itálico, destaque, listas, citação) e salvamento automático. `EditorNota` é um componente sozinho para abrir ao lado do player quando as aulas chegarem (player em janela flutuante + nota ganha `aulaId`).
+  - **Desempenho**: respondidas, aproveitamento, dias de estudo, sequência, gráfico de 30 dias, progresso e acerto por matéria, assuntos para revisar, últimos simulados. Junta questões avulsas e simulados finalizados.
+  - **Minha conta**: nome, e-mail, troca de senha (derruba outras sessões), sair de todos os aparelhos. Assinatura entra na fase 4.
+
+Próxima: **definir com o Thiago** entre cursos/aulas com player flutuante e pagamento (fase 4). Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
@@ -34,13 +40,13 @@ Próxima: **fase 3, desempenho e cadernos** (definir escopo com o Thiago). Uma f
 ```text
 apps/web/src/
   app/(conta)/   entrar, cadastro, esqueci-senha, redefinir-senha (fundo oceano + cartão)
-  app/(app)/     área logada: menu + painel + questoes (aluno resolve) + simulados (aluno faz)
+  app/(app)/     área logada: painel, questoes + simulados (Praticar), anotacoes, desempenho, conta
   app/api/auth/  rotas do Better Auth
   lib/auth.ts    configuração do Better Auth (servidor)
   app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), cadastros, Server Actions
   lib/sessao.ts  exigirUsuario() / exigirAdmin() / exigirAdminNaAcao(): ÚNICO lugar que decide acesso
   lib/acao.ts    formato de resposta das Server Actions e tradução dos erros do banco
-  proxy.ts       /painel, /questoes e /simulados: redirecionam quem nem tem cookie. /admin: checagem completa (404 real)
+  proxy.ts       área do aluno: redireciona quem nem tem cookie. /admin: checagem completa (404 real)
 packages/db/      schema.prisma, migrações, cliente (adapter pg)
 packages/validators/ schemas Zod compartilhados + testes
 ```
@@ -81,6 +87,8 @@ packages/validators/ schemas Zod compartilhados + testes
 **Gabarito fora da página.** A consulta da tela do aluno nunca seleciona `correta` nem `comentario`; eles só saem de `responderQuestao`, depois de gravar a resposta. Há teste olhando o HTML. A navegação é por número da questão (`?q=`), não por página, para o filtro "que não resolvi" não pular questão.
 
 **Prazo do simulado é do servidor.** `tentativas.prazo` é gravado ao começar; o relógio da tela só mostra. `salvarRespostaSimulado` recusa depois do prazo (+15 s de folga) e finaliza; abrir uma tentativa vencida também finaliza. `finalizar()` é idempotente (`updateMany ... where finalizadaEm null`). Simulado que alguém já fez não pode ser apagado (RESTRICT).
+
+**Documento do editor vai como texto.** `salvarNota` recebe `conteudo` como JSON em string: os objetos internos do Tiptap não são "objetos simples" e o React não os serializa numa Server Action (o Prisma quebrava com "temporary client reference"). O servidor faz `JSON.parse`, valida com `notaSchema` (limite de tamanho) e extrai o texto puro.
 
 **Toda ação assíncrona usa `try / catch / finally`** com o `finally` restaurando o loading. Sem isso o botão gira para sempre quando a API recusa.
 

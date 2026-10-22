@@ -45,6 +45,20 @@ export const redefinirSenhaSchema = z
     path: ["confirmacao"],
   });
 
+export const nomeSchema = z.object({ nome: cadastroSchema.shape.nome });
+
+export const trocarSenhaSchema = z
+  .object({
+    senhaAtual: z.string().min(1, "Informe a senha atual."),
+    senha: senhaNova,
+    confirmacao: z.string(),
+  })
+  .refine((d) => d.senha === d.confirmacao, { message: "As senhas não são iguais.", path: ["confirmacao"] })
+  .refine((d) => d.senha !== d.senhaAtual, {
+    message: "A nova senha precisa ser diferente da atual.",
+    path: ["senha"],
+  });
+
 export type Cadastro = z.infer<typeof cadastroSchema>;
 export type Entrar = z.infer<typeof entrarSchema>;
 export type EsqueciSenha = z.infer<typeof esqueciSenhaSchema>;

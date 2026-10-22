@@ -20,14 +20,16 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
             <ItemMenu href="/painel" icone="inicio">
               Início
             </ItemMenu>
-            <ItemMenu href="/questoes" icone="questoes">
-              Questões
+            {/* Questões e simulados são o mesmo gesto (resolver): um item só, com abas dentro. */}
+            <ItemMenu href="/questoes" tambem={["/simulados"]} icone="praticar">
+              Praticar
             </ItemMenu>
-            <ItemMenu href="/simulados" icone="simulados">
-              Simulados
+            <ItemMenu href="/anotacoes" icone="anotacoes">
+              Anotações
             </ItemMenu>
-            <ItemMenu icone="cadernos">Cadernos</ItemMenu>
-            <ItemMenu icone="desempenho">Desempenho</ItemMenu>
+            <ItemMenu href="/desempenho" icone="desempenho">
+              Desempenho
+            </ItemMenu>
           </ul>
 
           <div className="mt-auto">
@@ -74,8 +76,15 @@ function CartaoUsuario({ nome }: { nome: string }) {
         {usuario.nome.trim().charAt(0).toUpperCase()}
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="truncate text-sm font-semibold">{usuario.nome}</span>
-        <BotaoSair />
+        <Link href="/conta" className="truncate text-sm font-semibold hover:underline">
+          {usuario.nome}
+        </Link>
+        <span className="flex gap-3">
+          <Link href="/conta" className="py-0.5 text-[13px] text-white/75 hover:text-white hover:underline">
+            Minha conta
+          </Link>
+          <BotaoSair />
+        </span>
       </span>
     </div>
   );

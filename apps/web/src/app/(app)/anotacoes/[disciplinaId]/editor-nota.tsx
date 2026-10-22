@@ -1,0 +1,278 @@
+"use client";
+
+import Highlight from "@tiptap/extension-highlight";
+import { Placeholder } from "@tiptap/extensions";
+import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { Aviso } from "@/components/ui";
+import { apagarNota, salvarNota } from "../acoes";
+
+export type NotaParaEditar = {
+  id: string;
+  titulo: string;
+  conteudo: unknown;
+  assuntoId: string | null;
+  atualizadaEm: string;
+};
+
+type Estado =
+  | { tipo: "salvo"; em: string }
+  | { tipo: "pendente" }
+  | { tipo: "salvando" }
+  | { tipo: "erro"; texto: string };
+
+const ESPERA_MS = 800;
+const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+
+/**
+ * Página do caderno: título, assunto e texto com formatação simples, salvando
+ * sozinho enquanto o aluno escreve. Fica sozinho num componente para, quando as
+ * aulas chegarem, abrir ao lado do player sem mudar nada aqui.
+ */
+export function EditorNota({
+  nota,
+  assuntos,
+  caderno,
+}: {
+  nota: NotaParaEditar;
+  assuntos: { id: string; nome: string; nivel: number }[];
+  caderno: string;
+}) {
+  const router = useRouter();
+  const [titulo, setTitulo] = useState(nota.titulo);
+  const [assuntoId, setAssuntoId] = useState(nota.assuntoId ?? "");
+  const [estado, setEstado] = useState<Estado>({ tipo: "salvo", em: nota.atualizadaEm });
+  const [apagando, iniciarApagar] = useTransition();
+  const temporizador = useRef<number | null>(null);
+  const emVoo = useRef(false);
+  const deNovo = useRef(false);
+  // Valores mais recentes para o salvamento ler sem recriar callbacks.
+  const atual = useRef({ titulo, assuntoId });
+  atual.current = { titulo, assuntoId };
+  // O editor guarda o onUpdate da primeira renderização: ele chama sempre a versão atual.
+  const agendarRef = useRef<() => void>(() => {});
+  const ultimoNaLista = useRef(`${nota.titulo}|${nota.assuntoId ?? ""}`);
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false } }),
+      Highlight,
+      Placeholder.configure({ placeholder: "Comece a escrever. Use os botões acima para títulos, listas e destaque." }),
+    ],
+    content: nota.conteudo as object,
+    // Next renderiza no servidor: o editor só existe no navegador.
+    immediatelyRender: false,
+    editorProps: { attributes: { class: "texto-nota", "aria-label": "Texto da anotação" } },
+    onUpdate: () => agendarRef.current(),
+  });
+
+  const salvar = useCallback(async () => {
+    if (!editor) return;
+    if (emVoo.current) {
+      // Mudou durante o envio: salva de novo assim que este terminar.
+      deNovo.current = true;
+      return;
+    }
+    emVoo.current = true;
+    setEstado({ tipo: "salvando" });
+    try {
+      const r = await salvarNota(nota.id, {
+        titulo: atual.current.titulo.trim() || "Sem título",
+        assuntoId: atual.current.assuntoId || null,
+        conteudo: JSON.stringify(editor.getJSON()),
+      });
+      if (r.ok) {
+        setEstado({ tipo: "salvo", em: r.salvaEm });
+        // Título ou assunto mudou: atualiza a lista de páginas ao lado (o editor não remonta).
+        const enviado = `${atual.current.titulo}|${atual.current.assuntoId}`;
+        if (enviado !== ultimoNaLista.current) {
+          ultimoNaLista.current = enviado;
+          router.refresh();
+        }
+      } else setEstado({ tipo: "erro", texto: r.mensagem });
+    } catch {
+      setEstado({ tipo: "erro", texto: "Sem conexão. O texto continua aqui; salvamos quando a conexão voltar." });
+    } finally {
+      emVoo.current = false;
+      if (deNovo.current) {
+        deNovo.current = false;
+        void salvar();
+      }
+    }
+  }, [editor, nota.id, router]);
+
+  const agendar = useCallback(() => {
+    setEstado({ tipo: "pendente" });
+    if (temporizador.current) window.clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(() => {
+      temporizador.current = null;
+      void salvar();
+    }, ESPERA_MS);
+  }, [salvar]);
+  agendarRef.current = agendar;
+
+  // Trocou de página do caderno antes do salvamento automático: salva na saída.
+  const salvarRef = useRef(salvar);
+  salvarRef.current = salvar;
+  useEffect(
+    () => () => {
+      if (temporizador.current) {
+        window.clearTimeout(temporizador.current);
+        void salvarRef.current();
+      }
+    },
+    [],
+  );
+
+  // Sem conexão: tenta de novo a cada poucos segundos até conseguir.
+  useEffect(() => {
+    if (estado.tipo !== "erro") return;
+    const id = window.setTimeout(() => void salvar(), 5000);
+    return () => window.clearTimeout(id);
+  }, [estado, salvar]);
+
+  // Avisa antes de sair com algo ainda não salvo.
+  const naoSalvo = estado.tipo !== "salvo";
+  useEffect(() => {
+    if (!naoSalvo) return;
+    const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
+  }, [naoSalvo]);
+
+  function apagar() {
+    if (!window.confirm("Apagar esta página? Isso não pode ser desfeito.")) return;
+    iniciarApagar(async () => {
+      try {
+        const r = await apagarNota(nota.id);
+        if (!r.ok) {
+          setEstado({ tipo: "erro", texto: r.mensagem });
+          return;
+        }
+        if (temporizador.current) window.clearTimeout(temporizador.current);
+        router.replace(`/anotacoes/${caderno}`);
+      } catch {
+        setEstado({ tipo: "erro", texto: "Sem conexão. Tente apagar de novo." });
+      }
+    });
+  }
+
+  return (
+    <article className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-secundario">
+        <label className="flex items-center gap-2">
+          <span>Assunto</span>
+          <select
+            value={assuntoId}
+            onChange={(e) => {
+              setAssuntoId(e.target.value);
+              agendar();
+            }}
+            className="min-h-9 max-w-64 rounded-lg border border-borda-forte bg-cartao px-2 text-sm text-tinta"
+          >
+            <option value="">Sem assunto</option>
+            {assuntos.map((a) => (
+              <option key={a.id} value={a.id}>
+                {" ".repeat(a.nivel - 1)}
+                {a.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="flex items-center gap-3">
+          <span role="status" aria-live="polite" className={estado.tipo === "erro" ? "text-erro" : ""}>
+            {estado.tipo === "salvo"
+              ? `Salvo às ${hora.format(new Date(estado.em))}`
+              : estado.tipo === "erro"
+                ? "Não salvo"
+                : "Salvando…"}
+          </span>
+          <button
+            type="button"
+            onClick={apagar}
+            disabled={apagando}
+            className="min-h-9 rounded-lg px-2 font-medium text-erro hover:bg-erro-claro disabled:opacity-55"
+          >
+            {apagando ? "Apagando…" : "Apagar página"}
+          </button>
+        </span>
+      </div>
+
+      <label className="sr-only" htmlFor={`titulo-${nota.id}`}>
+        Título da página
+      </label>
+      <input
+        id={`titulo-${nota.id}`}
+        value={titulo}
+        onChange={(e) => {
+          setTitulo(e.target.value);
+          agendar();
+        }}
+        maxLength={160}
+        placeholder="Título"
+        className="w-full bg-transparent text-[28px] font-semibold tracking-[-0.02em] outline-none placeholder:text-secundario/60"
+      />
+
+      {estado.tipo === "erro" ? <Aviso tipo="erro">{estado.texto}</Aviso> : null}
+
+      <BarraDeFormatacao editor={editor} />
+      <EditorContent editor={editor} />
+    </article>
+  );
+}
+
+/** Botões com texto (o projeto só usa ícones no menu). */
+function BarraDeFormatacao({ editor }: { editor: Editor | null }) {
+  const ativo = useEditorState({
+    editor,
+    selector: ({ editor: e }) =>
+      e
+        ? {
+            h2: e.isActive("heading", { level: 2 }),
+            h3: e.isActive("heading", { level: 3 }),
+            negrito: e.isActive("bold"),
+            italico: e.isActive("italic"),
+            destaque: e.isActive("highlight"),
+            lista: e.isActive("bulletList"),
+            numerada: e.isActive("orderedList"),
+            citacao: e.isActive("blockquote"),
+          }
+        : null,
+  });
+  if (!editor || !ativo) return <div className="h-10" />;
+  const cadeia = () => editor.chain().focus();
+  const botoes = [
+    { rotulo: "Título", ativo: ativo.h2, fazer: () => cadeia().toggleHeading({ level: 2 }).run() },
+    { rotulo: "Subtítulo", ativo: ativo.h3, fazer: () => cadeia().toggleHeading({ level: 3 }).run() },
+    { rotulo: "Negrito", ativo: ativo.negrito, fazer: () => cadeia().toggleBold().run(), classe: "font-bold" },
+    { rotulo: "Itálico", ativo: ativo.italico, fazer: () => cadeia().toggleItalic().run(), classe: "italic" },
+    { rotulo: "Destacar", ativo: ativo.destaque, fazer: () => cadeia().toggleHighlight().run() },
+    { rotulo: "Lista", ativo: ativo.lista, fazer: () => cadeia().toggleBulletList().run() },
+    { rotulo: "Lista numerada", ativo: ativo.numerada, fazer: () => cadeia().toggleOrderedList().run() },
+    { rotulo: "Citação", ativo: ativo.citacao, fazer: () => cadeia().toggleBlockquote().run() },
+  ];
+  return (
+    <div
+      role="toolbar"
+      aria-label="Formatação"
+      className="sticky top-3 z-10 flex flex-wrap gap-1 rounded-lg border border-borda bg-cartao/95 p-1 backdrop-blur"
+    >
+      {botoes.map((b) => (
+        <button
+          key={b.rotulo}
+          type="button"
+          aria-pressed={b.ativo}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={b.fazer}
+          className={`min-h-8 rounded-md px-2.5 text-[13px] ${b.classe ?? "font-medium"} ${
+            b.ativo ? "bg-foco-claro text-foco" : "text-secundario hover:bg-superficie hover:text-tinta"
+          }`}
+        >
+          {b.rotulo}
+        </button>
+      ))}
+    </div>
+  );
+}

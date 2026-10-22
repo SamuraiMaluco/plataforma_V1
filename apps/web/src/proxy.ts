@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 
 // Roda antes de qualquer renderização.
 //
-// /painel, /questoes e /simulados: redirecionamento rápido para quem nem tem cookie. Não é a checagem
+// Área do aluno (/painel, /questoes, /simulados, /anotacoes, /desempenho, /conta): redirecionamento rápido para quem nem tem cookie. Não é a checagem
 // de segurança (essa é a lib/sessao.ts). Não mandamos quem TEM cookie para fora
 // de /entrar: cookie inválido criaria laço /painel <-> /entrar.
 //
@@ -31,5 +31,14 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/painel/:path*", "/questoes/:path*", "/simulados/:path*", "/admin", "/admin/:path*"],
+  matcher: [
+    "/painel/:path*",
+    "/questoes/:path*",
+    "/simulados/:path*",
+    "/anotacoes/:path*",
+    "/desempenho/:path*",
+    "/conta/:path*",
+    "/admin",
+    "/admin/:path*",
+  ],
 };
