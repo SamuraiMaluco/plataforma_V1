@@ -1,6 +1,6 @@
 import { type Prisma, prisma } from "@app/db";
 import { ROTULO_STATUS, ROTULO_TIPO, STATUS_QUESTAO } from "@app/validators";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
@@ -15,7 +15,11 @@ export const metadata: Metadata = { title: "Banco de questões" };
 
 const POR_PAGINA = 30;
 const filtrosSchema = z.object({
-  status: z.enum(STATUS_QUESTAO).optional().catch(undefined),
+  // "FORA" = anuladas + desatualizadas (aba "Fora do ar").
+  status: z
+    .enum([...STATUS_QUESTAO, "FORA"])
+    .optional()
+    .catch(undefined),
   disciplina: z.uuid().optional().catch(undefined),
   banca: z.uuid().optional().catch(undefined),
   busca: z.string().trim().max(100).optional().catch(undefined),
@@ -37,7 +41,11 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
   });
 
   const onde: Prisma.QuestaoWhereInput = {
-    ...(f.status ? { status: f.status } : {}),
+    ...(f.status === "FORA"
+      ? { status: { in: ["ANULADA" as const, "DESATUALIZADA" as const] } }
+      : f.status
+        ? { status: f.status }
+        : {}),
     ...(f.disciplina ? { disciplinaId: f.disciplina } : {}),
     ...(f.banca ? { bancaId: f.banca } : {}),
     ...(f.busca
@@ -47,7 +55,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
       : {}),
   };
 
-  const [questoes, total, disciplinas, bancas] = await Promise.all([
+  const [questoes, total, disciplinas, bancas, porStatus] = await Promise.all([
     prisma.questao.findMany({
       where: onde,
       orderBy: { numero: "desc" },
@@ -69,7 +77,17 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
     prisma.questao.count({ where: onde }),
     prisma.disciplina.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.banca.findMany({ orderBy: { sigla: "asc" }, select: { id: true, sigla: true } }),
+    prisma.questao.groupBy({ by: ["status"], _count: { _all: true } }),
   ]);
+  const contar = (...s: string[]) =>
+    porStatus.filter((g) => s.includes(g.status)).reduce((t, g) => t + g._count._all, 0);
+  // Abas por situação: o que o aluno vê, o que espera revisão e o que saiu do ar.
+  const abasStatus = [
+    { rotulo: "Todas", status: undefined, n: contar("PUBLICADA", "RASCUNHO", "ANULADA", "DESATUALIZADA") },
+    { rotulo: "Publicadas", status: "PUBLICADA", n: contar("PUBLICADA") },
+    { rotulo: "Rascunhos", status: "RASCUNHO", n: contar("RASCUNHO") },
+    { rotulo: "Fora do ar", status: "FORA", n: contar("ANULADA", "DESATUALIZADA") },
+  ] as const;
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const temFiltro = Boolean(f.status || f.disciplina || f.banca || f.busca);
 
@@ -105,6 +123,30 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
           </div>
         }
       />
+
+      <nav aria-label="Situação" className="flex flex-wrap items-center gap-2 text-sm">
+        {abasStatus.map((a) => {
+          const ativa = a.status === f.status;
+          const p = new URLSearchParams();
+          if (a.status) p.set("status", a.status);
+          if (f.disciplina) p.set("disciplina", f.disciplina);
+          return (
+            <Link
+              key={a.rotulo}
+              href={`/admin/questoes${p.size ? `?${p.toString()}` : ""}` as Route}
+              aria-current={ativa ? "page" : undefined}
+              className={`rounded-full border px-3 py-1 ${ativa ? "border-foco bg-foco-claro font-semibold text-foco" : "border-borda-forte hover:bg-[#eef2f7]"}`}
+            >
+              {a.rotulo} <span className="tabular-nums">({a.n})</span>
+            </Link>
+          );
+        })}
+        {contar("RASCUNHO") > 0 ? (
+          <Link href="/admin/pendentes" className="ml-auto font-medium text-foco hover:text-foco-escuro">
+            Revisar {contar("RASCUNHO")} {contar("RASCUNHO") === 1 ? "pendente" : "pendentes"} →
+          </Link>
+        ) : null}
+      </nav>
 
       {/* Filtros por GET: dá para salvar o link de uma busca. Nada sensível vai na URL. */}
       <search>

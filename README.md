@@ -93,6 +93,8 @@ No pgAdmin, as tabelas ficam em **plataforma › Schemas › public › Tables**
 
 Em **Administração › Importar**: escolha o arquivo, clique em **Verificar arquivo** (mostra quantas são novas, quais já existem e quais têm erro, sem gravar nada) e depois em **Importar**. O formato e um exemplo estão na própria tela (`apps/web/public/modelos/questoes-modelo.json`), junto com as instruções prontas para pedir a uma IA que converta um PDF de prova. Reenviar o mesmo arquivo não duplica.
 
+Por padrão as questões importadas entram como rascunho e aparecem em **Administração › Pendentes**: cada uma é mostrada como o aluno vai ver, com o que impede a publicação (falta de comentário, de assunto...) e avisos de formatação (letra repetida na alternativa, acento quebrado do PDF...). Confere e clica em **Publicar e ir para a próxima**.
+
 ## Tornar alguém administrador
 
 O painel admin fica em `/admin` e aparece no menu só para admins. Quem não é admin recebe 404. O papel nunca vem do formulário de cadastro. Para promover uma conta, abra o **Query Tool** do pgAdmin no banco `plataforma` (ou o console do Postgres no Railway, em produção) e rode:

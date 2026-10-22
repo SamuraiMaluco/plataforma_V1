@@ -24,6 +24,8 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 - **Importação de questões em JSON** (feita): Administração › **Importar** (`/admin/importar`) e `pnpm db:importar arquivo.json [--gravar] [--publicar] [--atualizar] [--nao-criar]`. Formato e validação em `packages/validators/src/importacao.ts` (cada questão validada sozinha; aceita `correta` ou `gabarito`; tira "A)" da frente das alternativas). Gravação em `packages/db/src/importar.ts`: uma transação; "verificar" roda o mesmo caminho e desfaz; código estável (`codigo` do arquivo ou hash de disciplina + enunciado) evita duplicar; publicar sem comentário ou assunto vira rascunho. Modelo em `apps/web/public/modelos/questoes-modelo.json`; a tela tem as instruções para converter com IA.
 
+- **Pendentes (revisão antes de publicar)** (feita): Administração › **Pendentes** (`/admin/pendentes`) lista os rascunhos na ordem em que entraram, mostra cada um como o aluno vai ver (com gabarito e comentário) e publica com um clique, indo para a próxima. `revisarQuestao()` (`packages/validators/src/revisao.ts`) separa **bloqueios** (sem comentário, sem assunto, gabarito/alternativas inválidos: não publica) de **avisos** de formatação (letra na frente da alternativa, acentuação quebrada, hífen de quebra de linha, número da questão original, "Gabarito:" no enunciado). "Publicar as N sem aviso" publica em lote só as limpas. O servidor confere os bloqueios de novo (`publicarPendentes`). Banco de questões ganhou abas Todas / Publicadas / Rascunhos / Fora do ar. Importação entra como rascunho por padrão e as instruções da IA exigem assunto e comentário.
+
 Próxima: **definir com o Thiago** entre cursos/aulas com player flutuante e pagamento (fase 4). Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
@@ -47,7 +49,7 @@ apps/web/src/
   app/(app)/     área logada: painel, questoes + simulados (Praticar), anotacoes, desempenho, conta
   app/api/auth/  rotas do Better Auth
   lib/auth.ts    configuração do Better Auth (servidor)
-  app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), importar JSON, cadastros, Server Actions
+  app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), pendentes (revisão), importar JSON, cadastros, Server Actions
   lib/sessao.ts  exigirUsuario() / exigirAdmin() / exigirAdminNaAcao(): ÚNICO lugar que decide acesso
   lib/acao.ts    formato de resposta das Server Actions e tradução dos erros do banco
   proxy.ts       área do aluno: redireciona quem nem tem cookie. /admin: checagem completa (404 real)

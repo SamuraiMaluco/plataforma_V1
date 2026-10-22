@@ -24,7 +24,7 @@ const PROMPT = `Converta as questões abaixo para JSON, exatamente neste formato
       "enunciado": "Texto completo do enunciado, com o texto-base se houver.",
       "alternativas": ["texto da A", "texto da B", "texto da C", "texto da D", "texto da E"],
       "correta": "C",
-      "comentario": "Explicação do gabarito."
+      "comentario": "Por que a resposta certa está certa e as outras não."
     }
   ]
 }
@@ -33,7 +33,8 @@ Regras:
 - Múltipla escolha: "alternativas" com os textos na ordem, sem a letra na frente; "correta" é a letra.
 - Certo ou errado: não use "alternativas"; "correta" é "Certo" ou "Errado".
 - Use o gabarito oficial do material. Se uma questão não tiver gabarito, deixe-a de fora. Não invente gabarito.
-- "comentario": a explicação do material, se houver; se não houver, omita o campo.
+- "disciplina" e "assunto" são obrigatórios em toda questão. Use o nome usual da matéria no edital ("Língua Portuguesa", "Direito Constitucional") e o assunto do jeito que aparece num edital ("Sintaxe > Crase").
+- "comentario" é obrigatório: use a explicação do material; se não houver, escreva uma explicação curta e correta de por que o gabarito está certo (ela será revisada antes de publicar).
 - "origem" vale para todas; se uma questão for de outra banca/órgão/ano, coloque "banca", "orgao" e "ano" nela.
 - Se não souber banca, órgão ou ano, omita esses campos.
 
@@ -68,6 +69,10 @@ export default async function PaginaImportar() {
         <aside className="flex flex-col gap-4">
           <Cartao className="p-5">
             <h2 className="text-[15px] font-semibold">Formato do arquivo</h2>
+            <p className="mt-2 text-sm text-secundario">
+              Por padrão, tudo entra em <strong className="font-semibold text-tinta">Pendentes</strong>: lá você vê cada
+              questão como o aluno vai ver e publica com um clique.
+            </p>
             <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-sm text-secundario">
               <li>Uma lista de questões, ou um objeto com "origem" (banca, órgão e ano de todas) e "questoes".</li>
               <li>

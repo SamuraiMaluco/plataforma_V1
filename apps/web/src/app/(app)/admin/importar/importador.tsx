@@ -215,9 +215,15 @@ export function Importador({ simulados }: { simulados: { id: string; rotulo: str
             {resultado.gravado ? (
               <p role="status" className="mt-1 text-sm text-acerto">
                 {rel.novas} novas, {rel.atualizadas} atualizadas.{" "}
-                <Link href="/admin/questoes" className="font-medium text-foco">
-                  Ver no banco de questões
-                </Link>
+                {rel.itens.some((i) => i.status === "RASCUNHO" && i.resultado === "nova") ? (
+                  <Link href="/admin/pendentes" className="font-medium text-foco">
+                    Revisar e publicar as pendentes
+                  </Link>
+                ) : (
+                  <Link href="/admin/questoes" className="font-medium text-foco">
+                    Ver no banco de questões
+                  </Link>
+                )}
               </p>
             ) : null}
           </div>

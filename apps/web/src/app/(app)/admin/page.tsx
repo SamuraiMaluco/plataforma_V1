@@ -24,7 +24,7 @@ export default async function VisaoGeral() {
   const total = porStatus.reduce((soma, g) => soma + g._count._all, 0);
 
   const numeros = [
-    { rotulo: "Questões publicadas", valor: contar("PUBLICADA"), apoio: `${contar("RASCUNHO")} em rascunho` },
+    { rotulo: "Questões publicadas", valor: contar("PUBLICADA"), apoio: `${contar("RASCUNHO")} pendentes de revisão` },
     { rotulo: "Concursos", valor: concursos, apoio: `${simulados} simulados, ${simuladosPublicados} publicados` },
     { rotulo: "Disciplinas", valor: disciplinas, apoio: `${assuntos} assuntos` },
   ];

@@ -28,6 +28,7 @@ test("aluno recebe 404 em toda a área admin, sem ver nada dela", async ({ page 
     "/admin/disciplinas",
     "/admin/concursos",
     "/admin/importar",
+    "/admin/pendentes",
   ]) {
     const resposta = await page.goto(rota);
     expect(resposta?.status(), rota).toBe(404);
@@ -284,6 +285,40 @@ test("admin importa questões de um JSON, sem duplicar ao reenviar", async ({ pa
   await page.goto(`/admin/questoes?busca=${marca}&status=PUBLICADA`);
   await expect(page.getByText("1 questão com estes filtros.")).toBeVisible();
   await expect(page.getByText(`BI${s} · 2024`)).toBeVisible();
+
+  // Pendentes: a rascunho (sem comentário) não publica; com comentário, publica com um clique.
+  await page.goto("/admin/pendentes");
+  const lista = page.getByRole("list", { name: "Questões pendentes" });
+  await lista.getByRole("link", { name: new RegExp(`certo ou errado \\(${marca}\\)`) }).click();
+  // Espera a questão escolhida abrir na revisão antes de agir nela.
+  await expect(
+    page
+      .getByRole("region", { name: "Como o aluno vai ver" })
+      .getByText(`Item de certo ou errado (${marca}) sem comentário.`),
+  ).toBeVisible();
+  await expect(page.getByText("Falta o comentário do gabarito.")).toBeVisible();
+  await expect(page.getByText("Falta o assunto.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Publicar( e ir para a próxima)?$/ })).toBeDisabled();
+  await page.getByRole("link", { name: "Editar" }).click();
+  await page.getByLabel("Comentário do gabarito").filter({ visible: true }).fill("Item errado: a afirmação é falsa.");
+  await page.getByRole("checkbox", { name: "Direitos fundamentais" }).filter({ visible: true }).check();
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "salva" })).toBeVisible();
+  await page.goto("/admin/pendentes");
+  await lista.getByRole("link", { name: new RegExp(`certo ou errado \\(${marca}\\)`) }).click();
+  // Espera a questão escolhida abrir na revisão antes de agir nela.
+  await expect(
+    page
+      .getByRole("region", { name: "Como o aluno vai ver" })
+      .getByText(`Item de certo ou errado (${marca}) sem comentário.`),
+  ).toBeVisible();
+  await expect(page.getByText("Tem tudo o que precisa para publicar.")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Como o aluno vai ver" }).getByText("Item errado: a afirmação é falsa."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Publicar( e ir para a próxima)?$/ }).click();
+  await page.goto(`/admin/questoes?busca=${marca}&status=PUBLICADA`);
+  await expect(page.getByText("2 questões com estes filtros.")).toBeVisible();
 
   // Reenviar o mesmo arquivo não duplica: as duas aparecem como "Já existe".
   await carregar();
