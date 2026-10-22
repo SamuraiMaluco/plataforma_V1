@@ -2,6 +2,7 @@
 
 import { prisma } from "@app/db";
 import { respostaSchema } from "@app/validators";
+import { dentroDoLimite, MENSAGEM_LIMITE } from "@/lib/limite";
 import { exigirUsuarioNaAcao } from "@/lib/sessao";
 
 export type Correcao =
@@ -22,6 +23,7 @@ export async function responderQuestao(entrada: unknown): Promise<Correcao> {
   } catch {
     return { ok: false, mensagem: "Sua sessão expirou. Entre de novo para responder." };
   }
+  if (!(await dentroDoLimite("responder", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
   const v = respostaSchema.safeParse(entrada);
   if (!v.success) return { ok: false, mensagem: v.error.issues[0]?.message ?? "Resposta inválida." };
   const { questaoId, letra } = v.data;

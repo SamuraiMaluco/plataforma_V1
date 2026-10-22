@@ -44,6 +44,22 @@ test("anotações: página nova salva sozinha e é só do dono", async ({ page }
   await expect(page.getByLabel("Título da página")).toHaveValue("Resumo de crase");
   await expect(page.getByRole("heading", { name: "Regra geral" })).toBeVisible();
   await expect(page.getByText("Crase é a fusão da preposição a com o artigo a.")).toBeVisible();
+  // Tela cheia: o mesmo editor, sem perder o texto; Esc volta.
+  await page.getByRole("button", { name: "Tela cheia" }).click();
+  const cheia = page.getByRole("article", { name: "Anotação em tela cheia" });
+  await expect(cheia).toBeVisible();
+  await expect(cheia).toHaveCSS("position", "fixed");
+  await page.getByLabel("Texto da anotação").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Escrito em tela cheia.");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Tela cheia" })).toBeVisible();
+  await expect(page.getByText(/^Salvo às/)).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await expect(page.getByText(/Escrito em tela cheia\./)).toBeVisible();
+  // A escolha fica lembrada só se o aluno deixar ligada; aqui saiu, então abre normal.
+  await expect(page.getByRole("article", { name: "Anotação em tela cheia" })).toHaveCount(0);
+
   await page.goto("/anotacoes");
   await expect(page.getByRole("link", { name: /Resumo de crase/ })).toBeVisible();
 
@@ -96,4 +112,12 @@ test("minha conta: troca nome e senha", async ({ page }) => {
   await page.getByLabel("Senha atual").fill("segura123");
   await page.getByRole("button", { name: "Alterar senha" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Senha alterada." })).toBeVisible();
+});
+
+test("cabeçalhos de segurança vão em toda página", async ({ request }) => {
+  const r = await request.get("/entrar");
+  const csp = r.headers()["content-security-policy"] ?? "";
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("object-src 'none'");
+  expect(r.headers()["x-frame-options"]).toBe("DENY");
 });

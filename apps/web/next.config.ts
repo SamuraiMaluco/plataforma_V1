@@ -3,9 +3,28 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 // O .env fica na raiz do monorepo (um só para o banco e para o app).
-// Na Vercel não existe arquivo: as variáveis vêm do painel do projeto.
+// No Railway não existe arquivo: as variáveis vêm do painel do serviço.
 const envDaRaiz = path.resolve(import.meta.dirname, "../../.env");
 if (existsSync(envDaRaiz)) process.loadEnvFile(envDaRaiz);
+
+const dev = process.env.NODE_ENV !== "production";
+
+// O que a página pode carregar. Só do próprio site: um script injetado não
+// consegue mandar dados para fora (connect-src) nem carregar código de outro
+// domínio. Next ainda precisa de script inline; com nonce isso fecha mais.
+// Quando as aulas chegarem, o player de vídeo entra em frame-src.
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -22,6 +41,9 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Content-Security-Policy", value: csp },
+          // Só HTTPS por 2 anos (em produção; localhost é http).
+          ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
         ],
       },
     ];

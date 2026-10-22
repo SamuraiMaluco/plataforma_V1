@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extrairTexto, notaSchema } from "./index";
+import { extrairTexto, limparDocumento, notaSchema } from "./index";
 
 describe("notas", () => {
   it("extrai o texto do documento do editor, um bloco por linha", () => {
@@ -33,5 +33,45 @@ describe("notas", () => {
     };
     expect(notaSchema.safeParse({ titulo: "X", conteudo: enorme }).success).toBe(false);
     expect(notaSchema.safeParse({ titulo: "  ", conteudo: { type: "doc" } }).success).toBe(false);
+  });
+
+  it("limpeza tira nó desconhecido, atributo estranho e link javascript:", () => {
+    const sujo = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { onclick: "x()" },
+          content: [
+            { type: "text", text: "clique", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] },
+            {
+              type: "text",
+              text: " site",
+              marks: [{ type: "link", attrs: { href: "https://exemplo.com", target: "_x" } }, { type: "bold" }],
+            },
+          ],
+        },
+        { type: "iframe", attrs: { src: "https://mal.com" } },
+        { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "T" }] },
+      ],
+    };
+    expect(limparDocumento(sujo)).toEqual({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "clique" },
+            {
+              type: "text",
+              text: " site",
+              marks: [{ type: "link", attrs: { href: "https://exemplo.com" } }, { type: "bold" }],
+            },
+          ],
+        },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "T" }] },
+      ],
+    });
+    expect(limparDocumento({ type: "html" })).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
   });
 });

@@ -1,7 +1,9 @@
 import "server-only";
 import { Prisma } from "@app/db";
 import { errosPorCampo } from "@app/validators";
+import { updateTag } from "next/cache";
 import type { z } from "zod";
+import { ETIQUETA_CATALOGO } from "./catalogo";
 
 /** O que toda Server Action de cadastro devolve para a tela. */
 export type Resultado =
@@ -31,7 +33,10 @@ export async function gravar(
   valores?: Record<string, string>,
 ): Promise<Resultado> {
   try {
-    return await operacao();
+    const resultado = await operacao();
+    // Gravação do admin: as listas em cache dos alunos (filtros) passam a valer na hora.
+    if (resultado.ok) updateTag(ETIQUETA_CATALOGO);
+    return resultado;
   } catch (erro) {
     if (erro instanceof Prisma.PrismaClientKnownRequestError) {
       if (erro.code === "P2002")

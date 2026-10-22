@@ -227,6 +227,8 @@ model Questao {
   respostasSimulado RespostaSimulado[]
 
   @@index([status, disciplinaId])
+  // Tela do aluno: "próxima publicada depois da Q 412".
+  @@index([status, numero])
   @@index([bancaId])
   @@index([orgaoId])
   @@map("questoes")
@@ -403,6 +405,8 @@ model Nota {
   conteudo     Json
   // Texto puro extraído no servidor: busca e prévia sem abrir o JSON.
   texto        String     @default("")
+  // Começo do texto, para as listas não carregarem a página inteira.
+  resumo       String     @default("")
   criadaEm     DateTime   @default(now())
   atualizadaEm DateTime   @updatedAt
 
@@ -410,4 +414,14 @@ model Nota {
   @@index([usuarioId, atualizadaEm])
   @@index([assuntoId])
   @@map("notas")
+}
+
+// Limite de ações por aluno (responder, salvar nota...). Janela fixa por minuto,
+// contada no banco para valer com mais de um servidor rodando.
+model LimiteAcao {
+  chave    String @id
+  janela   BigInt
+  contagem Int
+
+  @@map("limites_acao")
 }

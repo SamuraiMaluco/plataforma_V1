@@ -1,9 +1,17 @@
 "use server";
 
 import { type Prisma, prisma } from "@app/db";
-import { DOCUMENTO_VAZIO, extrairTexto, LIMITE_NOTA, notaSchema } from "@app/validators";
+import {
+  DOCUMENTO_VAZIO,
+  extrairTexto,
+  LIMITE_NOTA,
+  limparDocumento,
+  MAX_PAGINAS_POR_ALUNO,
+  notaSchema,
+} from "@app/validators";
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { dentroDoLimite, MENSAGEM_LIMITE } from "@/lib/limite";
 import { exigirUsuarioNaAcao } from "@/lib/sessao";
 
 const idSchema = z.uuid();
@@ -31,7 +39,11 @@ export async function criarNota(
 ): Promise<{ ok: true; id: string } | Falha> {
   const usuarioId = await aluno();
   if (!usuarioId) return SESSAO;
+  if (!(await dentroDoLimite("criarNota", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
   if (!idSchema.safeParse(disciplinaId).success) return { ok: false, mensagem: "Caderno não encontrado." };
+  if ((await prisma.nota.count({ where: { usuarioId } })) >= MAX_PAGINAS_POR_ALUNO) {
+    return { ok: false, mensagem: `Você chegou a ${MAX_PAGINAS_POR_ALUNO} páginas. Apague algumas para criar novas.` };
+  }
   const disciplina = await prisma.disciplina.findUnique({ where: { id: disciplinaId }, select: { id: true } });
   if (!disciplina) return { ok: false, mensagem: "Caderno não encontrado." };
   if (!(await assuntoValido(disciplinaId, assuntoId))) return { ok: false, mensagem: "Assunto inválido." };
@@ -78,6 +90,7 @@ export async function salvarNota(
 ): Promise<{ ok: true; salvaEm: string } | (Falha & { erros?: Record<string, string> })> {
   const usuarioId = await aluno();
   if (!usuarioId) return SESSAO;
+  if (!(await dentroDoLimite("salvarNota", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Página não encontrada." };
   const v = notaSchema.extend({ assuntoId: idSchema.nullable().optional() }).safeParse(lerConteudo(entrada));
   if (!v.success) return { ok: false, mensagem: v.error.issues[0]?.message ?? "Não foi possível salvar." };
@@ -86,13 +99,17 @@ export async function salvarNota(
   if (!atual) return { ok: false, mensagem: "Página não encontrada. Ela pode ter sido apagada." };
   if (!(await assuntoValido(atual.disciplinaId, v.data.assuntoId))) return { ok: false, mensagem: "Assunto inválido." };
 
+  // Só o que o editor sabe mostrar vai para o banco (sem link javascript:, sem nó estranho).
+  const conteudo = limparDocumento(v.data.conteudo);
+  const texto = extrairTexto(conteudo);
   try {
     const salva = await prisma.nota.update({
       where: { id },
       data: {
         titulo: v.data.titulo,
-        conteudo: v.data.conteudo as Prisma.InputJsonValue,
-        texto: extrairTexto(v.data.conteudo),
+        conteudo: conteudo as Prisma.InputJsonValue,
+        texto,
+        resumo: texto.slice(0, 280),
         ...(v.data.assuntoId !== undefined ? { assuntoId: v.data.assuntoId } : {}),
       },
       select: { atualizadaEm: true },
@@ -107,6 +124,7 @@ export async function salvarNota(
 export async function apagarNota(id: string): Promise<{ ok: true } | Falha> {
   const usuarioId = await aluno();
   if (!usuarioId) return SESSAO;
+  if (!(await dentroDoLimite("apagarNota", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Página não encontrada." };
   const r = await prisma.nota.deleteMany({ where: { id, usuarioId } });
   if (r.count === 0) return { ok: false, mensagem: "Página não encontrada." };

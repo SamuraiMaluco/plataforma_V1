@@ -5,6 +5,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { Cartao } from "@/components/ui";
 import { achatar, caminhos, montarArvore } from "@/lib/arvore";
+import { assuntosDaDisciplina as buscarAssuntos, opcoesDosFiltros } from "@/lib/catalogo";
 import { inicioDoDiaEmSaoPaulo } from "@/lib/datas";
 import { rotuloOrigem } from "@/lib/rotulos";
 import { exigirUsuario } from "@/lib/sessao";
@@ -42,35 +43,18 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
   });
 
   // --- Opções dos filtros (só o que o aluno pode ver) -------------------------
-  const [concursos, todasDisciplinas, bancas] = await Promise.all([
-    prisma.concurso.findMany({
-      where: { status: "PUBLICADO" },
-      orderBy: { nome: "asc" },
-      select: { id: true, nome: true, disciplinas: { select: { disciplinaId: true } } },
-    }),
-    prisma.disciplina.findMany({
-      where: { questoes: { some: { status: "PUBLICADA" } } },
-      orderBy: { nome: "asc" },
-      select: { id: true, nome: true },
-    }),
-    prisma.banca.findMany({
-      where: { questoes: { some: { status: "PUBLICADA" } } },
-      orderBy: { sigla: "asc" },
-      select: { id: true, sigla: true },
-    }),
-  ]);
+  const { concursos, disciplinas: todasDisciplinas, bancas } = await opcoesDosFiltros();
 
   const concurso = concursos.find((c) => c.id === f.concurso);
   const doEdital = concurso ? new Set(concurso.disciplinas.map((d) => d.disciplinaId)) : null;
   const disciplinas = doEdital ? todasDisciplinas.filter((d) => doEdital.has(d.id)) : todasDisciplinas;
   // Filtro que não combina com o resto (disciplina fora do edital, assunto de
   // outra disciplina) é ignorado em vez de virar uma lista vazia sem explicação.
-  const disciplinaId = disciplinas.some((d) => d.id === f.disciplina) ? f.disciplina : undefined;
-  const assuntosDaDisciplina = disciplinaId
-    ? await prisma.assunto.findMany({ where: { disciplinaId }, select: { id: true, nome: true, paiId: true } })
-    : [];
+  // A lista dos filtros vem do cache; a validade do filtro não depende dela.
+  const disciplinaId = f.disciplina && (!doEdital || doEdital.has(f.disciplina)) ? f.disciplina : undefined;
+  const assuntosDaDisciplina = disciplinaId ? await buscarAssuntos(disciplinaId) : [];
   const assuntoId = assuntosDaDisciplina.some((a) => a.id === f.assunto) ? f.assunto : undefined;
-  const bancaId = bancas.some((b) => b.id === f.banca) ? f.banca : undefined;
+  const bancaId = f.banca;
 
   // Assunto escolhido vale com os subassuntos: "Sintaxe" inclui "Crase".
   const assuntosDoFiltro = assuntoId ? descendentes(assuntosDaDisciplina, assuntoId) : null;

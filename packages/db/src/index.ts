@@ -2,13 +2,24 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client";
 
 export * from "./generated/prisma/client";
+export { registrarAcao } from "./limite";
 
 function criarCliente() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL não definida. Copie .env.example para .env e preencha.");
   }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString,
+      // Conexões por servidor. Com N servidores, N x DB_POOL_MAX precisa caber
+      // no limite do Postgres (Railway: ~100). Sem a variável, 10.
+      max: Number(process.env.DB_POOL_MAX) || 10,
+      // Não segura conexão parada nem espera para sempre por uma livre.
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    }),
+  });
 }
 
 // Em desenvolvimento o Next recarrega módulos a cada mudança. Guardar o cliente

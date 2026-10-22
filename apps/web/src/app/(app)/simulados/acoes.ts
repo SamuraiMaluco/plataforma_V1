@@ -4,6 +4,7 @@ import { Prisma, prisma } from "@app/db";
 import { LETRAS } from "@app/validators";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { dentroDoLimite, MENSAGEM_LIMITE } from "@/lib/limite";
 import { exigirUsuario, exigirUsuarioNaAcao } from "@/lib/sessao";
 import { expirou, finalizar, tentativaDoAluno } from "./tentativa";
 
@@ -13,6 +14,8 @@ const idSchema = z.uuid();
 export async function iniciarTentativa(simuladoId: string): Promise<void> {
   const usuario = await exigirUsuario();
   if (!idSchema.safeParse(simuladoId).success) redirect("/simulados");
+  // Robô começando simulado em loop: volta para a página do simulado sem criar nada.
+  if (!(await dentroDoLimite("iniciarSimulado", usuario.id))) redirect(`/simulados/${simuladoId}`);
   const simulado = await prisma.simulado.findFirst({
     where: { id: simuladoId, status: "PUBLICADO", concurso: { status: "PUBLICADO" } },
     select: { id: true, tempoMinutos: true, _count: { select: { questoes: true } } },
@@ -65,6 +68,7 @@ export async function salvarRespostaSimulado(
   } catch {
     return { ok: false, mensagem: "Sua sessão expirou. Entre de novo; suas respostas salvas continuam lá." };
   }
+  if (!(await dentroDoLimite("respostaSimulado", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
   const valido = z
     .object({ tentativaId: idSchema, questaoId: idSchema, letra: z.enum(LETRAS).nullable() })
     .safeParse({ tentativaId, questaoId, letra });
@@ -111,6 +115,7 @@ export async function finalizarTentativa(tentativaId: string): Promise<{ ok: boo
     return { ok: false, mensagem: "Sua sessão expirou. Entre de novo para finalizar." };
   }
   if (!idSchema.safeParse(tentativaId).success) return { ok: false, mensagem: "Simulado não encontrado." };
+  if (!(await dentroDoLimite("finalizarSimulado", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
   const tentativa = await tentativaDoAluno(tentativaId, usuarioId);
   if (!tentativa) return { ok: false, mensagem: "Simulado não encontrado." };
   try {

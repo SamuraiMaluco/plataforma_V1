@@ -35,7 +35,7 @@ export default async function Cadernos() {
       where: { usuarioId: usuario.id },
       orderBy: { atualizadaEm: "desc" },
       take: 5,
-      select: { id: true, titulo: true, texto: true, disciplina: { select: { id: true, nome: true } } },
+      select: { id: true, titulo: true, resumo: true, disciplina: { select: { id: true, nome: true } } },
     }),
   ]);
 
@@ -61,8 +61,8 @@ export default async function Cadernos() {
                   >
                     <span className="font-medium">{n.titulo}</span>
                     <span className="text-[13px] text-secundario">{n.disciplina.nome}</span>
-                    {n.texto ? (
-                      <span className="w-full truncate font-serif text-sm text-secundario">{n.texto}</span>
+                    {n.resumo ? (
+                      <span className="w-full truncate font-serif text-sm text-secundario">{n.resumo}</span>
                     ) : null}
                   </Link>
                 </li>

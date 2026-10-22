@@ -23,7 +23,9 @@ type Estado =
   | { tipo: "salvando" }
   | { tipo: "erro"; texto: string };
 
-const ESPERA_MS = 800;
+// Espera o aluno parar de digitar antes de salvar: menos idas ao servidor com milhares escrevendo ao mesmo tempo.
+const ESPERA_MS = 1200;
+const CHAVE_EXPANDIDO = "anotacoes:expandido";
 const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 /**
@@ -54,6 +56,10 @@ export function EditorNota({
   // O editor guarda o onUpdate da primeira renderização: ele chama sempre a versão atual.
   const agendarRef = useRef<() => void>(() => {});
   const ultimoNaLista = useRef(`${nota.titulo}|${nota.assuntoId ?? ""}`);
+  // O último conteúdo que o servidor confirmou: igual a ele, nem envia.
+  const ultimoSalvo = useRef<string | null>(null);
+  const ultimaHora = useRef(nota.atualizadaEm);
+  const [expandido, setExpandido] = useState(false);
 
   const editor = useEditor({
     extensions: [
@@ -75,15 +81,23 @@ export function EditorNota({
       deNovo.current = true;
       return;
     }
+    const pacote = {
+      titulo: atual.current.titulo.trim() || "Sem título",
+      assuntoId: atual.current.assuntoId || null,
+      conteudo: JSON.stringify(editor.getJSON()),
+    };
+    const assinatura = JSON.stringify(pacote);
+    if (assinatura === ultimoSalvo.current) {
+      setEstado({ tipo: "salvo", em: ultimaHora.current });
+      return;
+    }
     emVoo.current = true;
     setEstado({ tipo: "salvando" });
     try {
-      const r = await salvarNota(nota.id, {
-        titulo: atual.current.titulo.trim() || "Sem título",
-        assuntoId: atual.current.assuntoId || null,
-        conteudo: JSON.stringify(editor.getJSON()),
-      });
+      const r = await salvarNota(nota.id, pacote);
       if (r.ok) {
+        ultimoSalvo.current = assinatura;
+        ultimaHora.current = r.salvaEm;
         setEstado({ tipo: "salvo", em: r.salvaEm });
         // Título ou assunto mudou: atualiza a lista de páginas ao lado (o editor não remonta).
         const enviado = `${atual.current.titulo}|${atual.current.assuntoId}`;
@@ -142,6 +156,34 @@ export function EditorNota({
     return () => window.removeEventListener("beforeunload", avisar);
   }, [naoSalvo]);
 
+  // Modo expandido: lembra a escolha neste navegador (só conveniência; pode falhar em aba anônima).
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(CHAVE_EXPANDIDO) === "1") setExpandido(true);
+    } catch {
+      // sem armazenamento: começa normal
+    }
+  }, []);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAVE_EXPANDIDO, expandido ? "1" : "0");
+    } catch {
+      // ignora
+    }
+    if (!expandido) return;
+    // Tela cheia: a página de trás não rola, e Esc volta ao normal.
+    const anterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const sair = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpandido(false);
+    };
+    window.addEventListener("keydown", sair);
+    return () => {
+      document.body.style.overflow = anterior;
+      window.removeEventListener("keydown", sair);
+    };
+  }, [expandido]);
+
   function apagar() {
     if (!window.confirm("Apagar esta página? Isso não pode ser desfeito.")) return;
     iniciarApagar(async () => {
@@ -160,65 +202,88 @@ export function EditorNota({
   }
 
   return (
-    <article className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-secundario">
-        <label className="flex items-center gap-2">
-          <span>Assunto</span>
-          <select
-            value={assuntoId}
-            onChange={(e) => {
-              setAssuntoId(e.target.value);
-              agendar();
-            }}
-            className="min-h-9 max-w-64 rounded-lg border border-borda-forte bg-cartao px-2 text-sm text-tinta"
-          >
-            <option value="">Sem assunto</option>
-            {assuntos.map((a) => (
-              <option key={a.id} value={a.id}>
-                {" ".repeat(a.nivel - 1)}
-                {a.nome}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className="flex items-center gap-3">
-          <span role="status" aria-live="polite" className={estado.tipo === "erro" ? "text-erro" : ""}>
-            {estado.tipo === "salvo"
-              ? `Salvo às ${hora.format(new Date(estado.em))}`
-              : estado.tipo === "erro"
-                ? "Não salvo"
-                : "Salvando…"}
+    // Expandir só troca as classes: o editor não remonta e nada do que foi digitado se perde.
+    <article
+      aria-label={expandido ? "Anotação em tela cheia" : undefined}
+      className={expandido ? "fixed inset-0 z-50 overflow-y-auto bg-cartao" : ""}
+    >
+      <div
+        className={
+          expandido
+            ? "mx-auto flex min-h-full max-w-[860px] flex-col gap-4 px-5 py-6 sm:px-10 sm:py-10"
+            : "flex flex-col gap-4"
+        }
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-secundario">
+          <label className="flex items-center gap-2">
+            <span>Assunto</span>
+            <select
+              value={assuntoId}
+              onChange={(e) => {
+                setAssuntoId(e.target.value);
+                agendar();
+              }}
+              className="min-h-9 max-w-64 rounded-lg border border-borda-forte bg-cartao px-2 text-sm text-tinta"
+            >
+              <option value="">Sem assunto</option>
+              {assuntos.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {" ".repeat(a.nivel - 1)}
+                  {a.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="flex items-center gap-3">
+            <span role="status" aria-live="polite" className={estado.tipo === "erro" ? "text-erro" : ""}>
+              {estado.tipo === "salvo"
+                ? `Salvo às ${hora.format(new Date(estado.em))}`
+                : estado.tipo === "erro"
+                  ? "Não salvo"
+                  : "Salvando…"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setExpandido((v) => !v)}
+              aria-pressed={expandido}
+              className="min-h-9 rounded-lg border border-borda-forte px-3 font-medium text-tinta hover:bg-superficie"
+            >
+              {expandido ? "Sair da tela cheia" : "Tela cheia"}
+            </button>
+            <button
+              type="button"
+              onClick={apagar}
+              disabled={apagando}
+              className="min-h-9 rounded-lg px-2 font-medium text-erro hover:bg-erro-claro disabled:opacity-55"
+            >
+              {apagando ? "Apagando…" : "Apagar página"}
+            </button>
           </span>
-          <button
-            type="button"
-            onClick={apagar}
-            disabled={apagando}
-            className="min-h-9 rounded-lg px-2 font-medium text-erro hover:bg-erro-claro disabled:opacity-55"
-          >
-            {apagando ? "Apagando…" : "Apagar página"}
-          </button>
-        </span>
+        </div>
+
+        <label className="sr-only" htmlFor={`titulo-${nota.id}`}>
+          Título da página
+        </label>
+        <input
+          id={`titulo-${nota.id}`}
+          value={titulo}
+          onChange={(e) => {
+            setTitulo(e.target.value);
+            agendar();
+          }}
+          maxLength={160}
+          placeholder="Título"
+          className="w-full bg-transparent text-[28px] font-semibold tracking-[-0.02em] outline-none placeholder:text-secundario/60"
+        />
+
+        {estado.tipo === "erro" ? <Aviso tipo="erro">{estado.texto}</Aviso> : null}
+
+        <BarraDeFormatacao editor={editor} />
+        <EditorContent editor={editor} />
+        {expandido ? (
+          <p className="mt-auto pt-6 text-center text-[12px] text-secundario">Esc para sair da tela cheia</p>
+        ) : null}
       </div>
-
-      <label className="sr-only" htmlFor={`titulo-${nota.id}`}>
-        Título da página
-      </label>
-      <input
-        id={`titulo-${nota.id}`}
-        value={titulo}
-        onChange={(e) => {
-          setTitulo(e.target.value);
-          agendar();
-        }}
-        maxLength={160}
-        placeholder="Título"
-        className="w-full bg-transparent text-[28px] font-semibold tracking-[-0.02em] outline-none placeholder:text-secundario/60"
-      />
-
-      {estado.tipo === "erro" ? <Aviso tipo="erro">{estado.texto}</Aviso> : null}
-
-      <BarraDeFormatacao editor={editor} />
-      <EditorContent editor={editor} />
     </article>
   );
 }

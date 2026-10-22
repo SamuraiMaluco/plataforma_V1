@@ -34,7 +34,8 @@ export default async function Caderno({ params, searchParams }: PageProps<"/anot
     // Só as do próprio aluno: anotação é particular.
     where: { usuarioId: usuario.id, disciplinaId: disciplina.id },
     orderBy: { atualizadaEm: "desc" },
-    select: { id: true, titulo: true, assuntoId: true, texto: true },
+    // Sem o texto inteiro: a lista só precisa do título e de um resumo.
+    select: { id: true, titulo: true, assuntoId: true, resumo: true },
   });
   const notaId = typeof busca.nota === "string" ? busca.nota : undefined;
   const aberta =
@@ -144,8 +145,8 @@ export default async function Caderno({ params, searchParams }: PageProps<"/anot
                   <li key={n.id}>
                     <Link href={linkNota(n.id)} className="block py-3 hover:text-foco">
                       <span className="font-medium">{n.titulo}</span>
-                      {n.texto ? (
-                        <span className="mt-0.5 line-clamp-2 block font-serif text-sm text-secundario">{n.texto}</span>
+                      {n.resumo ? (
+                        <span className="mt-0.5 line-clamp-2 block font-serif text-sm text-secundario">{n.resumo}</span>
                       ) : null}
                     </Link>
                   </li>

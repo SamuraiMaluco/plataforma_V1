@@ -20,6 +20,8 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
   - **Desempenho**: respondidas, aproveitamento, dias de estudo, sequência, gráfico de 30 dias, progresso e acerto por matéria, assuntos para revisar, últimos simulados. Junta questões avulsas e simulados finalizados.
   - **Minha conta**: nome, e-mail, troca de senha (derruba outras sessões), sair de todos os aparelhos. Assinatura entra na fase 4.
 
+- **Revisão de escala e segurança** (feita): limite de ações por aluno no banco (`limites_acao`, `lib/limite.ts`), limpeza do documento das anotações no servidor (allowlist), máximo de 1000 páginas por aluno e 100 KB por página, CSP + HSTS, cache dos filtros (`lib/catalogo.ts`), índice `questoes(status, numero)`, coluna `notas.resumo` para as listas, pool de conexões configurável (`DB_POOL_MAX`), salvamento das notas só quando algo mudou. Modo **tela cheia** no caderno.
+
 Próxima: **definir com o Thiago** entre cursos/aulas com player flutuante e pagamento (fase 4). Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
@@ -89,6 +91,12 @@ packages/validators/ schemas Zod compartilhados + testes
 **Prazo do simulado é do servidor.** `tentativas.prazo` é gravado ao começar; o relógio da tela só mostra. `salvarRespostaSimulado` recusa depois do prazo (+15 s de folga) e finaliza; abrir uma tentativa vencida também finaliza. `finalizar()` é idempotente (`updateMany ... where finalizadaEm null`). Simulado que alguém já fez não pode ser apagado (RESTRICT).
 
 **Documento do editor vai como texto.** `salvarNota` recebe `conteudo` como JSON em string: os objetos internos do Tiptap não são "objetos simples" e o React não os serializa numa Server Action (o Prisma quebrava com "temporary client reference"). O servidor faz `JSON.parse`, valida com `notaSchema` (limite de tamanho) e extrai o texto puro.
+
+**Limite de ações.** Toda Server Action do aluno chama `dentroDoLimite(acao, usuarioId)` logo depois de conferir a sessão (limites em `lib/limite.ts`). A contagem é um upsert atômico no banco (`registrarAcao`, com teste de concorrência): vale com vários servidores. Ação nova do aluno = entrada nova em `LIMITES`.
+
+**Cache do catálogo.** `opcoesDosFiltros()` e `assuntosDaDisciplina()` usam `"use cache"` com a etiqueta `catalogo`. Toda gravação do admin que passa por `gravar()` chama `updateTag("catalogo")`. Gravação fora do painel (seed, SQL no pgAdmin) aparece nos filtros em até ~1 min. A validade de um filtro na URL nunca depende da lista em cache.
+
+**Anotações: o servidor limpa o documento.** `limparDocumento()` só deixa passar os nós e marcas que o editor usa; link só `http(s)`/`mailto`. Extensão nova no editor = incluir na allowlist de `packages/validators/src/notas.ts`, senão some ao salvar.
 
 **Toda ação assíncrona usa `try / catch / finally`** com o `finally` restaurando o loading. Sem isso o botão gira para sempre quando a API recusa.
 

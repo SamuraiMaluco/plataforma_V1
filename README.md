@@ -111,8 +111,10 @@ Site e banco ficam no mesmo projeto do Railway. Ainda não feito; quando for a h
    - `BETTER_AUTH_SECRET`: um novo, diferente do local
    - `BETTER_AUTH_URL`: o endereço gerado no passo 3
    - `RESEND_API_KEY` e `EMAIL_FROM`
-5. **Resend:** sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta Resend. Dá para testar a produção com o seu e-mail; para alunos reais, verifique um domínio.
-6. **pgAdmin na produção:** no banco do Railway, aba **Connect**, use a URL **pública** para registrar um servidor novo no pgAdmin. Cuidado: ali é o banco dos alunos.
+   - `DB_POOL_MAX` (opcional, padrão 10): conexões com o banco por servidor
+5. **Crescer:** o site não guarda estado na memória (sessão, limites e respostas ficam no banco), então dá para subir mais réplicas no Railway (Settings › Replicas). Regra: réplicas × `DB_POOL_MAX` abaixo do limite de conexões do Postgres (~100 no plano padrão).
+6. **Resend:** sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta Resend. Dá para testar a produção com o seu e-mail; para alunos reais, verifique um domínio.
+7. **pgAdmin na produção:** no banco do Railway, aba **Connect**, use a URL **pública** para registrar um servidor novo no pgAdmin. Cuidado: ali é o banco dos alunos.
 
 ## Regras do projeto
 

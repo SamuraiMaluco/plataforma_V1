@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { prisma } from "./index";
+import { prisma, registrarAcao } from "./index";
 
 // Testes das regras que vivem NO BANCO (índices e chaves), contra um Postgres de
 // verdade. Sem DATABASE_URL (ex.: job de lint da CI) eles são pulados.
@@ -178,5 +178,16 @@ describe.skipIf(!temBanco)("regras do banco", () => {
     await prisma.tentativa.create({ data: { usuarioId: autorId, simuladoId: s.id } });
     await expect(prisma.simulado.delete({ where: { id: s.id } })).rejects.toMatchObject({ code: "P2003" });
     await prisma.tentativa.deleteMany({ where: { simuladoId: s.id } });
+  });
+
+  it("limite de ações conta por janela, inclusive com chamadas simultâneas", async () => {
+    const chave = `teste:${sufixo}`;
+    const t0 = 1_000_000 * 60_000;
+    const contagens = await Promise.all(Array.from({ length: 10 }, () => registrarAcao(prisma, chave, 60_000, t0)));
+    // Dez ao mesmo tempo: cada uma recebe um número diferente, de 1 a 10.
+    expect([...contagens].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    // Minuto seguinte: recomeça.
+    expect(await registrarAcao(prisma, chave, 60_000, t0 + 60_000)).toBe(1);
+    await prisma.limiteAcao.delete({ where: { chave } });
   });
 });
