@@ -2,7 +2,7 @@
 
 Plataforma de estudos para concursos: banco de questões, gabarito comentado e desempenho por assunto.
 
-**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) 1 (painel admin: concursos e simulados montados com questões do banco, banco de questões reaproveitável com editor e pré-visualização, disciplinas e assuntos, bancas e órgãos como etiqueta de origem), 2a (aluno resolve questões com filtros, correção no servidor, gabarito comentado e histórico), 2b (aluno faz simulados com tempo, resultado por disciplina e correção comentada) e 3 (área do aluno: Praticar, Anotações por matéria com editor, Desempenho e Minha conta). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
+**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) 1 (painel admin: concursos e simulados montados com questões do banco, banco de questões reaproveitável com editor e pré-visualização, disciplinas e assuntos, "onde caiu" em texto livre na questão), 2a (aluno resolve questões com filtros, correção no servidor, gabarito comentado e histórico), 2b (aluno faz simulados com tempo, resultado por disciplina e correção comentada) e 3 (área do aluno: Praticar, Anotações por matéria com editor, Desempenho e Minha conta). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
 
 ## Stack
 
@@ -29,7 +29,7 @@ packages/validators/ schemas Zod e seus testes
 ### 1. Instale uma vez
 
 - **Node.js 22 LTS**: https://nodejs.org
-- **pnpm** (o projeto não roda com `npm`): `npm install -g pnpm@10.28.0`. Se o PowerShell bloquear scripts, rode uma vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **pnpm** (o projeto não roda com `npm`): `npm install -g pnpm@10.34.7`. Se o PowerShell bloquear scripts, rode uma vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 - **PostgreSQL 16 ou 17 com pgAdmin 4**: o instalador do PostgreSQL para Windows (https://www.postgresql.org/download/windows/) já traz o pgAdmin. Anote a senha do usuário `postgres` que ele pede.
 - **Git**: https://git-scm.com
 

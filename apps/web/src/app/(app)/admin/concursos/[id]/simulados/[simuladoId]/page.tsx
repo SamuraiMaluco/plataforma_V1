@@ -21,9 +21,7 @@ const filtrosSchema = z.object({
 });
 
 const origemSelect = {
-  ano: true,
-  banca: { select: { sigla: true } },
-  orgao: { select: { sigla: true, uf: true } },
+  ondeCaiu: true,
 } as const;
 
 async function buscar(concursoId: string, simuladoId: string) {

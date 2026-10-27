@@ -22,7 +22,6 @@ const filtrosSchema = z.object({
   concurso: z.uuid().optional().catch(undefined),
   disciplina: z.uuid().optional().catch(undefined),
   assunto: z.uuid().optional().catch(undefined),
-  banca: z.uuid().optional().catch(undefined),
   situacao: z.enum(SITUACOES).catch("todas"),
   // Número da questão atual: navegar por número (e não por página) não pula
   // questão quando "que não resolvi" tira da lista a que acabou de ser respondida.
@@ -37,13 +36,12 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
     concurso: um(brutos.concurso),
     disciplina: um(brutos.disciplina),
     assunto: um(brutos.assunto),
-    banca: um(brutos.banca),
     situacao: um(brutos.situacao) ?? "todas",
     q: um(brutos.q),
   });
 
   // --- Opções dos filtros (só o que o aluno pode ver) -------------------------
-  const { concursos, disciplinas: todasDisciplinas, bancas } = await opcoesDosFiltros();
+  const { concursos, disciplinas: todasDisciplinas } = await opcoesDosFiltros();
 
   const concurso = concursos.find((c) => c.id === f.concurso);
   const doEdital = concurso ? new Set(concurso.disciplinas.map((d) => d.disciplinaId)) : null;
@@ -54,7 +52,6 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
   const disciplinaId = f.disciplina && (!doEdital || doEdital.has(f.disciplina)) ? f.disciplina : undefined;
   const assuntosDaDisciplina = disciplinaId ? await buscarAssuntos(disciplinaId) : [];
   const assuntoId = assuntosDaDisciplina.some((a) => a.id === f.assunto) ? f.assunto : undefined;
-  const bancaId = f.banca;
 
   // Assunto escolhido vale com os subassuntos: "Sintaxe" inclui "Crase".
   const assuntosDoFiltro = assuntoId ? descendentes(assuntosDaDisciplina, assuntoId) : null;
@@ -63,7 +60,6 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
     status: "PUBLICADA",
     ...(disciplinaId ? { disciplinaId } : doEdital ? { disciplinaId: { in: [...doEdital] } } : {}),
     ...(assuntosDoFiltro ? { assuntos: { some: { assuntoId: { in: assuntosDoFiltro } } } } : {}),
-    ...(bancaId ? { bancaId } : {}),
   };
   const onde: Prisma.QuestaoWhereInput = {
     ...ondeBase,
@@ -76,9 +72,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
     numero: true,
     tipo: true,
     enunciado: true,
-    ano: true,
-    banca: { select: { sigla: true } },
-    orgao: { select: { sigla: true, uf: true } },
+    ondeCaiu: true,
     disciplina: { select: { nome: true } },
     assuntos: { select: { assunto: { select: { id: true, nome: true, paiId: true, disciplinaId: true } } } },
     // Regra 2: nada de `correta` nem `comentario` aqui. Eles só saem pela ação de responder.
@@ -130,7 +124,6 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
     if (concurso) p.set("concurso", concurso.id);
     if (disciplinaId) p.set("disciplina", disciplinaId);
     if (assuntoId) p.set("assunto", assuntoId);
-    if (bancaId) p.set("banca", bancaId);
     if (f.situacao !== "todas") p.set("situacao", f.situacao);
     p.set("q", String(numero));
     return `/questoes?${p.toString()}` as const;
@@ -142,7 +135,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
   });
   const statsHoje = somar(hoje);
   const statsFiltro = somar(nosFiltros);
-  const temFiltro = Boolean(concurso || disciplinaId || assuntoId || bancaId || f.situacao !== "todas");
+  const temFiltro = Boolean(concurso || disciplinaId || assuntoId || f.situacao !== "todas");
 
   return (
     <div className="flex flex-col gap-6">
@@ -160,13 +153,11 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
           concurso: concurso?.id,
           disciplina: disciplinaId,
           assunto: assuntoId,
-          banca: bancaId,
           situacao: f.situacao,
         }}
         concursos={concursos.map((c) => ({ id: c.id, nome: c.nome }))}
         disciplinas={disciplinas}
         assuntos={achatar(montarArvore(assuntosDaDisciplina)).map((a) => ({ id: a.id, nome: a.nome, nivel: a.nivel }))}
-        bancas={bancas.map((b) => ({ id: b.id, nome: b.sigla }))}
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
@@ -238,7 +229,6 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
                 ...(concurso ? { concurso: concurso.id } : {}),
                 ...(disciplinaId ? { disciplina: disciplinaId } : {}),
                 ...(assuntoId ? { assunto: assuntoId } : {}),
-                ...(bancaId ? { banca: bancaId } : {}),
                 situacao: "erradas",
               }).toString()}`}
               className="text-sm font-medium text-foco hover:text-foco-escuro"

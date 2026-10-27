@@ -3,7 +3,6 @@ import {
   alternativasParaGravar,
   concursoSchema,
   errosPorCampo,
-  orgaoSchema,
   questaoSchema,
   regraSimuladoSchema,
   simuladoSchema,
@@ -135,26 +134,12 @@ describe("questaoSchema: publicar", () => {
   });
 });
 
-describe("orgaoSchema", () => {
-  it("federal não tem UF; estadual e municipal exigem", () => {
-    expect(orgaoSchema.safeParse({ nome: "Polícia Federal", sigla: "pf", esfera: "FEDERAL" }).success).toBe(true);
-    const comUf = orgaoSchema.safeParse({ nome: "Polícia Federal", sigla: "PF", esfera: "FEDERAL", uf: "DF" });
-    expect(comUf.success).toBe(false);
-    const semUf = orgaoSchema.safeParse({ nome: "Tribunal de Justiça", sigla: "TJ", esfera: "ESTADUAL" });
-    expect(semUf.success ? {} : errosPorCampo(semUf.error).uf).toBe("Informe a UF do órgão.");
-  });
-
-  it("sigla vira maiúscula", () => {
-    expect(orgaoSchema.parse({ nome: "Polícia Federal", sigla: "pf", esfera: "FEDERAL" }).sigla).toBe("PF");
-  });
-});
-
 describe("origem da questão", () => {
-  it("banca, órgão e ano são opcionais; o ano vem do formulário como texto", () => {
-    expect(questaoSchema.safeParse(certoErrado).success).toBe(true);
-    const r = questaoSchema.parse({ ...certoErrado, bancaId: uuid(5), orgaoId: uuid(6), ano: "2024" });
-    expect(r.ano).toBe(2024);
-    expect(erros({ ...certoErrado, ano: "1500" }).ano).toBe("Ano inválido.");
+  it("onde caiu é opcional, texto livre e limitado", () => {
+    expect(questaoSchema.parse({ ...certoErrado, ondeCaiu: "  CEBRASPE · PF 2021  " }).ondeCaiu).toBe(
+      "CEBRASPE · PF 2021",
+    );
+    expect(erros({ ...certoErrado, ondeCaiu: "x".repeat(201) }).ondeCaiu).toBe("Use no máximo 200 caracteres.");
   });
 });
 

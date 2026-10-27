@@ -65,9 +65,7 @@ export default async function PaginaPendentes({ searchParams }: PageProps<"/admi
     ? await prisma.questao.findUnique({
         where: { id: atual.item.id },
         select: {
-          ano: true,
-          banca: { select: { sigla: true } },
-          orgao: { select: { sigla: true, uf: true } },
+          ondeCaiu: true,
           assuntos: { select: { assunto: { select: { id: true, nome: true, paiId: true, disciplinaId: true } } } },
         },
       })

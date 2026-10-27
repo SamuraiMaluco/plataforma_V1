@@ -27,7 +27,7 @@ export type RelatorioImportacao = {
   comErro: number;
   comoRascunho: number;
   noSimulado: number;
-  criados: { disciplinas: string[]; assuntos: string[]; bancas: string[]; orgaos: string[] };
+  criados: { disciplinas: string[]; assuntos: string[] };
   itens: ResultadoItem[];
 };
 
@@ -54,7 +54,7 @@ export async function importarQuestoes(
     comErro: 0,
     comoRascunho: 0,
     noSimulado: 0,
-    criados: { disciplinas: [], assuntos: [], bancas: [], orgaos: [] },
+    criados: { disciplinas: [], assuntos: [] },
     itens: [],
   };
 
@@ -99,22 +99,14 @@ type Cache = {
   disciplinas: Map<string, string>; // slug -> id
   assuntos: Map<string, string>; // disciplinaId|paiId|slug -> id
   assuntosCarregados: Set<string>;
-  bancas: Map<string, string>; // SIGLA -> id
-  orgaos: { id: string; sigla: string; uf: string | null }[];
 };
 
 async function prepararCache(tx: Prisma.TransactionClient): Promise<Cache> {
-  const [disciplinas, bancas, orgaos] = await Promise.all([
-    tx.disciplina.findMany({ select: { id: true, slug: true } }),
-    tx.banca.findMany({ select: { id: true, sigla: true } }),
-    tx.orgao.findMany({ select: { id: true, sigla: true, uf: true } }),
-  ]);
+  const disciplinas = await tx.disciplina.findMany({ select: { id: true, slug: true } });
   return {
     disciplinas: new Map(disciplinas.map((d) => [d.slug, d.id])),
     assuntos: new Map(),
     assuntosCarregados: new Set(),
-    bancas: new Map(bancas.map((b) => [b.sigla.toUpperCase(), b.id])),
-    orgaos,
   };
 }
 
@@ -168,57 +160,6 @@ async function assuntoId(
   return paiId;
 }
 
-async function bancaId(
-  tx: Prisma.TransactionClient,
-  banca: QuestaoImportada["banca"],
-  criar: boolean,
-  cache: Cache,
-  rel: RelatorioImportacao,
-) {
-  if (!banca) return null;
-  const sigla = (typeof banca === "string" ? banca : banca.sigla).trim().toUpperCase();
-  const existente = cache.bancas.get(sigla);
-  if (existente) return existente;
-  if (!criar) throw new ErroDeItem(`Banca "${sigla}" não está cadastrada.`);
-  const nome = typeof banca === "string" ? sigla : (banca.nome ?? sigla);
-  const nova = await tx.banca.create({ data: { sigla, nome }, select: { id: true } });
-  cache.bancas.set(sigla, nova.id);
-  rel.criados.bancas.push(sigla);
-  return nova.id;
-}
-
-async function orgaoId(
-  tx: Prisma.TransactionClient,
-  orgao: QuestaoImportada["orgao"],
-  criar: boolean,
-  cache: Cache,
-  rel: RelatorioImportacao,
-) {
-  if (!orgao) return null;
-  const sigla = (typeof orgao === "string" ? orgao : orgao.sigla).trim().toUpperCase();
-  const uf = typeof orgao === "string" ? undefined : (orgao.uf ?? null);
-  const candidatos = cache.orgaos.filter((o) => o.sigla.toUpperCase() === sigla && (uf === undefined || o.uf === uf));
-  if (candidatos.length === 1) return candidatos[0]?.id ?? null;
-  if (candidatos.length > 1) {
-    throw new ErroDeItem(`Há mais de um órgão "${sigla}" (UFs diferentes). Informe o órgão como objeto, com "uf".`);
-  }
-  if (typeof orgao === "string") {
-    throw new ErroDeItem(
-      `Órgão "${sigla}" não está cadastrado. Cadastre no painel ou informe {"sigla","esfera","uf"} no arquivo.`,
-    );
-  }
-  if (!criar) throw new ErroDeItem(`Órgão "${sigla}" não está cadastrado.`);
-  if (orgao.esfera === "FEDERAL" && orgao.uf) throw new ErroDeItem(`Órgão federal "${sigla}" não tem UF.`);
-  if (orgao.esfera !== "FEDERAL" && !orgao.uf) throw new ErroDeItem(`Órgão "${sigla}" precisa da UF.`);
-  const novo = await tx.orgao.create({
-    data: { sigla, nome: orgao.nome ?? sigla, esfera: orgao.esfera, uf: orgao.uf ?? null },
-    select: { id: true, sigla: true, uf: true },
-  });
-  cache.orgaos.push(novo);
-  rel.criados.orgaos.push(orgao.uf ? `${sigla}-${orgao.uf}` : sigla);
-  return novo.id;
-}
-
 async function gravarUma(
   tx: Prisma.TransactionClient,
   q: QuestaoImportada,
@@ -242,10 +183,6 @@ async function gravarUma(
     };
   }
 
-  // Ordem importa: o que pode recusar a questão (órgão) vem antes de criar
-  // qualquer coisa, para uma questão recusada não deixar disciplina órfã.
-  const orgao = await orgaoId(tx, q.orgao, opcoes.criarFaltantes, cache, rel);
-  const banca = await bancaId(tx, q.banca, opcoes.criarFaltantes, cache, rel);
   const discId = await disciplinaId(tx, q.disciplina, opcoes.criarFaltantes, cache, rel);
   const assId = await assuntoId(tx, discId, q.assunto, opcoes.criarFaltantes, cache, rel);
 
@@ -264,9 +201,7 @@ async function gravarUma(
     enunciado: q.enunciado,
     comentario: q.comentario ?? null,
     disciplinaId: discId,
-    bancaId: banca,
-    orgaoId: orgao,
-    ano: q.ano ?? null,
+    ondeCaiu: q.ondeCaiu ?? null,
   };
   const assuntos = assId ? [{ assuntoId: assId }] : [];
   const aviso =

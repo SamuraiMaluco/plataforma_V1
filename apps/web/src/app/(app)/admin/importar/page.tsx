@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Importar questões" };
 const PROMPT = `Converta as questões abaixo para JSON, exatamente neste formato, e responda só com o JSON:
 
 {
-  "origem": { "banca": "SIGLA DA BANCA", "orgao": { "sigla": "SIGLA", "nome": "Nome do órgão", "esfera": "FEDERAL | ESTADUAL | MUNICIPAL", "uf": "SP (só se estadual ou municipal)" }, "ano": 2024 },
+  "ondeCaiu": "BANCA · Órgão ou prova · ano (ex.: CEBRASPE · PF 2021 · Agente)",
   "questoes": [
     {
       "codigo": "identificador-unico-opcional",
@@ -35,8 +35,8 @@ Regras:
 - Use o gabarito oficial do material. Se uma questão não tiver gabarito, deixe-a de fora. Não invente gabarito.
 - "disciplina" e "assunto" são obrigatórios em toda questão. Use o nome usual da matéria no edital ("Língua Portuguesa", "Direito Constitucional") e o assunto do jeito que aparece num edital ("Sintaxe > Crase").
 - "comentario" é obrigatório: use a explicação do material; se não houver, escreva uma explicação curta e correta de por que o gabarito está certo (ela será revisada antes de publicar).
-- "origem" vale para todas; se uma questão for de outra banca/órgão/ano, coloque "banca", "orgao" e "ano" nela.
-- Se não souber banca, órgão ou ano, omita esses campos.
+- "ondeCaiu" é texto livre e vale para todas; se uma questão caiu em outra prova, coloque "ondeCaiu" nela.
+- Se não souber onde a questão caiu, omita "ondeCaiu" (ela aparece como inédita).
 
 Questões:
 [cole aqui]`;
@@ -74,7 +74,7 @@ export default async function PaginaImportar() {
               questão como o aluno vai ver e publica com um clique.
             </p>
             <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-sm text-secundario">
-              <li>Uma lista de questões, ou um objeto com "origem" (banca, órgão e ano de todas) e "questoes".</li>
+              <li>Uma lista de questões, ou um objeto com "ondeCaiu" (texto livre, vale para todas) e "questoes".</li>
               <li>
                 Com "alternativas" (4 ou 5) é múltipla escolha e "correta" é a letra. Sem alternativas é certo ou
                 errado.

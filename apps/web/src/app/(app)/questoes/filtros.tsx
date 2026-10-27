@@ -10,7 +10,6 @@ export type ValoresFiltro = {
   concurso?: string;
   disciplina?: string;
   assunto?: string;
-  banca?: string;
   situacao: (typeof SITUACOES)[number];
 };
 
@@ -23,15 +22,13 @@ export function Filtros({
   concursos,
   disciplinas,
   assuntos,
-  bancas,
 }: {
   valores: ValoresFiltro;
   concursos: Opcao[];
   disciplinas: Opcao[];
   assuntos: Opcao[];
-  bancas: Opcao[];
 }) {
-  const temFiltro = Boolean(v.concurso || v.disciplina || v.assunto || v.banca || v.situacao !== "todas");
+  const temFiltro = Boolean(v.concurso || v.disciplina || v.assunto || v.situacao !== "todas");
   const enviar = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
 
   return (
@@ -79,18 +76,6 @@ export function Filtros({
                 <option key={a.id} value={a.id}>
                   {" ".repeat((a.nivel ?? 1) - 1)}
                   {a.nome}
-                </option>
-              ))}
-            </select>
-          </Filtro>
-        ) : null}
-        {bancas.length > 0 ? (
-          <Filtro rotulo="Banca" id="filtro-banca">
-            <select id="filtro-banca" name="banca" defaultValue={v.banca ?? ""} className={estilo}>
-              <option value="">Todas</option>
-              {bancas.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nome}
                 </option>
               ))}
             </select>

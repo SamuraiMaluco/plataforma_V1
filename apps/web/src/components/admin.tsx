@@ -8,7 +8,7 @@ import { Aviso } from "./ui";
  * Liga um formulário a uma Server Action.
  *
  * Depois de cada envio o React reinicia o formulário, e os <select> voltariam
- * ao valor de quando a página abriu (sumiria a banca escolhida, por exemplo).
+ * ao valor de quando a página abriu (sumiria a disciplina escolhida, por exemplo).
  * Por isso devolvemos `versao`: use como `key` do <form>, e ele é recriado já
  * com o que o admin digitou (valorDe) ou limpo, se deu certo.
  */

@@ -19,18 +19,12 @@ export async function salvarQuestao(entrada: unknown, id?: string): Promise<Resu
   if (!v.success) return { ok: false, erros: errosPorCampo(v.error), mensagem: "Confira os campos marcados." };
   const q = v.data;
 
-  // Regras que dependem do banco: assuntos da mesma disciplina, origem existente.
+  // Regra que depende do banco: assuntos da mesma disciplina.
   if (q.assuntoIds.length > 0) {
     const validos = await prisma.assunto.count({ where: { id: { in: q.assuntoIds }, disciplinaId: q.disciplinaId } });
     if (validos !== q.assuntoIds.length) {
       return { ok: false, erros: { assuntoIds: "Algum assunto não pertence a esta disciplina." } };
     }
-  }
-  if (q.bancaId && !(await prisma.banca.findUnique({ where: { id: q.bancaId }, select: { id: true } }))) {
-    return { ok: false, erros: { bancaId: "Banca não encontrada." } };
-  }
-  if (q.orgaoId && !(await prisma.orgao.findUnique({ where: { id: q.orgaoId }, select: { id: true } }))) {
-    return { ok: false, erros: { orgaoId: "Órgão não encontrado." } };
   }
   // Aluno pode estar fazendo um simulado publicado: a questão não volta a rascunho.
   if (id && q.status === "RASCUNHO") {
@@ -49,9 +43,7 @@ export async function salvarQuestao(entrada: unknown, id?: string): Promise<Resu
     enunciado: q.enunciado,
     comentario: q.comentario || null,
     disciplinaId: q.disciplinaId,
-    bancaId: q.bancaId ?? null,
-    orgaoId: q.orgaoId ?? null,
-    ano: q.ano ?? null,
+    ondeCaiu: q.ondeCaiu || null,
   };
   const alternativas = alternativasParaGravar(q);
   const assuntos = q.assuntoIds.map((assuntoId) => ({ assuntoId }));

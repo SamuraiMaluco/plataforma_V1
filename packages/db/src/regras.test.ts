@@ -33,7 +33,6 @@ describe.skipIf(!temBanco)("regras do banco", () => {
     await prisma.assunto.deleteMany({ where: { disciplinaId, NOT: { paiId: null } } });
     await prisma.assunto.deleteMany({ where: { disciplinaId } });
     await prisma.disciplina.deleteMany({ where: { slug: { endsWith: sufixo } } });
-    await prisma.orgao.deleteMany({ where: { sigla: { endsWith: sufixo.toUpperCase() } } });
     await prisma.user.delete({ where: { id: autorId } });
     await prisma.$disconnect();
   });
@@ -105,21 +104,6 @@ describe.skipIf(!temBanco)("regras do banco", () => {
 
   it("não apaga disciplina que tem assuntos", async () => {
     await expect(prisma.disciplina.delete({ where: { id: disciplinaId } })).rejects.toBeTruthy();
-  });
-
-  it("órgão federal não repete a sigla, mesmo sem UF", async () => {
-    const sigla = `PF${sufixo.toUpperCase()}`;
-    await prisma.orgao.create({ data: { nome: "Polícia Federal", sigla, esfera: "FEDERAL" } });
-    await expect(
-      prisma.orgao.create({ data: { nome: "Polícia Federal (dup)", sigla, esfera: "FEDERAL" } }),
-    ).rejects.toMatchObject({ code: "P2002" });
-  });
-
-  it("a mesma sigla pode existir em UFs diferentes", async () => {
-    const sigla = `TJ${sufixo.toUpperCase()}`;
-    await prisma.orgao.create({ data: { nome: "Tribunal SP", sigla, esfera: "ESTADUAL", uf: "SP" } });
-    await prisma.orgao.create({ data: { nome: "Tribunal RJ", sigla, esfera: "ESTADUAL", uf: "RJ" } });
-    expect(await prisma.orgao.count({ where: { sigla } })).toBe(2);
   });
 
   async function novoConcurso(nome: string) {
@@ -195,7 +179,7 @@ describe.skipIf(!temBanco)("regras do banco", () => {
   it("importação: simular não grava, reimportar não duplica, publicar sem comentário vira rascunho", async () => {
     const disc = `Importada ${sufixo}`;
     const { itens, erros } = analisarArquivo({
-      origem: { banca: `B${sufixo}` },
+      ondeCaiu: `Banca ${sufixo} · 2024`,
       questoes: [
         {
           disciplina: disc,
@@ -213,9 +197,9 @@ describe.skipIf(!temBanco)("regras do banco", () => {
         },
         {
           disciplina: disc,
-          enunciado: `Terceira com órgão desconhecido ${sufixo}.`,
+          enunciado: `Terceira com origem própria ${sufixo}.`,
           correta: "C",
-          orgao: `ZZ${sufixo}`,
+          ondeCaiu: "Outra prova",
         },
       ],
     });
@@ -223,29 +207,28 @@ describe.skipIf(!temBanco)("regras do banco", () => {
     const opcoes = { status: "PUBLICADA" as const, criarFaltantes: true, duplicadas: "pular" as const, autorId };
 
     const previa = await importarQuestoes(prisma, itens, { ...opcoes, simular: true });
-    expect([previa.novas, previa.comErro, previa.comoRascunho]).toEqual([2, 1, 1]);
+    expect([previa.novas, previa.comErro, previa.comoRascunho]).toEqual([3, 0, 2]);
     expect(previa.criados.assuntos).toEqual(["Tema", "Tema › Subtema"]);
     expect(await prisma.disciplina.count({ where: { nome: disc } })).toBe(0);
 
     const feita = await importarQuestoes(prisma, itens, { ...opcoes, simular: false });
-    expect(feita.novas).toBe(2);
+    expect(feita.novas).toBe(3);
     const status = await prisma.questao.findMany({
       where: { disciplina: { nome: disc } },
       orderBy: { numero: "asc" },
-      select: { status: true, banca: { select: { sigla: true } } },
+      select: { status: true, ondeCaiu: true },
     });
-    expect(status.map((q) => q.status)).toEqual(["PUBLICADA", "RASCUNHO"]);
-    expect(status[0]?.banca?.sigla).toBe(`B${sufixo}`.toUpperCase());
+    expect(status.map((q) => q.status)).toEqual(["PUBLICADA", "RASCUNHO", "RASCUNHO"]);
+    expect(status.map((q) => q.ondeCaiu)).toEqual([`Banca ${sufixo} · 2024`, `Banca ${sufixo} · 2024`, "Outra prova"]);
 
     const de_novo = await importarQuestoes(prisma, itens, { ...opcoes, simular: false });
-    expect([de_novo.novas, de_novo.puladas]).toEqual([0, 2]);
-    expect(await prisma.questao.count({ where: { disciplina: { nome: disc } } })).toBe(2);
+    expect([de_novo.novas, de_novo.puladas]).toEqual([0, 3]);
+    expect(await prisma.questao.count({ where: { disciplina: { nome: disc } } })).toBe(3);
 
-    // Limpeza (questões, assuntos, disciplina e banca criadas aqui).
+    // Limpeza (questões, assuntos e disciplina criadas aqui).
     await prisma.questao.deleteMany({ where: { disciplina: { nome: disc } } });
     await prisma.assunto.deleteMany({ where: { disciplina: { nome: disc }, NOT: { paiId: null } } });
     await prisma.assunto.deleteMany({ where: { disciplina: { nome: disc } } });
     await prisma.disciplina.deleteMany({ where: { nome: disc } });
-    await prisma.banca.deleteMany({ where: { sigla: `B${sufixo}`.toUpperCase() } });
   });
 });

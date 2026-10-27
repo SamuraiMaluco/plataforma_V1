@@ -7,10 +7,10 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 ## Fase atual
 
 - **Fase 0, Fundação** (feita): monorepo, Prisma + Postgres, Better Auth (cadastro, confirmação de e-mail, login, recuperação de senha), painel protegido, testes e CI. O deploy no Railway fica para depois.
-- **Fase 1, Conteúdo e painel admin** (feita): disciplinas, árvore de assuntos (3 níveis), bancas, órgãos, banco de questões com filtros e editor com pré-visualização. Critério de pronto: 20 questões reais cadastradas pelo painel.
-- **Fase 1b, Concursos e simulados** (feita): a equipe cria o concurso (disciplinas do edital) e monta simulados com questões do banco, escolhendo uma a uma ou sorteando por disciplina/assunto. **Isto substitui o modelo de "prova" da planta**: a questão não pertence a prova nenhuma; banca, órgão e ano são só etiqueta de origem.
+- **Fase 1, Conteúdo e painel admin** (feita): disciplinas, árvore de assuntos (3 níveis), banco de questões com filtros e editor com pré-visualização. Critério de pronto: 20 questões reais cadastradas pelo painel.
+- **Fase 1b, Concursos e simulados** (feita): a equipe cria o concurso (disciplinas do edital) e monta simulados com questões do banco, escolhendo uma a uma ou sorteando por disciplina/assunto. **Isto substitui o modelo de "prova" da planta**: a questão não pertence a prova nenhuma; de onde ela veio é só o campo de texto livre "onde caiu" (informa o aluno; vazio = inédita).
 
-- **Fase 2a, Questões do aluno** (feita): `/questoes` com filtros (concurso, disciplina, assunto com subassuntos, banca, "que não resolvi", "que já errei"), uma questão por vez, correção no servidor (`responderQuestao`), comentário depois da resposta, histórico em `respostas`, números de hoje e dos filtros, painel com números reais.
+- **Fase 2a, Questões do aluno** (feita): `/questoes` com filtros (concurso, disciplina, assunto com subassuntos, "que não resolvi", "que já errei"), uma questão por vez, correção no servidor (`responderQuestao`), comentário depois da resposta, histórico em `respostas`, números de hoje e dos filtros, painel com números reais.
 
 - **Fase 2b, Simulados do aluno** (feita): `/simulados` (lista por concurso), página do simulado com tentativas anteriores, prova com relógio, mapa de questões e resposta salva a cada clique (`respostas_simulado`), finalizar manual ou pelo fim do tempo, resultado com resumo, tabela por disciplina e correção comentada. Uma tentativa em andamento por aluno e simulado (índice parcial); pode refazer.
 
@@ -76,7 +76,7 @@ packages/validators/ schemas Zod compartilhados + testes
 
 **404 de verdade no admin vem do proxy.** Em produção o Next envia o começo da página antes de terminar; um `notFound()` dentro dela chega como 200. Por isso o `proxy.ts` confere sessão + papel em `/admin`.
 
-**Formulário com Server Action: use `useAcaoFormulario` + `key={versao}` no `<form>`.** Depois de cada envio o React reinicia o formulário e os `<select>` voltam ao valor de quando a página abriu (sumia a banca escolhida, a esfera do órgão). Já aconteceu; há teste.
+**Formulário com Server Action: use `useAcaoFormulario` + `key={versao}` no `<form>`.** Depois de cada envio o React reinicia o formulário e os `<select>` voltam ao valor de quando a página abriu (sumia a disciplina escolhida). Já aconteceu; há teste.
 
 **Next 16 mantém a página anterior escondida no DOM** (volta instantânea). Nos testes Playwright, use `getByRole` ou `.filter({ visible: true })`; `getByLabel` sozinho acha o elemento escondido também.
 
@@ -121,3 +121,5 @@ packages/validators/ schemas Zod compartilhados + testes
 ```powershell
 pnpm lint; pnpm typecheck; pnpm test; pnpm e2e; pnpm build
 ```
+
+**Bancas e órgãos não existem mais (out/2026).** Viraram o campo `Questao.ondeCaiu` (texto livre, até 200). A migração `onde_caiu` converteu banca · órgão · ano antigos nesse texto. Filtros do banco de questões: matéria (disciplina) e concurso (pelas disciplinas do edital); a busca acha também em "onde caiu". O importador ainda aceita JSON antigo com `origem`/`banca`/`orgao`/`ano` e transforma em "onde caiu". Não recrie cadastro de banca/órgão sem pedido.

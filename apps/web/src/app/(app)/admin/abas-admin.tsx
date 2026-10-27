@@ -11,8 +11,6 @@ const ABAS: { href: Route; rotulo: string; exato?: boolean }[] = [
   { href: "/admin/pendentes", rotulo: "Pendentes" },
   { href: "/admin/importar", rotulo: "Importar" },
   { href: "/admin/disciplinas", rotulo: "Disciplinas e assuntos" },
-  { href: "/admin/bancas", rotulo: "Bancas" },
-  { href: "/admin/orgaos", rotulo: "Órgãos" },
 ];
 
 export function AbasAdmin() {

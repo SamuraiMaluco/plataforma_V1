@@ -1,13 +1,13 @@
 "use server";
 
 import { prisma } from "@app/db";
-import { assuntoSchema, bancaSchema, disciplinaSchema, orgaoSchema, slugificar } from "@app/validators";
+import { assuntoSchema, disciplinaSchema, slugificar } from "@app/validators";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { falhaDeValidacao, gravar, lerFormulario, type Resultado } from "@/lib/acao";
 import { exigirAdminNaAcao } from "@/lib/sessao";
 
-// Cadastros de apoio: disciplinas, assuntos, bancas e órgãos.
+// Cadastros de apoio: disciplinas e assuntos.
 // Toda ação confere o admin de novo: Server Actions aceitam POST direto.
 
 const idSchema = z.uuid();
@@ -151,73 +151,4 @@ export async function apagarAssunto(id: string): Promise<Resultado> {
     refresh();
     return { ok: true };
   }, {});
-}
-
-// --- Bancas ------------------------------------------------------------------
-
-export async function salvarBanca(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
-  const valores = lerFormulario(fd);
-  const v = bancaSchema.safeParse(valores);
-  if (!v.success) return falhaDeValidacao(v.error, valores);
-  const id = valores.id ? idSchema.safeParse(valores.id) : null;
-  if (id && !id.success) return { ok: false, mensagem: "Banca inválida." };
-  return gravar(
-    async () => {
-      if (id) await prisma.banca.update({ where: { id: id.data }, data: v.data });
-      else await prisma.banca.create({ data: v.data });
-      refresh();
-      return { ok: true, mensagem: id ? "Banca atualizada." : `Banca ${v.data.sigla} criada.` };
-    },
-    { duplicado: "Já existe uma banca com essa sigla." },
-    valores,
-  );
-}
-
-export async function apagarBanca(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
-  if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Banca inválida." };
-  return gravar(
-    async () => {
-      await prisma.banca.delete({ where: { id } });
-      refresh();
-      return { ok: true };
-    },
-    { emUso: "Há questões com esta banca na origem. Tire a banca delas antes." },
-  );
-}
-
-// --- Órgãos ------------------------------------------------------------------
-
-export async function salvarOrgao(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
-  const valores = lerFormulario(fd);
-  const v = orgaoSchema.safeParse(valores);
-  if (!v.success) return falhaDeValidacao(v.error, valores);
-  const id = valores.id ? idSchema.safeParse(valores.id) : null;
-  if (id && !id.success) return { ok: false, mensagem: "Órgão inválido." };
-  const dados = { ...v.data, uf: v.data.uf ?? null };
-  return gravar(
-    async () => {
-      if (id) await prisma.orgao.update({ where: { id: id.data }, data: dados });
-      else await prisma.orgao.create({ data: dados });
-      refresh();
-      return { ok: true, mensagem: id ? "Órgão atualizado." : `Órgão ${dados.sigla} criado.` };
-    },
-    { duplicado: "Já existe um órgão com essa sigla nesta esfera e UF." },
-    valores,
-  );
-}
-
-export async function apagarOrgao(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
-  if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Órgão inválido." };
-  return gravar(
-    async () => {
-      await prisma.orgao.delete({ where: { id } });
-      refresh();
-      return { ok: true };
-    },
-    { emUso: "Há questões com este órgão na origem. Tire o órgão delas antes." },
-  );
 }

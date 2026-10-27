@@ -13,7 +13,7 @@ export async function opcoesDosFiltros() {
   "use cache";
   cacheLife("minutes");
   cacheTag(ETIQUETA_CATALOGO);
-  const [concursos, disciplinas, bancas] = await Promise.all([
+  const [concursos, disciplinas] = await Promise.all([
     prisma.concurso.findMany({
       where: { status: "PUBLICADO" },
       orderBy: { nome: "asc" },
@@ -24,13 +24,8 @@ export async function opcoesDosFiltros() {
       orderBy: { nome: "asc" },
       select: { id: true, nome: true },
     }),
-    prisma.banca.findMany({
-      where: { questoes: { some: { status: "PUBLICADA" } } },
-      orderBy: { sigla: "asc" },
-      select: { id: true, sigla: true },
-    }),
   ]);
-  return { concursos, disciplinas, bancas };
+  return { concursos, disciplinas };
 }
 
 export async function assuntosDaDisciplina(disciplinaId: string) {

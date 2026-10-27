@@ -15,47 +15,11 @@ function capitalizar(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export const UFS = [
-  "AC",
-  "AL",
-  "AP",
-  "AM",
-  "BA",
-  "CE",
-  "DF",
-  "ES",
-  "GO",
-  "MA",
-  "MT",
-  "MS",
-  "MG",
-  "PA",
-  "PB",
-  "PR",
-  "PE",
-  "PI",
-  "RJ",
-  "RN",
-  "RS",
-  "RO",
-  "RR",
-  "SC",
-  "SP",
-  "SE",
-  "TO",
-] as const;
-
-export const ESFERAS = ["FEDERAL", "ESTADUAL", "MUNICIPAL"] as const;
 export const TIPOS_QUESTAO = ["MULTIPLA_ESCOLHA", "CERTO_ERRADO"] as const;
 export const STATUS_QUESTAO = ["RASCUNHO", "PUBLICADA", "ANULADA", "DESATUALIZADA"] as const;
 export const STATUS_PUBLICACAO = ["RASCUNHO", "PUBLICADO"] as const;
 export const LETRAS = ["A", "B", "C", "D", "E"] as const;
 
-export const ROTULO_ESFERA: Record<(typeof ESFERAS)[number], string> = {
-  FEDERAL: "Federal",
-  ESTADUAL: "Estadual",
-  MUNICIPAL: "Municipal",
-};
 export const ROTULO_TIPO: Record<(typeof TIPOS_QUESTAO)[number], string> = {
   MULTIPLA_ESCOLHA: "Múltipla escolha",
   CERTO_ERRADO: "Certo ou errado",
@@ -81,33 +45,6 @@ export const assuntoSchema = z.object({
   // Vazio = assunto na raiz da disciplina.
   paiId: id.optional(),
 });
-
-export const bancaSchema = z.object({
-  nome: texto(2, 120, "o nome"),
-  sigla: texto(2, 20, "a sigla").transform((s) => s.toUpperCase()),
-});
-
-export const orgaoSchema = z
-  .object({
-    nome: texto(2, 160, "o nome"),
-    sigla: texto(2, 20, "a sigla").transform((s) => s.toUpperCase()),
-    esfera: z.enum(ESFERAS, "Escolha a esfera."),
-    uf: z.enum(UFS, "Escolha uma UF válida.").optional(),
-  })
-  .superRefine((o, ctx) => {
-    if (o.esfera === "FEDERAL" && o.uf) {
-      ctx.addIssue({ code: "custom", path: ["uf"], message: "Órgão federal não tem UF." });
-    }
-    if (o.esfera !== "FEDERAL" && !o.uf) {
-      ctx.addIssue({ code: "custom", path: ["uf"], message: "Informe a UF do órgão." });
-    }
-  });
-
-const ano = z.coerce
-  .number("Informe o ano.")
-  .int("Ano inválido.")
-  .min(1980, "Ano inválido.")
-  .max(2100, "Ano inválido.");
 
 // --- Concurso e simulado -----------------------------------------------------
 
@@ -174,10 +111,8 @@ const camposComuns = {
   comentario: z.string().trim().max(20000, "O comentário pode ter no máximo 20000 caracteres.").optional(),
   disciplinaId: id,
   assuntoIds: z.array(id).max(10, "Use no máximo 10 assuntos.").default([]),
-  // Etiqueta de origem (de onde a questão veio). Tudo opcional: inédita não tem.
-  bancaId: id.optional(),
-  orgaoId: id.optional(),
-  ano: ano.optional(),
+  // Onde a questão caiu, em texto livre ("CEBRASPE · PF 2021 · Agente"). Vazio = inédita.
+  ondeCaiu: z.string().trim().max(200, "Use no máximo 200 caracteres.").optional(),
 };
 
 export const questaoSchema = z

@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { LETRAS, UFS } from "./conteudo";
+import { LETRAS } from "./conteudo";
 
 // Formato do arquivo de importação de questões (.json). Pensado para ser fácil
 // de escrever à mão ou de pedir para uma IA converter um PDF de prova:
-// - pode ser uma lista de questões, ou { "origem": {...}, "questoes": [...] };
+// - pode ser uma lista de questões, ou { "ondeCaiu": "...", "questoes": [...] };
+// - "ondeCaiu" é texto livre ("CEBRASPE · PF 2021 · Agente"); arquivos antigos com
+//   banca/órgão/ano continuam valendo: viram esse texto;
 // - nomes de disciplina e assunto em texto (não ids);
 // - tipo é deduzido: com "alternativas" é múltipla escolha, sem é certo/errado.
 // Cada questão é validada sozinha: uma errada não impede as outras.
@@ -13,24 +15,52 @@ export const MAX_BYTES_IMPORTACAO = 5 * 1024 * 1024;
 
 const texto = (max: number) => z.string().trim().min(1).max(max);
 
-const orgaoObjeto = z.object({
-  sigla: texto(20),
-  nome: texto(160).optional(),
-  esfera: z.enum(["FEDERAL", "ESTADUAL", "MUNICIPAL"], "Esfera deve ser FEDERAL, ESTADUAL ou MUNICIPAL."),
-  uf: z.enum(UFS, "UF inválida.").optional(),
-});
-const bancaObjeto = z.object({ sigla: texto(20), nome: texto(120).optional() });
-
+// Formato antigo (banca, órgão e ano separados): ainda aceito, vira texto.
+const siglaOuObjeto = z.union([
+  z.string(),
+  z.number(),
+  z.looseObject({ sigla: z.string().optional(), nome: z.string().optional(), uf: z.string().optional() }),
+]);
 const origemCampos = {
-  banca: z.union([texto(20), bancaObjeto]).optional(),
-  orgao: z.union([texto(20), orgaoObjeto]).optional(),
-  ano: z.coerce
-    .number("Ano inválido.")
-    .int("Ano inválido.")
-    .min(1980, "Ano inválido.")
-    .max(2100, "Ano inválido.")
-    .optional(),
+  ondeCaiu: z.union([z.string(), z.number()]).optional(),
+  banca: siglaOuObjeto.optional(),
+  orgao: siglaOuObjeto.optional(),
+  ano: z.union([z.string(), z.number()]).optional(),
 };
+type Origem = { [K in keyof typeof origemCampos]?: z.infer<(typeof origemCampos)[K]> };
+
+function parte(v: z.infer<typeof siglaOuObjeto> | undefined): string | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== "object") return String(v).trim() || undefined;
+  const sigla = (v.sigla ?? v.nome ?? "").trim();
+  if (!sigla) return undefined;
+  return v.uf ? `${sigla}-${v.uf.trim()}` : sigla;
+}
+
+/**
+ * A questão que diz onde caiu vale sobre o arquivo. No formato antigo, cada
+ * campo (banca, órgão, ano) da questão substitui só o mesmo campo do arquivo.
+ */
+function ondeCaiuDaQuestao(q: Origem, arquivo: Origem): string | undefined {
+  if (q.ondeCaiu !== undefined && String(q.ondeCaiu).trim()) return textoOndeCaiu({ ondeCaiu: q.ondeCaiu });
+  if (q.banca !== undefined || q.orgao !== undefined || q.ano !== undefined) {
+    return textoOndeCaiu({
+      banca: q.banca ?? arquivo.banca,
+      orgao: q.orgao ?? arquivo.orgao,
+      ano: q.ano ?? arquivo.ano,
+    });
+  }
+  return textoOndeCaiu(arquivo);
+}
+
+/** Texto "onde caiu": o campo novo, ou banca · órgão · ano do formato antigo. */
+function textoOndeCaiu(o: Origem): string | undefined {
+  if (o.ondeCaiu !== undefined && String(o.ondeCaiu).trim()) return String(o.ondeCaiu).trim().replace(/\s+/g, " ");
+  const partes = [parte(o.banca), parte(o.orgao), o.ano === undefined ? undefined : String(o.ano).trim()].filter(
+    Boolean,
+  );
+  return partes.length > 0 ? partes.join(" · ") : undefined;
+}
 
 const alternativa = z.union([texto(5000), z.object({ texto: texto(5000), letra: z.string().optional() })]);
 
@@ -48,9 +78,6 @@ const itemBruto = z.looseObject({
   ...origemCampos,
 });
 
-export type OrgaoImportado = string | z.infer<typeof orgaoObjeto>;
-export type BancaImportada = string | z.infer<typeof bancaObjeto>;
-
 export type QuestaoImportada = {
   indice: number;
   codigo?: string;
@@ -61,9 +88,7 @@ export type QuestaoImportada = {
   alternativas: { letra: (typeof LETRAS)[number]; texto: string; correta: boolean }[];
   gabarito?: "C" | "E";
   comentario?: string;
-  banca?: BancaImportada;
-  orgao?: OrgaoImportado;
-  ano?: number;
+  ondeCaiu?: string;
 };
 
 export type ErroDeItem = { indice: number; mensagens: string[] };
@@ -85,7 +110,7 @@ function gabaritoCertoErrado(valor: string | boolean): "C" | "E" | null {
   return null;
 }
 
-function normalizarItem(bruto: unknown, indice: number, padrao: z.infer<z.ZodObject<typeof origemCampos>>) {
+function normalizarItem(bruto: unknown, indice: number, padrao: Origem) {
   const v = itemBruto.safeParse(bruto);
   if (!v.success) return { erro: { indice, mensagens: v.error.issues.map((i) => mensagemDoCampo(i)) } };
   const q = v.data;
@@ -158,9 +183,7 @@ function normalizarItem(bruto: unknown, indice: number, padrao: z.infer<z.ZodObj
       alternativas,
       gabarito,
       comentario,
-      banca: q.banca ?? padrao.banca,
-      orgao: q.orgao ?? padrao.orgao,
-      ano: q.ano ?? padrao.ano,
+      ondeCaiu: ondeCaiuDaQuestao(q, padrao)?.slice(0, 200),
     } satisfies QuestaoImportada,
   };
 }
@@ -179,7 +202,13 @@ export function analisarArquivo(json: unknown): Analise {
     : json && typeof json === "object" && Array.isArray((json as { questoes?: unknown }).questoes)
       ? {
           questoes: (json as { questoes: unknown[] }).questoes,
-          origem: (json as { origem?: unknown }).origem ?? {},
+          // "ondeCaiu" no topo do arquivo, ou "origem" (texto, ou o objeto do formato antigo).
+          origem: (() => {
+            const raiz = json as { origem?: unknown; ondeCaiu?: unknown };
+            if (raiz.ondeCaiu !== undefined) return { ondeCaiu: raiz.ondeCaiu };
+            if (typeof raiz.origem === "string") return { ondeCaiu: raiz.origem };
+            return raiz.origem ?? {};
+          })(),
         }
       : null;
   if (!lista) {

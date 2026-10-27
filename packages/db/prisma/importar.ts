@@ -6,7 +6,7 @@
 //
 // Opções: --publicar (publica as completas; o resto entra como rascunho)
 //         --atualizar (questão que já existe é sobrescrita; o padrão é pular)
-//         --nao-criar (não cria disciplina/assunto/banca/órgão que faltar)
+//         --nao-criar (não cria disciplina/assunto que faltar)
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -59,7 +59,7 @@ ${gravar ? "Importado" : "Simulação (nada foi gravado)"}: ${analise.total} no 
   atualizadas: ${r.atualizadas}
   já existiam (puladas): ${r.puladas}
   com erro: ${r.comErro + analise.erros.filter((e) => e.indice >= 0).length}
-  criados: ${r.criados.disciplinas.length} disciplinas, ${r.criados.assuntos.length} assuntos, ${r.criados.bancas.length} bancas, ${r.criados.orgaos.length} órgãos
+  criados: ${r.criados.disciplinas.length} disciplinas, ${r.criados.assuntos.length} assuntos
 ${gravar ? "" : "\nPara gravar de verdade, rode de novo com --gravar.\n"}`);
 }
 

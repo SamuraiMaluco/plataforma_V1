@@ -21,7 +21,7 @@ const filtrosSchema = z.object({
     .optional()
     .catch(undefined),
   disciplina: z.uuid().optional().catch(undefined),
-  banca: z.uuid().optional().catch(undefined),
+  concurso: z.uuid().optional().catch(undefined),
   busca: z.string().trim().max(100).optional().catch(undefined),
   pagina: z.coerce.number().int().min(1).max(10000).catch(1),
 });
@@ -35,10 +35,17 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
   const f = filtrosSchema.parse({
     status: brutos.status,
     disciplina: brutos.disciplina,
-    banca: brutos.banca,
+    concurso: brutos.concurso,
     busca: brutos.busca || undefined,
     pagina: brutos.pagina ?? 1,
   });
+
+  // Concurso filtra pelas disciplinas do edital dele.
+  const edital = f.concurso
+    ? (
+        await prisma.concursoDisciplina.findMany({ where: { concursoId: f.concurso }, select: { disciplinaId: true } })
+      ).map((d) => d.disciplinaId)
+    : null;
 
   const onde: Prisma.QuestaoWhereInput = {
     ...(f.status === "FORA"
@@ -46,16 +53,21 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
       : f.status
         ? { status: f.status }
         : {}),
-    ...(f.disciplina ? { disciplinaId: f.disciplina } : {}),
-    ...(f.banca ? { bancaId: f.banca } : {}),
+    ...(f.disciplina ? { disciplinaId: f.disciplina } : edital ? { disciplinaId: { in: edital } } : {}),
+    // Número da questão, ou trecho do enunciado ou de "onde caiu".
     ...(f.busca
       ? /^\d+$/.test(f.busca)
         ? { numero: Number(f.busca) }
-        : { enunciado: { contains: f.busca, mode: "insensitive" as const } }
+        : {
+            OR: [
+              { enunciado: { contains: f.busca, mode: "insensitive" as const } },
+              { ondeCaiu: { contains: f.busca, mode: "insensitive" as const } },
+            ],
+          }
       : {}),
   };
 
-  const [questoes, total, disciplinas, bancas, porStatus] = await Promise.all([
+  const [questoes, total, disciplinas, concursos, porStatus] = await Promise.all([
     prisma.questao.findMany({
       where: onde,
       orderBy: { numero: "desc" },
@@ -68,15 +80,13 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
         status: true,
         enunciado: true,
         disciplina: { select: { nome: true } },
-        ano: true,
-        banca: { select: { sigla: true } },
-        orgao: { select: { sigla: true, uf: true } },
+        ondeCaiu: true,
         _count: { select: { simulados: true } },
       },
     }),
     prisma.questao.count({ where: onde }),
     prisma.disciplina.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
-    prisma.banca.findMany({ orderBy: { sigla: "asc" }, select: { id: true, sigla: true } }),
+    prisma.concurso.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.questao.groupBy({ by: ["status"], _count: { _all: true } }),
   ]);
   const contar = (...s: string[]) =>
@@ -89,13 +99,13 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
     { rotulo: "Fora do ar", status: "FORA", n: contar("ANULADA", "DESATUALIZADA") },
   ] as const;
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-  const temFiltro = Boolean(f.status || f.disciplina || f.banca || f.busca);
+  const temFiltro = Boolean(f.status || f.disciplina || f.concurso || f.busca);
 
   const linkPagina = (pagina: number) => {
     const p = new URLSearchParams();
     if (f.status) p.set("status", f.status);
     if (f.disciplina) p.set("disciplina", f.disciplina);
-    if (f.banca) p.set("banca", f.banca);
+    if (f.concurso) p.set("concurso", f.concurso);
     if (f.busca) p.set("busca", f.busca);
     p.set("pagina", String(pagina));
     return `/admin/questoes?${p.toString()}` as const;
@@ -156,7 +166,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
             <input
               name="busca"
               defaultValue={f.busca}
-              placeholder="Trecho do enunciado ou número"
+              placeholder="Trecho, onde caiu ou número"
               className="min-h-11 w-64 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
             />
           </label>
@@ -175,18 +185,18 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
               ))}
             </select>
           </label>
-          {bancas.length > 0 ? (
+          {concursos.length > 0 ? (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Banca
+              Concurso
               <select
-                name="banca"
-                defaultValue={f.banca ?? ""}
-                className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
+                name="concurso"
+                defaultValue={f.concurso ?? ""}
+                className="min-h-11 max-w-64 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
               >
-                <option value="">Todas</option>
-                {bancas.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.sigla}
+                <option value="">Todos</option>
+                {concursos.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
                   </option>
                 ))}
               </select>

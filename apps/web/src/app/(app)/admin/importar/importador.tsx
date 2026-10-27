@@ -81,8 +81,6 @@ export function Importador({ simulados }: { simulados: { id: string; rotulo: str
     ? [
         ["disciplinas", rel.criados.disciplinas],
         ["assuntos", rel.criados.assuntos],
-        ["bancas", rel.criados.bancas],
-        ["órgãos", rel.criados.orgaos],
       ].filter(([, lista]) => (lista as string[]).length > 0)
     : [];
 
@@ -154,7 +152,7 @@ export function Importador({ simulados }: { simulados: { id: string; rotulo: str
                 onChange={(e) => mudarOpcoes({ criarFaltantes: e.target.checked })}
                 className="mt-1 accent-foco"
               />
-              Criar disciplinas, assuntos, bancas e órgãos que ainda não existem
+              Criar disciplinas e assuntos que ainda não existem
             </label>
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium">Questão que já existe no banco</span>

@@ -124,12 +124,6 @@ enum StatusPublicacao {
   PUBLICADO
 }
 
-enum Esfera {
-  FEDERAL
-  ESTADUAL
-  MUNICIPAL
-}
-
 model Disciplina {
   id           String    @id @default(uuid(7)) @db.Uuid
   nome         String
@@ -168,35 +162,6 @@ model Assunto {
   @@map("assuntos")
 }
 
-model Banca {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  nome         String
-  sigla        String   @unique
-  criadaEm     DateTime @default(now())
-  atualizadaEm DateTime  @updatedAt
-  questoes     Questao[]
-
-  @@map("bancas")
-}
-
-model Orgao {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  nome         String
-  sigla        String
-  esfera       Esfera
-  // Ex.: "SP" para órgão estadual; vazio para federal.
-  uf           String?  @db.Char(2)
-  criadoEm     DateTime @default(now())
-  atualizadoEm DateTime  @updatedAt
-  questoes     Questao[]
-
-  // Mesma sigla pode existir em UFs diferentes (TJSP, TJRJ...), nunca repetida
-  // na mesma esfera/UF. Órgão federal tem uf nulo: índice próprio.
-  @@unique([sigla, esfera, uf])
-  @@unique([sigla, esfera], where: { uf: null }, map: "orgaos_sigla_esfera_sem_uf_key")
-  @@map("orgaos")
-}
-
 model Questao {
   id           String           @id @default(uuid(7)) @db.Uuid
   // Número curto e sequencial para citar a questão ("Q 412").
@@ -207,13 +172,9 @@ model Questao {
   comentario   String?
   disciplinaId String           @db.Uuid
   disciplina   Disciplina       @relation(fields: [disciplinaId], references: [id], onDelete: Restrict)
-  // Etiqueta de origem, toda opcional: questão inédita não tem nenhuma. A questão
-  // não pertence a prova nenhuma; quem junta questões é o simulado.
-  bancaId      String?          @db.Uuid
-  banca        Banca?           @relation(fields: [bancaId], references: [id], onDelete: Restrict)
-  orgaoId      String?          @db.Uuid
-  orgao        Orgao?           @relation(fields: [orgaoId], references: [id], onDelete: Restrict)
-  ano          Int?             @db.SmallInt
+  // Onde a questão caiu, em texto livre ("CEBRASPE · PF 2021 · Agente").
+  // Só informa o aluno; vazio = inédita. Quem junta questões é o simulado.
+  ondeCaiu     String?
   // Para importação em lote no futuro: identifica a questão de origem e evita duplicar.
   codigoExterno String?         @unique
   criadoPorId  String
@@ -229,8 +190,6 @@ model Questao {
   @@index([status, disciplinaId])
   // Tela do aluno: "próxima publicada depois da Q 412".
   @@index([status, numero])
-  @@index([bancaId])
-  @@index([orgaoId])
   @@map("questoes")
 }
 

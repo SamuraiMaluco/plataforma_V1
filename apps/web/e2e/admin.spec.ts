@@ -44,7 +44,7 @@ test("visitante sem login também recebe 404 no admin", async ({ page }) => {
   expect(resposta?.status()).toBe(404);
 });
 
-test("admin monta disciplina, assuntos, banca e órgão, cria questões e monta um simulado", async ({ page }) => {
+test("admin monta disciplina e assuntos, cria questões e monta um simulado", async ({ page }) => {
   test.setTimeout(120_000);
   await entrarComoAdmin(page);
   await expect(page.getByRole("link", { name: "Administração" })).toBeVisible();
@@ -75,36 +75,11 @@ test("admin monta disciplina, assuntos, banca e órgão, cria questões e monta 
   await page.getByRole("button", { name: "Criar", exact: true }).last().click();
   await expect(page.getByText("Concordância verbal", { exact: true })).toBeVisible();
 
-  // Banca e órgão (estadual pede UF): etiquetas de origem da questão.
-  await page.goto("/admin/bancas");
-  await page.getByLabel("Sigla").filter({ visible: true }).fill(`b${s}`);
-  await page.getByLabel("Nome").filter({ visible: true }).fill("Banca de Teste");
-  await page.getByRole("button", { name: "Criar banca" }).click();
-  await expect(page.getByRole("cell", { name: `B${s}`, exact: true })).toBeVisible();
-
-  await page.goto("/admin/orgaos");
-  await page.getByLabel("Sigla").filter({ visible: true }).fill(`TJ${s}`);
-  await page.getByLabel("Nome").filter({ visible: true }).fill("Tribunal de Justiça");
-  await page.getByLabel("Esfera").filter({ visible: true }).selectOption("ESTADUAL");
-  await page.getByRole("button", { name: "Criar órgão" }).click();
-  await expect(page.getByText("Informe a UF do órgão.")).toBeVisible();
-  await page.getByLabel("UF").filter({ visible: true }).selectOption("SP");
-  await page.getByRole("button", { name: "Criar órgão" }).click();
-  await expect(page.getByRole("cell", { name: `TJ${s}`, exact: true })).toBeVisible();
-
   // Questão de múltipla escolha, publicada.
   await page.goto("/admin/questoes/nova");
   await page.getByLabel("Disciplina").filter({ visible: true }).selectOption({ label: disciplina });
   await page.getByLabel("Concordância verbal").filter({ visible: true }).check();
-  await page
-    .getByLabel("Banca")
-    .filter({ visible: true })
-    .selectOption({ label: `B${s} · Banca de Teste` });
-  await page
-    .getByLabel("Órgão")
-    .filter({ visible: true })
-    .selectOption({ label: `TJ${s}-SP · Tribunal de Justiça` });
-  await page.getByLabel("Ano").filter({ visible: true }).fill("2024");
+  await page.getByLabel("Onde caiu (opcional)").filter({ visible: true }).fill(`Banca ${s} · TJ-SP 2024 · Analista`);
   await page
     .getByLabel("Enunciado")
     .filter({ visible: true })
@@ -138,7 +113,7 @@ test("admin monta disciplina, assuntos, banca e órgão, cria questões e monta 
   const previa = page.getByRole("complementary", { name: "Pré-visualização" });
   await expect(previa.getByText("Mais de um candidato recorreu do resultado.")).toBeVisible();
   await expect(previa.getByText("Gabarito")).toBeVisible();
-  await expect(previa.getByText(`B${s} · TJ${s}-SP · 2024`)).toBeVisible();
+  await expect(previa.getByText(`Banca ${s} · TJ-SP 2024 · Analista`)).toBeVisible();
 
   await page.getByRole("button", { name: "Salvar e publicar" }).click();
   await expect(page).toHaveURL(/\/admin\/questoes\/[0-9a-f-]{36}\?salva=1$/);
@@ -241,6 +216,7 @@ test("admin importa questões de um JSON, sem duplicar ao reenviar", async ({ pa
         alternativas: ["A) Primeira", "B) Segunda", "C) Terceira", "D) Quarta"],
         gabarito: "b",
         comentario: "A segunda é a correta.",
+        // Formato antigo (banca/ano) segue aceito e vira o texto de "onde caiu".
         banca: `BI${s}`,
         ano: 2024,
       },
@@ -267,7 +243,7 @@ test("admin importa questões de um JSON, sem duplicar ao reenviar", async ({ pa
   await page.getByRole("button", { name: "Verificar arquivo" }).click();
   await expect(page.getByRole("heading", { name: "Prévia: nada foi gravado ainda" })).toBeVisible();
   await expect(page.getByText("1 vão como rascunho por falta de comentário ou assunto.")).toBeVisible();
-  await expect(page.getByText(/Serão criados: 1 disciplinas, 2 assuntos, 1 bancas/)).toBeVisible();
+  await expect(page.getByText(/Serão criados: 1 disciplinas, 2 assuntos/)).toBeVisible();
   await expect(page.getByText(/Questão 3:/)).toBeVisible();
   // A prévia não gravou nada.
   await page.goto(`/admin/questoes?busca=${marca}`);

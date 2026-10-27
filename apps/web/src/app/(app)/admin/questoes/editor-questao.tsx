@@ -30,9 +30,7 @@ export type ValoresQuestao = {
   comentario: string;
   disciplinaId: string;
   assuntoIds: string[];
-  bancaId: string;
-  orgaoId: string;
-  ano: string;
+  ondeCaiu: string;
   alternativas: Alternativa[];
   gabarito: "" | "C" | "E";
 };
@@ -44,9 +42,7 @@ export const QUESTAO_VAZIA: ValoresQuestao = {
   comentario: "",
   disciplinaId: "",
   assuntoIds: [],
-  bancaId: "",
-  orgaoId: "",
-  ano: "",
+  ondeCaiu: "",
   alternativas: LETRAS.map((letra) => ({ letra, texto: "", correta: false })),
   gabarito: "",
 };
@@ -59,9 +55,7 @@ function paraEntrada(v: ValoresQuestao): QuestaoEntrada {
     comentario: v.comentario.trim() || undefined,
     disciplinaId: v.disciplinaId,
     assuntoIds: v.assuntoIds,
-    bancaId: v.bancaId || undefined,
-    orgaoId: v.orgaoId || undefined,
-    ano: v.ano.trim() || undefined,
+    ondeCaiu: v.ondeCaiu.trim() || undefined,
   };
   if (v.tipo === "CERTO_ERRADO") {
     return { tipo: "CERTO_ERRADO", ...comum, gabarito: (v.gabarito || undefined) as "C" | "E" };
@@ -280,52 +274,16 @@ export function EditorQuestao({
               </p>
             ) : null}
           </fieldset>
-          <fieldset>
-            <legend className="text-sm font-medium">Origem (opcional)</legend>
-            <p className="mt-0.5 text-[13px] text-secundario">
-              De onde a questão veio. Só informa: a questão pode entrar em simulado de qualquer concurso.
-            </p>
-            <div className="mt-2 grid gap-3 sm:grid-cols-[1fr_1fr_110px]">
-              <Seletor
-                id="banca"
-                rotulo="Banca"
-                value={v.bancaId}
-                onChange={(e) => mudar("bancaId", e.target.value)}
-                erro={erros.bancaId}
-              >
-                <option value="">Nenhuma</option>
-                {opcoes.bancas.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.rotulo}
-                  </option>
-                ))}
-              </Seletor>
-              <Seletor
-                id="orgao"
-                rotulo="Órgão"
-                value={v.orgaoId}
-                onChange={(e) => mudar("orgaoId", e.target.value)}
-                erro={erros.orgaoId}
-              >
-                <option value="">Nenhum</option>
-                {opcoes.orgaos.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.rotulo}
-                  </option>
-                ))}
-              </Seletor>
-              <Campo
-                id="ano"
-                rotulo="Ano"
-                inputMode="numeric"
-                maxLength={4}
-                placeholder="2024"
-                value={v.ano}
-                onChange={(e) => mudar("ano", e.target.value)}
-                erro={erros.ano}
-              />
-            </div>
-          </fieldset>
+          <Campo
+            id="onde-caiu"
+            rotulo="Onde caiu (opcional)"
+            placeholder="Ex.: CEBRASPE · PF 2021 · Agente"
+            maxLength={200}
+            value={v.ondeCaiu}
+            onChange={(e) => mudar("ondeCaiu", e.target.value)}
+            erro={erros.ondeCaiu}
+            dica="Só informa o aluno. Em branco, a questão aparece como inédita."
+          />
         </Cartao>
 
         <Cartao className="flex flex-col gap-5 p-5 sm:p-6">
@@ -493,15 +451,7 @@ export function EditorQuestao({
           gabarito={v.gabarito}
           disciplina={disciplina?.nome}
           assuntos={caminhoAssuntos}
-          origem={
-            [
-              opcoes.bancas.find((b) => b.id === v.bancaId)?.sigla,
-              opcoes.orgaos.find((o) => o.id === v.orgaoId)?.sigla,
-              v.ano.trim(),
-            ]
-              .filter(Boolean)
-              .join(" · ") || "Inédita"
-          }
+          origem={v.ondeCaiu.trim() || "Inédita"}
         />
       </aside>
     </div>

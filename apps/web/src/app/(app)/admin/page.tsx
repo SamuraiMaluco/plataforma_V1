@@ -72,7 +72,7 @@ export default async function VisaoGeral() {
               <Link href="/admin/questoes/nova" className="font-medium text-foco">
                 banco de questões
               </Link>
-              . Banca, órgão e ano são opcionais, só para dizer de onde a questão veio.
+              . "Onde caiu" é opcional, só para o aluno saber de onde a questão veio.
             </li>
             <li>
               Crie um{" "}

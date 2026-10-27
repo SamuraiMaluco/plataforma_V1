@@ -23,9 +23,7 @@ async function buscar(id: string) {
       enunciado: true,
       comentario: true,
       disciplinaId: true,
-      bancaId: true,
-      orgaoId: true,
-      ano: true,
+      ondeCaiu: true,
       alternativas: { orderBy: { letra: "asc" }, select: { letra: true, texto: true, correta: true } },
       assuntos: { select: { assuntoId: true } },
     },
@@ -52,9 +50,7 @@ export default async function EditarQuestao({ params, searchParams }: PageProps<
     comentario: q.comentario ?? "",
     disciplinaId: q.disciplinaId,
     assuntoIds: q.assuntos.map((a) => a.assuntoId),
-    bancaId: q.bancaId ?? "",
-    orgaoId: q.orgaoId ?? "",
-    ano: q.ano ? String(q.ano) : "",
+    ondeCaiu: q.ondeCaiu ?? "",
     alternativas:
       q.tipo === "MULTIPLA_ESCOLHA"
         ? q.alternativas.map((a) => ({

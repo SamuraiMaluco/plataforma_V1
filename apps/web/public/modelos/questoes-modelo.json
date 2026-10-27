@@ -1,9 +1,5 @@
 {
-  "origem": {
-    "banca": "CEBRASPE",
-    "orgao": { "sigla": "PF", "nome": "Polícia Federal", "esfera": "FEDERAL" },
-    "ano": 2021
-  },
+  "ondeCaiu": "CEBRASPE · PF 2021 · Agente",
   "questoes": [
     {
       "codigo": "pf-2021-agente-001",
@@ -40,9 +36,7 @@
       ],
       "correta": "B",
       "comentario": "A negação de \"todo A é B\" é \"algum A não é B\".",
-      "banca": "FGV",
-      "orgao": { "sigla": "TJSP", "nome": "Tribunal de Justiça de São Paulo", "esfera": "ESTADUAL", "uf": "SP" },
-      "ano": 2023
+      "ondeCaiu": "FGV · TJSP 2023"
     }
   ]
 }

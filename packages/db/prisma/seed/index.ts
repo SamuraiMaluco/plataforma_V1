@@ -1,4 +1,4 @@
-// Popula o banco com dados de TESTE: 20 questões (com banca e órgão fictícios na origem)
+// Popula o banco com dados de TESTE: 20 questões (com origem fictícia em "onde caiu")
 // e um concurso de exemplo com um simulado publicado usando todas elas.
 // Pode rodar quantas vezes quiser: atualiza em vez de duplicar (usa codigoExterno).
 //
@@ -9,7 +9,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { alternativasParaGravar, questaoSchema, slugificar } from "@app/validators";
-import { ANO, BANCA, CONCURSO, ORGAO, QUESTOES, SIMULADO } from "./questoes";
+import { CONCURSO, ONDE_CAIU, QUESTOES, SIMULADO } from "./questoes";
 
 const env = path.resolve(import.meta.dirname, "../../../../.env");
 if (existsSync(env)) process.loadEnvFile(env);
@@ -39,14 +39,6 @@ async function principal() {
     throw new Error("Nenhum admin encontrado. Crie sua conta pelo site e rode o UPDATE do README para virar admin.");
   }
 
-  const banca = await prisma.banca.upsert({
-    where: { sigla: BANCA.sigla },
-    update: { nome: BANCA.nome },
-    create: BANCA,
-  });
-  const orgao =
-    (await prisma.orgao.findFirst({ where: { sigla: ORGAO.sigla, esfera: ORGAO.esfera, uf: null } })) ??
-    (await prisma.orgao.create({ data: ORGAO }));
   const ids: string[] = [];
   let criadas = 0;
   let atualizadas = 0;
@@ -77,9 +69,7 @@ async function principal() {
       comentario: s.comentario,
       disciplinaId: disciplina.id,
       assuntoIds: [assuntoId],
-      bancaId: banca.id,
-      orgaoId: orgao.id,
-      ano: ANO,
+      ondeCaiu: ONDE_CAIU,
     });
 
     const dados = {
@@ -88,9 +78,7 @@ async function principal() {
       enunciado: q.enunciado,
       comentario: q.comentario ?? null,
       disciplinaId: q.disciplinaId,
-      bancaId: banca.id,
-      orgaoId: orgao.id,
-      ano: ANO,
+      ondeCaiu: ONDE_CAIU,
     };
     const alternativas = alternativasParaGravar(q);
 
@@ -152,9 +140,7 @@ async function principal() {
     return c;
   });
 
-  console.info(
-    `Questões: ${criadas} criadas, ${atualizadas} atualizadas (origem ${BANCA.sigla} · ${ORGAO.sigla} · ${ANO}).`,
-  );
+  console.info(`Questões: ${criadas} criadas, ${atualizadas} atualizadas.`);
   console.info(`Concurso "${concurso.nome}" com o simulado "${SIMULADO.titulo}" (${ids.length} questões).`);
 }
 

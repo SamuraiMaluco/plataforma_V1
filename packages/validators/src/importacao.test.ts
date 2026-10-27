@@ -24,17 +24,29 @@ describe("importação de questões", () => {
     expect(r.itens[1]?.gabarito).toBe("C");
   });
 
-  it("aplica a origem padrão e deixa a questão sobrescrever", () => {
+  it("onde caiu: do arquivo para todas, a questão pode trocar", () => {
     const r = analisarArquivo({
-      origem: { banca: "CEBRASPE", ano: 2021 },
-      questoes: [me, { ...me, enunciado: `${me.enunciado} (2)`, ano: 2019 }],
+      ondeCaiu: "CEBRASPE · PF 2021",
+      questoes: [me, { ...me, enunciado: `${me.enunciado} (2)`, ondeCaiu: "FGV · TJSP 2023" }],
     });
-    expect(r.itens.map((i) => [i.banca, i.ano])).toEqual([
-      ["CEBRASPE", 2021],
-      ["CEBRASPE", 2019],
-    ]);
+    expect(r.itens.map((i) => i.ondeCaiu)).toEqual(["CEBRASPE · PF 2021", "FGV · TJSP 2023"]);
   });
 
+  it("arquivo no formato antigo (banca, órgão, ano) vira o texto de onde caiu", () => {
+    const r = analisarArquivo({
+      origem: { banca: "CEBRASPE", orgao: { sigla: "TJ", uf: "SP", esfera: "ESTADUAL" }, ano: 2021 },
+      questoes: [
+        me,
+        { ...me, enunciado: `${me.enunciado} (2)`, ano: 2019 },
+        { ...me, enunciado: `${me.enunciado} (3)`, ondeCaiu: "Inédita da equipe" },
+      ],
+    });
+    expect(r.itens.map((i) => i.ondeCaiu)).toEqual([
+      "CEBRASPE · TJ-SP · 2021",
+      "CEBRASPE · TJ-SP · 2019",
+      "Inédita da equipe",
+    ]);
+  });
   it("uma questão errada não derruba as outras, e o erro diz qual e por quê", () => {
     const r = analisarArquivo([me, { ...me, correta: "F" }, { ...me, alternativas: ["a", "b"] }, { enunciado: "x" }]);
     expect(r.itens).toHaveLength(1);
