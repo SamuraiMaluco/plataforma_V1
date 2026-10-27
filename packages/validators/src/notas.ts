@@ -2,21 +2,36 @@ import { z } from "zod";
 
 // Anotações do aluno. O conteúdo é o JSON do editor (Tiptap/ProseMirror).
 
-export const LIMITE_NOTA = 100_000; // caracteres do JSON: umas 30 páginas de texto por página do caderno
-export const MAX_PAGINAS_POR_ALUNO = 1000;
+// São anotações RÁPIDAS (um macete, uma regra, um ponto que caiu), não um caderno
+// sem fim: o limite de texto deixa isso claro na tela e protege o banco.
+export const LIMITE_CARACTERES_NOTA = 2000; // texto visível: mais ou menos meia página
+export const LIMITE_NOTA = 30_000; // caracteres do JSON (com formatação); só proteção do servidor
+export const MAX_NOTAS_POR_ALUNO = 300;
 
 export type NoDoEditor = { type?: string; text?: string; content?: NoDoEditor[] };
 
 export const documentoSchema = z
   .looseObject({ type: z.literal("doc"), content: z.array(z.unknown()).optional() })
-  .refine((d) => JSON.stringify(d).length <= LIMITE_NOTA, "Esta página ficou grande demais. Divida em duas.");
+  .refine((d) => JSON.stringify(d).length <= LIMITE_NOTA, "Esta anotação ficou grande demais. Divida em duas.");
 
 export const notaSchema = z.object({
-  titulo: z.string().trim().min(1, "Dê um título à página.").max(160, "Título com no máximo 160 caracteres."),
+  titulo: z.string().trim().min(1, "Dê um título à anotação.").max(120, "Título com no máximo 120 caracteres."),
   conteudo: documentoSchema,
 });
 
 const BLOCOS = new Set(["paragraph", "heading", "listItem", "blockquote", "codeBlock", "horizontalRule"]);
+
+/** Caracteres de texto do documento, sem quebras de linha (o mesmo que o contador do editor mostra). */
+export function contarCaracteres(doc: unknown): number {
+  let total = 0;
+  const visitar = (no: NoDoEditor, profundidade: number) => {
+    if (!no || typeof no !== "object" || profundidade > 60) return;
+    if (typeof no.text === "string") total += no.text.length;
+    if (Array.isArray(no.content)) for (const filho of no.content) visitar(filho, profundidade + 1);
+  };
+  visitar(doc as NoDoEditor, 0);
+  return total;
+}
 
 /** Texto puro do documento (para busca e prévia). Feito no servidor: não confia no navegador. */
 export function extrairTexto(doc: unknown, limite = 20_000): string {

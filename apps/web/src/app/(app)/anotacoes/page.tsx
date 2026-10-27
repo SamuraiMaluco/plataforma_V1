@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Anotações" };
 
 const quando = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Sao_Paulo" });
 
-export default async function Cadernos() {
+export default async function Anotacoes() {
   const usuario = await exigirUsuario();
   const [disciplinas, recentes] = await Promise.all([
     prisma.disciplina.findMany({
@@ -43,7 +43,9 @@ export default async function Cadernos() {
     <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Anotações</h1>
-        <p className="mt-1 text-secundario">Um caderno por matéria, escrito por você. Só você vê.</p>
+        <p className="mt-1 text-secundario">
+          Anotações rápidas por matéria: o macete, a regra, a pegadinha que você não quer esquecer. Só você vê.
+        </p>
       </header>
 
       {recentes.length > 0 ? (
@@ -76,13 +78,13 @@ export default async function Cadernos() {
         <Cartao className="px-6 py-10 text-center">
           <h2 className="text-[17px] font-semibold">Ainda não há matérias</h2>
           <p className="mx-auto mt-2 max-w-md text-secundario">
-            Assim que a equipe publicar conteúdo, cada matéria ganha um caderno aqui.
+            Assim que a equipe publicar conteúdo, cada matéria aparece aqui para você anotar.
           </p>
         </Cartao>
       ) : (
-        <section aria-labelledby="cadernos">
-          <h2 id="cadernos" className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">
-            Cadernos
+        <section aria-labelledby="materias">
+          <h2 id="materias" className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">
+            Matérias
           </h2>
           <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
             {disciplinas.map((d) => (
@@ -92,8 +94,8 @@ export default async function Cadernos() {
                     <span className="font-semibold">{d.nome}</span>
                     <span className="mt-auto pt-3 text-[13px] text-secundario">
                       {d._count.notas === 0
-                        ? "Em branco"
-                        : `${d._count.notas} ${d._count.notas === 1 ? "página" : "páginas"} · ${quando.format(d.notas[0]?.atualizadaEm ?? new Date())}`}
+                        ? "Nenhuma anotação"
+                        : `${d._count.notas} ${d._count.notas === 1 ? "anotação" : "anotações"} · ${quando.format(d.notas[0]?.atualizadaEm ?? new Date())}`}
                     </span>
                   </Cartao>
                 </Link>

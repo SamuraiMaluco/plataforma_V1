@@ -1,4 +1,5 @@
 import { prisma } from "@app/db";
+import { LIMITE_CARACTERES_NOTA } from "@app/validators";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: PageProps<"/anotacoes/[discip
   return { title: d ? `Anotações · ${d.nome}` : "Anotações" };
 }
 
-export default async function Caderno({ params, searchParams }: PageProps<"/anotacoes/[disciplinaId]">) {
+export default async function AnotacoesDaMateria({ params, searchParams }: PageProps<"/anotacoes/[disciplinaId]">) {
   const usuario = await exigirUsuario();
   const [{ disciplinaId }, busca] = await Promise.all([params, searchParams]);
   const disciplina = await buscarDisciplina(disciplinaId);
@@ -74,16 +75,16 @@ export default async function Caderno({ params, searchParams }: PageProps<"/anot
     <div className="flex flex-col gap-6">
       <div>
         <Link href="/anotacoes" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Cadernos
+          ← Anotações
         </Link>
         <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em]">{disciplina.nome}</h1>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Cartao className="p-3 lg:sticky lg:top-6">
-          <nav aria-label="Páginas do caderno" className="flex flex-col gap-3">
+          <nav aria-label="Anotações da matéria" className="flex flex-col gap-3">
             <NovaPagina disciplinaId={disciplina.id} />
-            {notas.length === 0 ? <p className="px-2 text-sm text-secundario">Nenhuma página ainda.</p> : null}
+            {notas.length === 0 ? <p className="px-2 text-sm text-secundario">Nenhuma anotação ainda.</p> : null}
             {comPaginas.map((a) => (
               <div key={a.id}>
                 <p className="px-2 text-[12px] font-semibold uppercase tracking-[0.04em] text-secundario">{a.nome}</p>
@@ -109,7 +110,7 @@ export default async function Caderno({ params, searchParams }: PageProps<"/anot
             {arvore.length > 0 ? (
               <details className="border-t border-borda pt-2">
                 <summary className="cursor-pointer px-2 text-[13px] font-medium text-secundario">
-                  Nova página num assunto
+                  Nova anotação num assunto
                 </summary>
                 <ul className="mt-1 max-h-72 overflow-y-auto">
                   {arvore.map((a) => (
@@ -139,7 +140,7 @@ export default async function Caderno({ params, searchParams }: PageProps<"/anot
             />
           ) : notas.length > 0 ? (
             <div className="py-6">
-              <h2 className="text-[17px] font-semibold">Páginas recentes</h2>
+              <h2 className="text-[17px] font-semibold">Anotações recentes</h2>
               <ul className="mt-3 flex flex-col divide-y divide-borda">
                 {notas.slice(0, 6).map((n) => (
                   <li key={n.id}>
@@ -155,9 +156,10 @@ export default async function Caderno({ params, searchParams }: PageProps<"/anot
             </div>
           ) : (
             <div className="px-2 py-12 text-center">
-              <h2 className="text-[17px] font-semibold">Seu caderno de {disciplina.nome} está em branco</h2>
+              <h2 className="text-[17px] font-semibold">Nenhuma anotação de {disciplina.nome} ainda</h2>
               <p className="mx-auto mt-2 max-w-md text-secundario">
-                Crie uma página para resumir a matéria com suas palavras. Ela salva sozinha enquanto você escreve.
+                Anotações são curtas (até {LIMITE_CARACTERES_NOTA.toLocaleString("pt-BR")} caracteres): uma regra, um
+                macete, uma pegadinha. Crie quantas quiser, uma por ideia. Salvam sozinhas enquanto você escreve.
               </p>
             </div>
           )}

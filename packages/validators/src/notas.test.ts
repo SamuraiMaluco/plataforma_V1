@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extrairTexto, limparDocumento, notaSchema } from "./index";
+import { contarCaracteres, extrairTexto, limparDocumento, notaSchema } from "./index";
 
 describe("notas", () => {
   it("extrai o texto do documento do editor, um bloco por linha", () => {
@@ -23,6 +23,8 @@ describe("notas", () => {
       ],
     };
     expect(extrairTexto(doc)).toBe("Crase\na + a = à\nRefiro-me à");
+    // O contador ignora as quebras de linha, como o do editor.
+    expect(contarCaracteres(doc)).toBe("Crase".length + "a + a = à".length + "Refiro-me à".length);
   });
 
   it("recusa documento que não é do editor ou grande demais", () => {

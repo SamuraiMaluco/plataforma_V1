@@ -15,7 +15,7 @@ test("Praticar junta questões e simulados", async ({ page }) => {
   await expect(menu.getByRole("link", { name: "Praticar" })).toHaveAttribute("aria-current", "page");
 });
 
-test("anotações: página nova salva sozinha e é só do dono", async ({ page }) => {
+test("anotações: anotação nova salva sozinha, tem limite e é só do dono", async ({ page }) => {
   test.setTimeout(90_000);
   const email = emailUnico("notas");
   await cadastrarEConfirmar(page, "Elisa Prado", email, "segura123");
@@ -26,12 +26,12 @@ test("anotações: página nova salva sozinha e é só do dono", async ({ page }
   });
 
   await page.goto(`/anotacoes/${disciplinaId}`);
-  await expect(page.getByText(/está em branco/)).toBeVisible();
-  await page.getByRole("button", { name: "Nova página" }).click();
+  await expect(page.getByText(/Nenhuma anotação de .* ainda/)).toBeVisible();
+  await page.getByRole("button", { name: "Nova anotação" }).click();
   await expect(page).toHaveURL(/\?nota=[0-9a-f-]{36}$/);
   const urlNota = page.url();
 
-  await page.getByLabel("Título da página").fill("Resumo de crase");
+  await page.getByLabel("Título da anotação").fill("Resumo de crase");
   const texto = page.getByLabel("Texto da anotação");
   await texto.click();
   await page.getByRole("button", { name: "Título", exact: true }).click();
@@ -41,7 +41,7 @@ test("anotações: página nova salva sozinha e é só do dono", async ({ page }
   await expect(page.getByText(/^Salvo às/)).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
-  await expect(page.getByLabel("Título da página")).toHaveValue("Resumo de crase");
+  await expect(page.getByLabel("Título da anotação")).toHaveValue("Resumo de crase");
   await expect(page.getByRole("heading", { name: "Regra geral" })).toBeVisible();
   await expect(page.getByText("Crase é a fusão da preposição a com o artigo a.")).toBeVisible();
   // Tela cheia: o mesmo editor, sem perder o texto; Esc volta.
@@ -59,6 +59,19 @@ test("anotações: página nova salva sozinha e é só do dono", async ({ page }
   await expect(page.getByText(/Escrito em tela cheia\./)).toBeVisible();
   // A escolha fica lembrada só se o aluno deixar ligada; aqui saiu, então abre normal.
   await expect(page.getByRole("article", { name: "Anotação em tela cheia" })).toHaveCount(0);
+
+  // Anotação rápida: o contador aparece e o editor para no limite (colar texto enorme não passa).
+  await expect(page.getByText(/^\d+ de 2\.000 caracteres$/)).toBeVisible();
+  await page.getByLabel("Texto da anotação").click();
+  await page.keyboard.press("Control+End");
+  // Cola um texto enorme: o editor corta no limite em vez de aceitar tudo.
+  await page.getByLabel("Texto da anotação").evaluate((el) => {
+    const dados = new DataTransfer();
+    dados.setData("text/plain", " x".repeat(1500));
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dados, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText("2.000 de 2.000 caracteres. Chegou ao limite: crie outra anotação.")).toBeVisible();
+  await expect(page.getByText(/^Salvo às/)).toBeVisible({ timeout: 10_000 });
 
   await page.goto("/anotacoes");
   await expect(page.getByRole("link", { name: /Resumo de crase/ })).toBeVisible();

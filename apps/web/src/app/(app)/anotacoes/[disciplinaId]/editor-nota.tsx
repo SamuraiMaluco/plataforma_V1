@@ -1,7 +1,8 @@
 "use client";
 
+import { LIMITE_CARACTERES_NOTA } from "@app/validators";
 import Highlight from "@tiptap/extension-highlight";
-import { Placeholder } from "@tiptap/extensions";
+import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useRouter } from "next/navigation";
@@ -29,7 +30,7 @@ const CHAVE_EXPANDIDO = "anotacoes:expandido";
 const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 /**
- * Página do caderno: título, assunto e texto com formatação simples, salvando
+ * Anotação rápida: título, assunto e texto curto com formatação simples, salvando
  * sozinho enquanto o aluno escreve. Fica sozinho num componente para, quando as
  * aulas chegarem, abrir ao lado do player sem mudar nada aqui.
  */
@@ -65,7 +66,12 @@ export function EditorNota({
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false } }),
       Highlight,
-      Placeholder.configure({ placeholder: "Comece a escrever. Use os botões acima para títulos, listas e destaque." }),
+      Placeholder.configure({
+        placeholder: "Anote o essencial: uma regra, um macete, uma pegadinha que caiu. Curto e direto.",
+      }),
+      // Anotação rápida, não caderno: para de aceitar texto no limite. Anotação antiga maior
+      // que o limite abre inteira (sem cortar) e só pode diminuir; o servidor confere o mesmo.
+      CharacterCount.configure({ limit: LIMITE_CARACTERES_NOTA, autoTrim: false }),
     ],
     content: nota.conteudo as object,
     // Next renderiza no servidor: o editor só existe no navegador.
@@ -99,7 +105,7 @@ export function EditorNota({
         ultimoSalvo.current = assinatura;
         ultimaHora.current = r.salvaEm;
         setEstado({ tipo: "salvo", em: r.salvaEm });
-        // Título ou assunto mudou: atualiza a lista de páginas ao lado (o editor não remonta).
+        // Título ou assunto mudou: atualiza a lista de anotações ao lado (o editor não remonta).
         const enviado = `${atual.current.titulo}|${atual.current.assuntoId}`;
         if (enviado !== ultimoNaLista.current) {
           ultimoNaLista.current = enviado;
@@ -127,7 +133,7 @@ export function EditorNota({
   }, [salvar]);
   agendarRef.current = agendar;
 
-  // Trocou de página do caderno antes do salvamento automático: salva na saída.
+  // Trocou de anotação antes do salvamento automático: salva na saída.
   const salvarRef = useRef(salvar);
   salvarRef.current = salvar;
   useEffect(
@@ -185,7 +191,7 @@ export function EditorNota({
   }, [expandido]);
 
   function apagar() {
-    if (!window.confirm("Apagar esta página? Isso não pode ser desfeito.")) return;
+    if (!window.confirm("Apagar esta anotação? Isso não pode ser desfeito.")) return;
     iniciarApagar(async () => {
       try {
         const r = await apagarNota(nota.id);
@@ -256,13 +262,13 @@ export function EditorNota({
               disabled={apagando}
               className="min-h-9 rounded-lg px-2 font-medium text-erro hover:bg-erro-claro disabled:opacity-55"
             >
-              {apagando ? "Apagando…" : "Apagar página"}
+              {apagando ? "Apagando…" : "Apagar"}
             </button>
           </span>
         </div>
 
         <label className="sr-only" htmlFor={`titulo-${nota.id}`}>
-          Título da página
+          Título da anotação
         </label>
         <input
           id={`titulo-${nota.id}`}
@@ -271,7 +277,7 @@ export function EditorNota({
             setTitulo(e.target.value);
             agendar();
           }}
-          maxLength={160}
+          maxLength={120}
           placeholder="Título"
           className="w-full bg-transparent text-[28px] font-semibold tracking-[-0.02em] outline-none placeholder:text-secundario/60"
         />
@@ -280,11 +286,33 @@ export function EditorNota({
 
         <BarraDeFormatacao editor={editor} />
         <EditorContent editor={editor} />
+        <Contador editor={editor} />
         {expandido ? (
           <p className="mt-auto pt-6 text-center text-[12px] text-secundario">Esc para sair da tela cheia</p>
         ) : null}
       </div>
     </article>
+  );
+}
+
+/** Quanto ainda cabe. Fica visível o tempo todo: deixa claro que é anotação curta. */
+function Contador({ editor }: { editor: Editor | null }) {
+  const usados = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e ? (e.storage.characterCount.characters() as number) : 0),
+  });
+  if (!editor) return null;
+  const limite = LIMITE_CARACTERES_NOTA;
+  const perto = (usados ?? 0) >= limite * 0.9;
+  const fmt = (n: number) => n.toLocaleString("pt-BR");
+  return (
+    <p className={`text-right text-[12px] tabular-nums ${perto ? "font-medium text-erro" : "text-secundario"}`}>
+      {(usados ?? 0) > limite
+        ? `${fmt(usados ?? 0)} de ${fmt(limite)} caracteres: anotação antiga, maior que o limite. Ela só pode diminuir.`
+        : (usados ?? 0) >= limite
+          ? `${fmt(limite)} de ${fmt(limite)} caracteres. Chegou ao limite: crie outra anotação.`
+          : `${fmt(usados ?? 0)} de ${fmt(limite)} caracteres`}
+    </p>
   );
 }
 

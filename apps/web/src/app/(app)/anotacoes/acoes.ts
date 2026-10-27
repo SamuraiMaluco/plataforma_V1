@@ -2,11 +2,13 @@
 
 import { type Prisma, prisma } from "@app/db";
 import {
+  contarCaracteres,
   DOCUMENTO_VAZIO,
   extrairTexto,
+  LIMITE_CARACTERES_NOTA,
   LIMITE_NOTA,
   limparDocumento,
-  MAX_PAGINAS_POR_ALUNO,
+  MAX_NOTAS_POR_ALUNO,
   notaSchema,
 } from "@app/validators";
 import { refresh } from "next/cache";
@@ -40,12 +42,15 @@ export async function criarNota(
   const usuarioId = await aluno();
   if (!usuarioId) return SESSAO;
   if (!(await dentroDoLimite("criarNota", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
-  if (!idSchema.safeParse(disciplinaId).success) return { ok: false, mensagem: "Caderno não encontrado." };
-  if ((await prisma.nota.count({ where: { usuarioId } })) >= MAX_PAGINAS_POR_ALUNO) {
-    return { ok: false, mensagem: `Você chegou a ${MAX_PAGINAS_POR_ALUNO} páginas. Apague algumas para criar novas.` };
+  if (!idSchema.safeParse(disciplinaId).success) return { ok: false, mensagem: "Matéria não encontrada." };
+  if ((await prisma.nota.count({ where: { usuarioId } })) >= MAX_NOTAS_POR_ALUNO) {
+    return {
+      ok: false,
+      mensagem: `Você chegou a ${MAX_NOTAS_POR_ALUNO} anotações. Apague as que já não usa para criar novas.`,
+    };
   }
   const disciplina = await prisma.disciplina.findUnique({ where: { id: disciplinaId }, select: { id: true } });
-  if (!disciplina) return { ok: false, mensagem: "Caderno não encontrado." };
+  if (!disciplina) return { ok: false, mensagem: "Matéria não encontrada." };
   if (!(await assuntoValido(disciplinaId, assuntoId))) return { ok: false, mensagem: "Assunto inválido." };
 
   const assunto = assuntoId
@@ -91,16 +96,27 @@ export async function salvarNota(
   const usuarioId = await aluno();
   if (!usuarioId) return SESSAO;
   if (!(await dentroDoLimite("salvarNota", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
-  if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Página não encontrada." };
+  if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Anotação não encontrada." };
   const v = notaSchema.extend({ assuntoId: idSchema.nullable().optional() }).safeParse(lerConteudo(entrada));
   if (!v.success) return { ok: false, mensagem: v.error.issues[0]?.message ?? "Não foi possível salvar." };
 
-  const atual = await prisma.nota.findFirst({ where: { id, usuarioId }, select: { disciplinaId: true } });
-  if (!atual) return { ok: false, mensagem: "Página não encontrada. Ela pode ter sido apagada." };
+  const atual = await prisma.nota.findFirst({
+    where: { id, usuarioId },
+    select: { disciplinaId: true, conteudo: true },
+  });
+  if (!atual) return { ok: false, mensagem: "Anotação não encontrada. Ela pode ter sido apagada." };
   if (!(await assuntoValido(atual.disciplinaId, v.data.assuntoId))) return { ok: false, mensagem: "Assunto inválido." };
 
   // Só o que o editor sabe mostrar vai para o banco (sem link javascript:, sem nó estranho).
   const conteudo = limparDocumento(v.data.conteudo);
+  // Acima do limite só passa anotação antiga (de antes do limite) que não cresceu: nada se perde.
+  const tamanho = contarCaracteres(conteudo);
+  if (tamanho > LIMITE_CARACTERES_NOTA && tamanho > contarCaracteres(atual.conteudo)) {
+    return {
+      ok: false,
+      mensagem: `Anotação rápida tem até ${LIMITE_CARACTERES_NOTA.toLocaleString("pt-BR")} caracteres. Resuma ou crie outra.`,
+    };
+  }
   const texto = extrairTexto(conteudo);
   try {
     const salva = await prisma.nota.update({
@@ -125,9 +141,9 @@ export async function apagarNota(id: string): Promise<{ ok: true } | Falha> {
   const usuarioId = await aluno();
   if (!usuarioId) return SESSAO;
   if (!(await dentroDoLimite("apagarNota", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
-  if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Página não encontrada." };
+  if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Anotação não encontrada." };
   const r = await prisma.nota.deleteMany({ where: { id, usuarioId } });
-  if (r.count === 0) return { ok: false, mensagem: "Página não encontrada." };
+  if (r.count === 0) return { ok: false, mensagem: "Anotação não encontrada." };
   refresh();
   return { ok: true };
 }

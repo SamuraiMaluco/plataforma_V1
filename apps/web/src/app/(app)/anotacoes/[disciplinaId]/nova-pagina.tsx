@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { criarNota } from "../acoes";
 
-/** Cria uma página (no assunto dado, ou solta) e abre no editor. */
+/** Cria uma anotação (no assunto dado, ou solta) e abre no editor. */
 export function NovaPagina({
   disciplinaId,
   assuntoId = null,
-  rotulo = "Nova página",
+  rotulo = "Nova anotação",
   discreto = false,
 }: {
   disciplinaId: string;
