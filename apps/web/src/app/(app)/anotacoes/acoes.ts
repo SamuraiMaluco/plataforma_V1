@@ -70,6 +70,38 @@ export async function criarNota(
   return { ok: true, id: nota.id };
 }
 
+/** Anotação feita assistindo a uma aula: já nasce na disciplina e no assunto da aula. */
+export async function criarNotaDaAula(aulaId: string): Promise<{ ok: true; id: string } | Falha> {
+  const usuarioId = await aluno();
+  if (!usuarioId) return SESSAO;
+  if (!(await dentroDoLimite("criarNota", usuarioId))) return { ok: false, mensagem: MENSAGEM_LIMITE };
+  if (!idSchema.safeParse(aulaId).success) return { ok: false, mensagem: "Aula não encontrada." };
+  if ((await prisma.nota.count({ where: { usuarioId } })) >= MAX_NOTAS_POR_ALUNO) {
+    return {
+      ok: false,
+      mensagem: `Você chegou a ${MAX_NOTAS_POR_ALUNO} anotações. Apague as que já não usa para criar novas.`,
+    };
+  }
+  const aula = await prisma.aula.findFirst({
+    where: { id: aulaId, status: "PUBLICADO" },
+    select: { titulo: true, disciplinaId: true, assuntoId: true },
+  });
+  if (!aula) return { ok: false, mensagem: "Aula não encontrada." };
+  const nota = await prisma.nota.create({
+    data: {
+      usuarioId,
+      disciplinaId: aula.disciplinaId,
+      assuntoId: aula.assuntoId,
+      aulaId,
+      titulo: aula.titulo.slice(0, 120),
+      conteudo: DOCUMENTO_VAZIO,
+    },
+    select: { id: true },
+  });
+  refresh();
+  return { ok: true, id: nota.id };
+}
+
 /**
  * O editor manda o documento como texto JSON: os objetos internos do editor não
  * são "objetos simples" e o React não os serializa direto numa Server Action.

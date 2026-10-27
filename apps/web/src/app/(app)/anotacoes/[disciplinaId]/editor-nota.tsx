@@ -1,10 +1,11 @@
 "use client";
 
-import { LIMITE_CARACTERES_NOTA } from "@app/validators";
+import { contarCaracteres, LIMITE_CARACTERES_NOTA } from "@app/validators";
 import Highlight from "@tiptap/extension-highlight";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Aviso } from "@/components/ui";
@@ -27,6 +28,8 @@ type Estado =
 // Espera o aluno parar de digitar antes de salvar: menos idas ao servidor com milhares escrevendo ao mesmo tempo.
 const ESPERA_MS = 1200;
 const CHAVE_EXPANDIDO = "anotacoes:expandido";
+/** Disparado ao entrar/sair da tela cheia (detail: boolean). O player da aula escuta. */
+export const EVENTO_TELA_CHEIA = "anotacao:tela-cheia";
 const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 /**
@@ -38,10 +41,13 @@ export function EditorNota({
   nota,
   assuntos,
   caderno,
+  aoApagar,
 }: {
   nota: NotaParaEditar;
   assuntos: { id: string; nome: string; nivel: number }[];
   caderno: string;
+  /** Para onde ir depois de apagar (padrão: a matéria nas Anotações). */
+  aoApagar?: string;
 }) {
   const router = useRouter();
   const [titulo, setTitulo] = useState(nota.titulo);
@@ -61,6 +67,9 @@ export function EditorNota({
   const ultimoSalvo = useRef<string | null>(null);
   const ultimaHora = useRef(nota.atualizadaEm);
   const [expandido, setExpandido] = useState(false);
+  // Contador: começa pelo texto salvo (contado como o servidor conta) e acompanha cada edição.
+  // Ler do editor na primeira renderização dava 0 até o aluno digitar.
+  const [usados, setUsados] = useState(() => contarCaracteres(nota.conteudo));
 
   const editor = useEditor({
     extensions: [
@@ -77,7 +86,10 @@ export function EditorNota({
     // Next renderiza no servidor: o editor só existe no navegador.
     immediatelyRender: false,
     editorProps: { attributes: { class: "texto-nota", "aria-label": "Texto da anotação" } },
-    onUpdate: () => agendarRef.current(),
+    onUpdate: ({ editor: e }) => {
+      setUsados(e.state.doc.textContent.length);
+      agendarRef.current();
+    },
   });
 
   const salvar = useCallback(async () => {
@@ -176,6 +188,8 @@ export function EditorNota({
     } catch {
       // ignora
     }
+    // Avisa a tela da aula: com a anotação em tela cheia, o vídeo vira janela flutuante por cima.
+    window.dispatchEvent(new CustomEvent(EVENTO_TELA_CHEIA, { detail: expandido }));
     if (!expandido) return;
     // Tela cheia: a página de trás não rola, e Esc volta ao normal.
     const anterior = document.body.style.overflow;
@@ -187,6 +201,7 @@ export function EditorNota({
     return () => {
       document.body.style.overflow = anterior;
       window.removeEventListener("keydown", sair);
+      window.dispatchEvent(new CustomEvent(EVENTO_TELA_CHEIA, { detail: false }));
     };
   }, [expandido]);
 
@@ -200,7 +215,7 @@ export function EditorNota({
           return;
         }
         if (temporizador.current) window.clearTimeout(temporizador.current);
-        router.replace(`/anotacoes/${caderno}`);
+        router.replace((aoApagar ?? `/anotacoes/${caderno}`) as Route);
       } catch {
         setEstado({ tipo: "erro", texto: "Sem conexão. Tente apagar de novo." });
       }
@@ -286,7 +301,7 @@ export function EditorNota({
 
         <BarraDeFormatacao editor={editor} />
         <EditorContent editor={editor} />
-        <Contador editor={editor} />
+        <Contador usados={usados} />
         {expandido ? (
           <p className="mt-auto pt-6 text-center text-[12px] text-secundario">Esc para sair da tela cheia</p>
         ) : null}
@@ -296,22 +311,17 @@ export function EditorNota({
 }
 
 /** Quanto ainda cabe. Fica visível o tempo todo: deixa claro que é anotação curta. */
-function Contador({ editor }: { editor: Editor | null }) {
-  const usados = useEditorState({
-    editor,
-    selector: ({ editor: e }) => (e ? (e.storage.characterCount.characters() as number) : 0),
-  });
-  if (!editor) return null;
+function Contador({ usados }: { usados: number }) {
   const limite = LIMITE_CARACTERES_NOTA;
-  const perto = (usados ?? 0) >= limite * 0.9;
+  const perto = usados >= limite * 0.9;
   const fmt = (n: number) => n.toLocaleString("pt-BR");
   return (
-    <p className={`text-right text-[12px] tabular-nums ${perto ? "font-medium text-erro" : "text-secundario"}`}>
-      {(usados ?? 0) > limite
-        ? `${fmt(usados ?? 0)} de ${fmt(limite)} caracteres: anotação antiga, maior que o limite. Ela só pode diminuir.`
-        : (usados ?? 0) >= limite
+    <p className={`text-[12px] tabular-nums ${perto ? "font-medium text-erro" : "text-secundario"}`}>
+      {usados > limite
+        ? `${fmt(usados)} de ${fmt(limite)} caracteres: anotação antiga, maior que o limite. Ela só pode diminuir.`
+        : usados >= limite
           ? `${fmt(limite)} de ${fmt(limite)} caracteres. Chegou ao limite: crie outra anotação.`
-          : `${fmt(usados ?? 0)} de ${fmt(limite)} caracteres`}
+          : `${fmt(usados)} de ${fmt(limite)} caracteres`}
     </p>
   );
 }

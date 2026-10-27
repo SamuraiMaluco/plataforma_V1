@@ -17,6 +17,9 @@ next-env.d.ts
 # Prisma: cliente gerado
 packages/db/src/generated/
 
+# Arquivos enviados pelo admin (PDFs das aulas) em desenvolvimento
+.arquivos/
+
 # Testes
 coverage/
 test-results/

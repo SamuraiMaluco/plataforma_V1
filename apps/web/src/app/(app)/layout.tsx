@@ -20,6 +20,9 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
             <ItemMenu href="/painel" icone="inicio">
               Início
             </ItemMenu>
+            <ItemMenu href="/aulas" icone="aulas">
+              Aulas
+            </ItemMenu>
             {/* Questões e simulados são o mesmo gesto (resolver): um item só, com abas dentro. */}
             <ItemMenu href="/questoes" tambem={["/simulados"]} icone="praticar">
               Praticar

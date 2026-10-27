@@ -1,4 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
+  // Roda no navegador e no servidor: URL e TextEncoder existem nos dois (tipos vêm do DOM).
+  "compilerOptions": { "lib": ["ES2022", "DOM"] },
   "include": ["src"]
 }

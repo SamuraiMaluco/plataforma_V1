@@ -2,7 +2,7 @@
 
 Plataforma de estudos para concursos: banco de questões, gabarito comentado e desempenho por assunto.
 
-**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) 1 (painel admin: concursos e simulados montados com questões do banco, banco de questões reaproveitável com editor e pré-visualização, disciplinas e assuntos, "onde caiu" em texto livre na questão), 2a (aluno resolve questões com filtros, correção no servidor, gabarito comentado e histórico), 2b (aluno faz simulados com tempo, resultado por disciplina e correção comentada) e 3 (área do aluno: Praticar, Anotações por matéria com editor, Desempenho e Minha conta). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
+**Fases prontas:** 0 (cadastro, confirmação de e-mail, login, recuperação de senha, painel protegido) 1 (painel admin: concursos e simulados montados com questões do banco, banco de questões reaproveitável com editor e pré-visualização, disciplinas e assuntos, "onde caiu" em texto livre na questão), 2a (aluno resolve questões com filtros, correção no servidor, gabarito comentado e histórico), 2b (aluno faz simulados com tempo, resultado por disciplina e correção comentada) e 3 (área do aluno: Praticar, Anotações rápidas por matéria, Desempenho e Minha conta), além das **Aulas** (vídeo do YouTube não listado com janela flutuante, anotações ao lado, PDF, aula assistida e curso montado por concurso). As próximas estão na [Planta da V1](https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada).
 
 ## Stack
 
@@ -120,9 +120,11 @@ Site e banco ficam no mesmo projeto do Railway. Ainda não feito; quando for a h
    - `BETTER_AUTH_URL`: o endereço gerado no passo 3
    - `RESEND_API_KEY` e `EMAIL_FROM`
    - `DB_POOL_MAX` (opcional, padrão 10): conexões com o banco por servidor
-5. **Crescer:** o site não guarda estado na memória (sessão, limites e respostas ficam no banco), então dá para subir mais réplicas no Railway (Settings › Replicas). Regra: réplicas × `DB_POOL_MAX` abaixo do limite de conexões do Postgres (~100 no plano padrão).
-6. **Resend:** sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta Resend. Dá para testar a produção com o seu e-mail; para alunos reais, verifique um domínio.
-7. **pgAdmin na produção:** no banco do Railway, aba **Connect**, use a URL **pública** para registrar um servidor novo no pgAdmin. Cuidado: ali é o banco dos alunos.
+   - `ARQUIVOS_DIR=/data/arquivos`: pasta dos PDFs das aulas (passo 5)
+5. **PDFs das aulas:** no serviço do site, **+ New › Volume** montado em `/data`. Sem volume, os PDFs somem a cada deploy (e o site recusa subir PDF sem `ARQUIVOS_DIR` em produção).
+6. **Crescer:** sessão, limites e respostas ficam no banco, mas os PDFs ficam no volume, e **volume no Railway só funciona com 1 réplica**. Para várias réplicas, os PDFs precisam ir para um storage de objetos (Cloudflare R2 ou S3): é trocar só `apps/web/src/lib/arquivos.ts`. Regra das réplicas: réplicas × `DB_POOL_MAX` abaixo do limite de conexões do Postgres (~100 no plano padrão).
+7. **Resend:** sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta Resend. Dá para testar a produção com o seu e-mail; para alunos reais, verifique um domínio.
+8. **pgAdmin na produção:** no banco do Railway, aba **Connect**, use a URL **pública** para registrar um servidor novo no pgAdmin. Cuidado: ali é o banco dos alunos.
 
 ## Regras do projeto
 

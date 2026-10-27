@@ -61,7 +61,10 @@ test("anotações: anotação nova salva sozinha, tem limite e é só do dono", 
   await expect(page.getByRole("article", { name: "Anotação em tela cheia" })).toHaveCount(0);
 
   // Anotação rápida: o contador aparece e o editor para no limite (colar texto enorme não passa).
-  await expect(page.getByText(/^\d+ de 2\.000 caracteres$/)).toBeVisible();
+  // Depois de recarregar, o contador já conta o texto salvo (antes mostrava 0 até digitar).
+  const salvo =
+    "Regra geral".length + "Crase é a fusão da preposição a com o artigo a.".length + " Escrito em tela cheia.".length;
+  await expect(page.getByText(`${salvo} de 2.000 caracteres`, { exact: true })).toBeVisible();
   await page.getByLabel("Texto da anotação").click();
   await page.keyboard.press("Control+End");
   // Cola um texto enorme: o editor corta no limite em vez de aceitar tudo.

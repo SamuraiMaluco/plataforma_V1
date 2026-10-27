@@ -29,6 +29,8 @@ test("aluno recebe 404 em toda a área admin, sem ver nada dela", async ({ page 
     "/admin/concursos",
     "/admin/importar",
     "/admin/pendentes",
+    "/admin/aulas",
+    "/admin/aulas/nova",
   ]) {
     const resposta = await page.goto(rota);
     expect(resposta?.status(), rota).toBe(404);

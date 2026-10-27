@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Cartao } from "@/components/ui";
 import { exigirUsuario } from "@/lib/sessao";
+import { ProgressoAulas } from "../aulas/progresso";
 import { type Dia, GraficoDias } from "./grafico-dias";
 
 export const instant = false;
@@ -125,7 +126,9 @@ export default async function PaginaDesempenho() {
     <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Desempenho</h1>
-        <p className="mt-1 text-secundario">Questões avulsas e simulados finalizados, tudo junto.</p>
+        <p className="mt-1 text-secundario">
+          Questões avulsas e simulados finalizados, tudo junto. Aulas assistidas no fim.
+        </p>
       </header>
 
       {respondidas === 0 ? (
@@ -273,6 +276,8 @@ export default async function PaginaDesempenho() {
           </div>
         </>
       )}
+
+      <ProgressoAulas usuarioId={usuario.id} />
     </div>
   );
 }

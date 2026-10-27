@@ -1,10 +1,11 @@
 import { prisma } from "@app/db";
 import { ROTULO_PUBLICACAO } from "@app/validators";
+import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { BotaoApagar, EstadoVazio } from "@/components/admin";
-import { Cartao, Selo } from "@/components/ui";
+import { BotaoLink, Cartao, Selo } from "@/components/ui";
 import { exigirAdmin } from "@/lib/sessao";
 import { apagarConcurso } from "../acoes";
 import { FormConcurso } from "../form-concurso";
@@ -27,6 +28,7 @@ async function buscar(id: string) {
         orderBy: { criadoEm: "asc" },
         select: { id: true, titulo: true, status: true, tempoMinutos: true, _count: { select: { questoes: true } } },
       },
+      _count: { select: { aulas: true } },
     },
   });
 }
@@ -59,6 +61,20 @@ export default async function PaginaConcurso({ params }: PageProps<"/admin/concu
         </header>
         {c.descricao ? <p className="mt-1 max-w-3xl whitespace-pre-line text-secundario">{c.descricao}</p> : null}
       </div>
+
+      <Cartao className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+        <div>
+          <h2 className="text-[17px] font-semibold">Curso (aulas)</h2>
+          <p className="text-sm text-secundario">
+            {c._count.aulas === 0
+              ? "Nenhuma aula no curso ainda."
+              : `${c._count.aulas} ${c._count.aulas === 1 ? "aula" : "aulas"} no curso.`}
+          </p>
+        </div>
+        <BotaoLink href={`/admin/concursos/${c.id}/aulas` as Route} variante="secundario">
+          Montar curso
+        </BotaoLink>
+      </Cartao>
 
       <Cartao>
         <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">Simulados</h2>

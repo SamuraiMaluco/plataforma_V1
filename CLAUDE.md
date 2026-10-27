@@ -1,6 +1,6 @@
 # plataforma_V1: contexto do projeto
 
-Plataforma de estudos para concursos de qualquer área. A V1 é um banco de questões com gabarito comentado, desempenho por assunto e assinatura paga. Aulas em vídeo ficam para depois. A planta completa (escopo, modelo de dados, regras, roteiro) está em https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada e manda sobre este arquivo em caso de dúvida.
+Plataforma de estudos para concursos de qualquer área. A V1 é um banco de questões com gabarito comentado, aulas em vídeo com anotações ao lado, desempenho por assunto e assinatura paga. A planta completa (escopo, modelo de dados, regras, roteiro) está em https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada e manda sobre este arquivo em caso de dúvida.
 
 Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **português**; comentário explica *por quê*, não *o quê*.
 
@@ -26,13 +26,16 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 - **Pendentes (revisão antes de publicar)** (feita): Administração › **Pendentes** (`/admin/pendentes`) lista os rascunhos na ordem em que entraram, mostra cada um como o aluno vai ver (com gabarito e comentário) e publica com um clique, indo para a próxima. `revisarQuestao()` (`packages/validators/src/revisao.ts`) separa **bloqueios** (sem comentário, sem assunto, gabarito/alternativas inválidos: não publica) de **avisos** de formatação (letra na frente da alternativa, acentuação quebrada, hífen de quebra de linha, número da questão original, "Gabarito:" no enunciado). "Publicar as N sem aviso" publica em lote só as limpas. O servidor confere os bloqueios de novo (`publicarPendentes`). Banco de questões ganhou abas Todas / Publicadas / Rascunhos / Fora do ar. Importação entra como rascunho por padrão e as instruções da IA exigem assunto e comentário.
 
-Próxima: **definir com o Thiago** entre cursos/aulas com player flutuante e pagamento (fase 4). Uma fase só começa quando a anterior passa no critério de pronto.
+- **Aulas** (feita, out/2026): **banco de aulas** como o de questões (`aulas`: disciplina, assunto opcional, `videoId` do YouTube, duração, PDF opcional, status). Cada concurso monta o **curso** (`cursos_aulas`) com aulas publicadas das disciplinas do edital (Administração › Concursos › Montar curso). O aluno vê em **Aulas** (`/aulas` → curso → aula), agrupado por disciplina na ordem do edital (`lib/cursos.ts`, em cache com a etiqueta `catalogo`). Tela da aula: player (`PlayerAula`) que vira **janela flutuante** ao sair da tela ou quando a anotação abre em tela cheia, botão **marcar como assistida** (`aulas_assistidas`), **baixar PDF**, **praticar questões** do assunto, anterior/próxima e **anotações da aula** ao lado (`notas.aulaId`; também aparecem em Anotações). Progresso no Início e no Desempenho.
+
+Próxima: **pagamento (fase 4)** ou deploy no Railway, a definir com o Thiago. Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
-- Questões primeiro; aulas depois. Concursos de qualquer área.
+- Questões primeiro; aulas depois (feitas). Concursos de qualquer área.
+- **Vídeo das aulas no YouTube, não listado** (escolha do Thiago: grátis e simples). Quem tiver o link assiste sem pagar; trocar por Panda Video/Bunny depois é trocar `VideoYoutube` e o campo `videoId`. Guardamos só o id (11 caracteres), nunca o link colado.
 - **Banco de questões único, reaproveitável.** A mesma questão entra em simulados de concursos diferentes (`simulados_questoes`). Quem cria concurso, questão e simulado é **só a equipe (admin)**; aluno só consome.
-- **Concurso → simulados** hoje; **concurso → cursos → aulas → roteiros** depois (penduram no `Concurso`).
+- **Concurso → simulados** e **concurso → curso (aulas do banco)**. Roteiros de estudo ficam para depois.
 - Aluno **assina a plataforma** (não compra concurso avulso): a assinatura dá acesso a todos os concursos publicados.
 - Só questão **publicada** entra em simulado; simulado publicado não fica vazio e suas questões não voltam a rascunho (anular pode).
 - Pagamento: **PagBank, API de Checkout**, vendendo **acesso por período** (30 ou 365 dias, Pix ou cartão), sem renovação automática na V1.
@@ -123,3 +126,9 @@ pnpm lint; pnpm typecheck; pnpm test; pnpm e2e; pnpm build
 ```
 
 **Bancas e órgãos não existem mais (out/2026).** Viraram o campo `Questao.ondeCaiu` (texto livre, até 200). A migração `onde_caiu` converteu banca · órgão · ano antigos nesse texto. Filtros do banco de questões: matéria (disciplina) e concurso (pelas disciplinas do edital); a busca acha também em "onde caiu". O importador ainda aceita JSON antigo com `origem`/`banca`/`orgao`/`ano` e transforma em "onde caiu". Não recrie cadastro de banca/órgão sem pedido.
+
+**Aulas: PDF fora das Server Actions.** O upload vai por `POST /api/admin/aulas/[id]/material` (fora de `/admin` de propósito: o proxy guarda o corpo na memória e corta acima de 10 MB). A rota confere sessão + papel (não admin = 404), a origem (`Origin` igual ao host), o tamanho (30 MB) e a **assinatura `%PDF-`** do arquivo. Os arquivos ficam em `ARQUIVOS_DIR` (`lib/arquivos.ts`; nome gerado pelo servidor, nunca vindo do navegador). Download do aluno em `/aulas/material/[aulaId]`: logado + aula publicada (fase 4: conferir assinatura aqui também). No Railway: Volume, e só 1 réplica enquanto os PDFs estiverem em disco.
+
+**Aulas: o iframe nunca muda de lugar.** A janela flutuante só troca classes do contêiner; mover o iframe na árvore recarrega o vídeo. A CSP libera só `frame-src https://www.youtube-nocookie.com` e `img-src https://i.ytimg.com` (miniaturas). O `referrerPolicy` do iframe é obrigatório para o YouTube tocar fora do site deles. Nos e2e o YouTube é simulado com `page.route` (o teste não depende da internet).
+
+**Contador da anotação começa pelo texto salvo** (`contarCaracteres(nota.conteudo)`), não pela extensão CharacterCount: o storage dela devolve 0 até o editor terminar de criar (já aconteceu; há teste).

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { BotaoLink, Cartao } from "@/components/ui";
 import { inicioDoDiaEmSaoPaulo } from "@/lib/datas";
 import { exigirUsuario } from "@/lib/sessao";
+import { ProgressoAulas } from "../aulas/progresso";
 
 export const metadata: Metadata = { title: "Início" };
 
@@ -43,6 +44,7 @@ async function Conteudo() {
   return (
     <>
       <Cabecalho nome={primeiroNome} />
+      <ProgressoAulas usuarioId={usuario.id} compacto />
       {publicadas === 0 ? (
         // Estado vazio de verdade: nada de número inventado enquanto não há dados.
         <Cartao className="px-6 py-10 text-center">

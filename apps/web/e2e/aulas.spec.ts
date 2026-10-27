@@ -1,0 +1,174 @@
+import { expect, type Page, test } from "@playwright/test";
+import { cadastrarEConfirmar, criarQuestaoPublicada, emailUnico, sql, tornarAdmin } from "./util";
+
+// Aulas: admin cadastra (vídeo do YouTube + PDF) e monta o curso do concurso;
+// aluno assiste com anotações ao lado, baixa o PDF e marca como assistida.
+// Roda no computador (o admin trabalha lá); a tela do aluno no celular é a mesma página.
+test.skip(({ isMobile }) => isMobile, "fluxo completo testado no computador");
+
+const VIDEO = "dQw4w9WgXcQ";
+const s = Math.random().toString(36).slice(2, 7).toUpperCase();
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n");
+
+// O teste não depende da internet: o player do YouTube vira uma página vazia.
+async function semYoutube(page: Page) {
+  await page.route(/youtube-nocookie\.com|ytimg\.com/, (r) =>
+    r.fulfill({ status: 200, contentType: "text/html", body: "<html><body>vídeo</body></html>" }),
+  );
+}
+
+test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e marca", async ({ page }) => {
+  test.setTimeout(150_000);
+  await semYoutube(page);
+
+  // --- Admin --------------------------------------------------------------
+  const emailAdmin = emailUnico("admin-aulas");
+  await cadastrarEConfirmar(page, "Admin Aulas", emailAdmin, "segura123");
+  await tornarAdmin(emailAdmin);
+  const { disciplinaId } = await criarQuestaoPublicada(emailAdmin, {
+    enunciado: "Questão para a disciplina das aulas existir.",
+    comentario: "Comentário.",
+    correta: "A",
+  });
+  const [concurso] = await sql(
+    `INSERT INTO concursos (id, nome, slug, status, "atualizadoEm")
+     VALUES (gen_random_uuid(), $1, $2, 'PUBLICADO', now()) RETURNING id, nome`,
+    [`Concurso Aulas ${s}`, `concurso-aulas-${s.toLowerCase()}`],
+  );
+  await sql(`INSERT INTO concursos_disciplinas ("concursoId", "disciplinaId", ordem) VALUES ($1, $2, 0)`, [
+    concurso.id,
+    disciplinaId,
+  ]);
+  const [disciplina] = await sql("SELECT nome FROM disciplinas WHERE id = $1", [disciplinaId]);
+
+  await page.goto("/admin/aulas");
+  await page.getByRole("link", { name: "Nova aula" }).click();
+  const titulo = `Crase sem mistério ${s}`;
+  await page.getByLabel("Título").filter({ visible: true }).fill(titulo);
+  await page.getByLabel("Disciplina").filter({ visible: true }).selectOption({ label: disciplina.nome });
+  // Link que não é do YouTube: avisa na hora.
+  const campoVideo = page.getByLabel("Link do vídeo no YouTube").filter({ visible: true });
+  await campoVideo.fill("https://vimeo.com/123");
+  await expect(page.getByText("Link do YouTube não reconhecido.")).toBeVisible();
+  await campoVideo.fill(`https://www.youtube.com/watch?v=${VIDEO}&t=10s`);
+  const previa = page.getByRole("complementary", { name: "Prévia do vídeo" }).locator("iframe");
+  await expect(previa).toHaveAttribute("src", new RegExp(`^https://www\\.youtube-nocookie\\.com/embed/${VIDEO}\\?`));
+  await page.getByLabel("Duração em minutos (opcional)").filter({ visible: true }).fill("18");
+  await page.getByLabel("Status").filter({ visible: true }).selectOption("PUBLICADO");
+  await page.getByLabel("Descrição (opcional)").filter({ visible: true }).fill("Regra geral e casos proibidos.");
+  await page.getByRole("button", { name: "Criar aula" }).click();
+  await expect(page).toHaveURL(/\/admin\/aulas\/[0-9a-f-]{36}\?nova=1$/);
+  const aulaId = page.url().match(/aulas\/([0-9a-f-]{36})/)?.[1] as string;
+
+  // PDF: arquivo que não é PDF é recusado (pela assinatura, não pela extensão).
+  const arquivo = page.locator("#material-pdf");
+  await arquivo.setInputFiles({ name: "falso.pdf", mimeType: "application/pdf", buffer: Buffer.from("<html>") });
+  await expect(page.getByText("Este arquivo não é um PDF.")).toBeVisible();
+  await arquivo.setInputFiles({ name: "Apostila Crase.pdf", mimeType: "application/pdf", buffer: PDF });
+  await expect(page.getByText('"Apostila Crase.pdf" enviado.')).toBeVisible();
+  await expect(page.getByRole("link", { name: "Apostila Crase.pdf" })).toBeVisible();
+
+  // Monta o curso do concurso com a aula.
+  await page.goto(`/admin/concursos/${concurso.id}`);
+  await page.getByRole("link", { name: "Montar curso" }).click();
+  const banco = page.locator("#banco");
+  await banco.getByRole("listitem").filter({ hasText: titulo }).getByRole("button", { name: "Adicionar" }).click();
+  await expect(page.getByRole("heading", { name: "Aulas do curso (1)" })).toBeVisible();
+  // Aula num curso não pode ser apagada: o botão some da página da aula.
+  await page.goto(`/admin/aulas/${aulaId}`);
+  await expect(page.getByRole("link", { name: concurso.nome })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Apagar" })).toHaveCount(0);
+
+  // --- Aluno --------------------------------------------------------------
+  await page.context().clearCookies();
+  await cadastrarEConfirmar(page, "Aluna Aulas", emailUnico("aluna-aulas"), "segura123");
+  await expect(page.getByRole("link", { name: /Começar a assistir/ })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Navegação principal" })
+    .getByRole("link", { name: "Aulas", exact: true })
+    .click();
+  await expect(page.getByText("0 de 1 aula assistida").first()).toBeVisible();
+  await page.getByRole("link", { name: new RegExp(`Começar: ${titulo}`) }).click();
+  await expect(page.getByRole("heading", { name: titulo })).toBeVisible();
+  const urlAula = page.url();
+
+  const video = page.locator(`iframe[title="Vídeo: ${titulo}"]`);
+  await expect(video).toHaveAttribute("src", new RegExp(`/embed/${VIDEO}\\?`));
+  await expect(page.getByText("Regra geral e casos proibidos.")).toBeVisible();
+
+  // Material: baixa como PDF.
+  const href = (await page.getByRole("link", { name: /Baixar material/ }).getAttribute("href")) as string;
+  const download = await page.request.get(href);
+  expect(download.status()).toBe(200);
+  expect(download.headers()["content-type"]).toBe("application/pdf");
+  expect(download.headers()["content-disposition"]).toContain("attachment");
+  expect((await download.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  // Praticar o assunto/disciplina da aula.
+  await expect(page.getByRole("link", { name: /Praticar questões/ })).toHaveAttribute(
+    "href",
+    `/questoes?disciplina=${disciplinaId}`,
+  );
+
+  // Anotação ligada à aula, ao lado do vídeo.
+  await page.getByRole("button", { name: "Nova anotação" }).click();
+  await expect(page).toHaveURL(/\?nota=[0-9a-f-]{36}$/);
+  const urlNota = page.url();
+  await expect(page.getByLabel("Título da anotação")).toHaveValue(titulo);
+  await page.getByLabel("Texto da anotação").click();
+  await page.keyboard.type("Antes de palavra masculina não há crase.");
+  await expect(page.getByText(/^Salvo às/)).toBeVisible({ timeout: 10_000 });
+
+  // Anotação em tela cheia: o vídeo vira janela flutuante por cima, sem recarregar.
+  await video.evaluate((el) => {
+    (el as HTMLIFrameElement).dataset.marca = "mesmo-iframe";
+  });
+  await page.getByRole("button", { name: "Tela cheia" }).click();
+  const janela = page.locator('[data-flutuando="sim"]');
+  await expect(janela).toBeVisible();
+  await expect(janela).toHaveCSS("position", "fixed");
+  await expect(janela.locator("iframe")).toHaveAttribute("data-marca", "mesmo-iframe");
+  await page.keyboard.press("Escape");
+  await expect(janela).toHaveCount(0);
+  await expect(video).toHaveAttribute("data-marca", "mesmo-iframe");
+
+  // Marca como assistida: o progresso aparece em Aulas e no Desempenho.
+  await page.getByRole("button", { name: "Marcar como assistida" }).click();
+  await expect(page.getByRole("button", { name: "✓ Assistida" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto(`/aulas/${concurso.id}`);
+  await expect(page.getByText("✓ Assistida")).toBeVisible();
+  await page.goto("/desempenho");
+  await expect(page.getByRole("heading", { name: "Aulas assistidas" })).toBeVisible();
+  await expect(page.getByRole("meter", { name: `Aulas assistidas em ${concurso.nome}` })).toHaveAttribute(
+    "aria-valuenow",
+    "100",
+  );
+  // A anotação também está em Anotações, na matéria.
+  await page.goto(`/anotacoes/${disciplinaId}`);
+  await expect(page.getByRole("link", { name: titulo }).first()).toBeVisible();
+
+  // --- Isolamento -----------------------------------------------------------
+  await page.context().clearCookies();
+  // Sem login, o PDF não sai: vai para o login (proxy), e a rota em si responde 404.
+  const semLogin = await page.request.get(href, { maxRedirects: 0 });
+  expect(semLogin.status()).toBe(307);
+  expect(semLogin.headers().location).toContain("/entrar");
+  expect(semLogin.headers()["content-type"] ?? "").not.toContain("pdf");
+  await cadastrarEConfirmar(page, "Outro Aluno", emailUnico("curioso-aulas"), "segura123");
+  // Anotação de outra pessoa na URL: 404, e o texto não vai na resposta.
+  const resposta = await page.goto(urlNota);
+  expect(resposta?.status()).toBe(404);
+  expect(await resposta?.text()).not.toContain("Antes de palavra masculina");
+  // A aula em si abre normalmente para ele, sem anotação nenhuma.
+  await page.goto(urlAula);
+  await expect(page.getByRole("heading", { name: "Suas anotações desta aula" })).toBeVisible();
+  await expect(page.getByLabel("Texto da anotação")).toHaveCount(0);
+  // Aula que não está no curso (ou rascunho): 404.
+  const fora = await page.goto(`/aulas/${concurso.id}/0199a0b0-0000-7000-8000-000000000001`);
+  expect(fora?.status()).toBe(404);
+  // E o envio de PDF é só do admin.
+  const envio = await page.request.post(`/api/admin/aulas/${aulaId}/material`, {
+    multipart: { arquivo: { name: "x.pdf", mimeType: "application/pdf", buffer: PDF } },
+  });
+  expect(envio.status()).toBe(404);
+});

@@ -14,6 +14,7 @@ export const LIMITES = {
   criarNota: 30,
   salvarNota: 120,
   apagarNota: 60,
+  marcarAula: 60,
 } as const;
 
 export type Acao = keyof typeof LIMITES;
