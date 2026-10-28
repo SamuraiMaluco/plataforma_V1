@@ -3,8 +3,11 @@ import {
   alternativasParaGravar,
   concursoSchema,
   errosPorCampo,
+  formatarPreco,
+  lerPreco,
   questaoSchema,
   regraSimuladoSchema,
+  rotuloAcesso,
   simuladoSchema,
   slugificar,
 } from "./index";
@@ -170,5 +173,36 @@ describe("regraSimuladoSchema", () => {
     expect(regraSimuladoSchema.safeParse({ itens: [{ disciplinaId: uuid(1), quantidade: "10" }] }).success).toBe(true);
     const muitas = [1, 2, 3].map((n) => ({ disciplinaId: uuid(n), quantidade: 100 }));
     expect(regraSimuladoSchema.safeParse({ itens: muitas }).success).toBe(false);
+  });
+});
+
+describe("preço e acesso do curso", () => {
+  it("lê preço em reais nos formatos comuns", () => {
+    expect(lerPreco("49,90")).toBe(4990);
+    expect(lerPreco("49.90")).toBe(4990);
+    expect(lerPreco("R$ 1.234,56")).toBe(123456);
+    expect(lerPreco("1.234")).toBe(123400);
+    expect(lerPreco("0")).toBe(0);
+    expect(lerPreco("")).toBeUndefined();
+    expect(lerPreco("abc")).toBeNull();
+    expect(lerPreco("12,345")).toBeNull();
+  });
+
+  it("formata preço e acesso para o aluno", () => {
+    expect(formatarPreco(4990)).toBe("R$ 49,90");
+    expect(formatarPreco(0)).toBe("Grátis");
+    expect(rotuloAcesso(null)).toBe("Acesso vitalício");
+    expect(rotuloAcesso(1)).toBe("1 mês de acesso");
+    expect(rotuloAcesso(12)).toBe("12 meses de acesso");
+  });
+
+  it("curso: preço vazio = fora do catálogo; acesso vazio = vitalício", () => {
+    const base = { nome: "Curso PF", disciplinaIds: ["0199a0b0-0000-7000-8000-000000000001"] };
+    const r = concursoSchema.safeParse({ ...base, preco: "", acessoMeses: "" });
+    expect(r.success && r.data.preco === undefined && r.data.acessoMeses === undefined).toBe(true);
+    const r2 = concursoSchema.safeParse({ ...base, preco: "97,00", acessoMeses: "12" });
+    expect(r2.success && r2.data.preco === 9700 && r2.data.acessoMeses === 12).toBe(true);
+    expect(concursoSchema.safeParse({ ...base, preco: "dez" }).success).toBe(false);
+    expect(concursoSchema.safeParse({ ...base, acessoMeses: "0" }).success).toBe(false);
   });
 });

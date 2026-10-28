@@ -121,8 +121,15 @@ async function principal() {
   const concurso = await prisma.$transaction(async (tx) => {
     const c = await tx.concurso.upsert({
       where: { slug: slugificar(CONCURSO.nome) },
-      update: { descricao: CONCURSO.descricao, status: "PUBLICADO" },
-      create: { ...CONCURSO, slug: slugificar(CONCURSO.nome), status: "PUBLICADO" },
+      // À venda no catálogo para testar o fluxo: R$ 97,00 por 12 meses.
+      update: { descricao: CONCURSO.descricao, status: "PUBLICADO", precoCentavos: 9700, acessoMeses: 12 },
+      create: {
+        ...CONCURSO,
+        slug: slugificar(CONCURSO.nome),
+        status: "PUBLICADO",
+        precoCentavos: 9700,
+        acessoMeses: 12,
+      },
     });
     await tx.concursoDisciplina.deleteMany({ where: { concursoId: c.id } });
     await tx.concursoDisciplina.createMany({

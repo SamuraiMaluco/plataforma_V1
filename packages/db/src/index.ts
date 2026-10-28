@@ -4,6 +4,15 @@ import { PrismaClient } from "./generated/prisma/client";
 export * from "./generated/prisma/client";
 export { codigoAutomatico, importarQuestoes, type RelatorioImportacao, type ResultadoItem } from "./importar";
 export { registrarAcao } from "./limite";
+export {
+  cancelarPedido,
+  concederCurso,
+  confirmarPedido,
+  criarPedido,
+  matriculaValida,
+  type ResultadoPedido,
+  somarMeses,
+} from "./venda";
 
 function criarCliente() {
   const connectionString = process.env.DATABASE_URL;

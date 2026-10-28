@@ -2,6 +2,7 @@
 
 import { ROTULO_PUBLICACAO, STATUS_PUBLICACAO } from "@app/validators";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { erroDe, MensagemAcao, useAcaoFormulario, valorDe } from "@/components/admin";
 import { AreaTexto, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
@@ -13,9 +14,12 @@ type Concurso = {
   descricao: string;
   status: (typeof STATUS_PUBLICACAO)[number];
   disciplinaIds: string[];
+  /** Em reais, como o admin digita ("49,90"); vazio = fora do catálogo. */
+  preco: string;
+  acessoMeses: string;
 };
 
-/** Cria (sem `concurso`) ou edita um concurso. Ao criar, abre a página dele. */
+/** Cria (sem `concurso`) ou edita um curso. Ao criar, abre a página dele. */
 export function FormConcurso({
   concurso,
   disciplinas,
@@ -37,6 +41,15 @@ export function FormConcurso({
       : (concurso?.disciplinaIds ?? []),
   );
   const erroDisciplinas = erroDe(estado, "disciplinaIds");
+  // Com muitas matérias cadastradas, a lista fica enorme: as marcadas vêm primeiro e há uma busca.
+  // As escondidas pela busca continuam no formulário (só somem da vista), então não se perdem ao salvar.
+  const [filtro, setFiltro] = useState("");
+  const normalizar = (t: string) =>
+    t
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const ordenadas = [...disciplinas].sort((a, b) => Number(marcadas.has(b.id)) - Number(marcadas.has(a.id)));
   const prefixo = concurso ? "concurso" : "novo-concurso";
 
   return (
@@ -47,7 +60,7 @@ export function FormConcurso({
         <Campo
           id={`${prefixo}-nome`}
           name="nome"
-          rotulo="Nome do concurso"
+          rotulo="Nome do curso"
           placeholder="Ex.: Polícia Federal – Agente 2026"
           defaultValue={valorDe(estado, "nome", concurso?.nome)}
           erro={erroDe(estado, "nome")}
@@ -68,29 +81,66 @@ export function FormConcurso({
           </Seletor>
         ) : null}
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo
+          id={`${prefixo}-preco`}
+          name="preco"
+          rotulo="Preço (R$)"
+          inputMode="decimal"
+          placeholder="Ex.: 97,00"
+          defaultValue={valorDe(estado, "preco", concurso?.preco)}
+          erro={erroDe(estado, "preco")}
+          dica="Em branco: fora do catálogo (não está à venda). 0: grátis, libera na hora."
+        />
+        <Campo
+          id={`${prefixo}-acesso`}
+          name="acessoMeses"
+          rotulo="Meses de acesso"
+          inputMode="numeric"
+          placeholder="Vitalício"
+          defaultValue={valorDe(estado, "acessoMeses", concurso?.acessoMeses)}
+          erro={erroDe(estado, "acessoMeses")}
+          dica="Em branco: vitalício. Ex.: 12 = um ano a partir da liberação."
+        />
+      </div>
       <AreaTexto
         id={`${prefixo}-descricao`}
         name="descricao"
         rotulo="Descrição (opcional)"
-        dica="O que o aluno precisa saber: cargo, escolaridade, banca prevista, data provável."
+        dica="Aparece no catálogo: o que o curso cobre, para quem é, cargo, banca prevista."
         rows={3}
         defaultValue={valorDe(estado, "descricao", concurso?.descricao)}
         erro={erroDe(estado, "descricao")}
       />
       <fieldset aria-describedby={erroDisciplinas ? `${prefixo}-disciplinas-erro` : undefined}>
-        <legend className="text-sm font-medium">Disciplinas do edital</legend>
+        <legend className="text-sm font-medium">Matérias do curso</legend>
+        <p className="text-[13px] text-secundario">
+          Quem compra o curso resolve as questões destas matérias e vê as aulas e simulados delas.
+        </p>
+        {disciplinas.length > 12 ? (
+          <input
+            type="search"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+            placeholder="Buscar matéria"
+            aria-label="Buscar matéria"
+            className="mt-2 min-h-10 w-full max-w-sm rounded-lg border border-borda-forte bg-cartao px-3 text-sm"
+          />
+        ) : null}
         {disciplinas.length === 0 ? (
           <p className="mt-1.5 text-sm text-secundario">Cadastre as disciplinas primeiro.</p>
         ) : (
           <div
-            className={`mt-1.5 grid gap-1 rounded-lg border p-2 sm:grid-cols-2 lg:grid-cols-3 ${
+            className={`mt-1.5 grid max-h-80 gap-1 overflow-y-auto rounded-lg border p-2 sm:grid-cols-2 lg:grid-cols-3 ${
               erroDisciplinas ? "border-erro" : "border-borda-forte"
             }`}
           >
-            {disciplinas.map((d) => (
+            {ordenadas.map((d) => (
               <label
                 key={d.id}
-                className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm hover:bg-superficie"
+                className={`min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm hover:bg-superficie ${
+                  filtro && !normalizar(d.nome).includes(normalizar(filtro)) ? "hidden" : "flex"
+                }`}
               >
                 <input
                   type="checkbox"
@@ -112,7 +162,7 @@ export function FormConcurso({
       </fieldset>
       <div>
         <Botao type="submit" disabled={!pronto || pendente}>
-          {pendente ? "Salvando…" : concurso ? "Salvar concurso" : "Criar concurso"}
+          {pendente ? "Salvando…" : concurso ? "Salvar curso" : "Criar curso"}
         </Botao>
       </div>
     </form>

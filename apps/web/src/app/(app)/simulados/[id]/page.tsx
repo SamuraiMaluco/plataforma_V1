@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Botao, Cartao } from "@/components/ui";
+import { acessoDoAluno, podeVerCurso } from "@/lib/acesso";
 import { exigirUsuario } from "@/lib/sessao";
 import { iniciarTentativa } from "../acoes";
 
@@ -18,6 +19,7 @@ async function buscar(id: string, usuarioId: string) {
       titulo: true,
       descricao: true,
       tempoMinutos: true,
+      concursoId: true,
       concurso: { select: { nome: true } },
       questoes: { select: { questao: { select: { disciplina: { select: { id: true, nome: true } } } } } },
       tentativas: {
@@ -44,7 +46,8 @@ const dataHora = new Intl.DateTimeFormat("pt-BR", {
 export default async function PaginaSimulado({ params }: PageProps<"/simulados/[id]">) {
   const usuario = await exigirUsuario();
   const s = await buscar((await params).id, usuario.id);
-  if (!s) notFound();
+  // Simulado de curso que o aluno não tem: não existe para ele.
+  if (!s || !podeVerCurso(await acessoDoAluno(usuario.id, usuario.papel), s.concursoId)) notFound();
 
   const porDisciplina = new Map<string, { nome: string; n: number }>();
   for (const { questao } of s.questoes) {

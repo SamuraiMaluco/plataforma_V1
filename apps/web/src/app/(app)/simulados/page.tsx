@@ -2,6 +2,7 @@ import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cartao, Selo } from "@/components/ui";
+import { acessoDoAluno } from "@/lib/acesso";
 import { exigirUsuario } from "@/lib/sessao";
 import { AbasPraticar } from "../abas-praticar";
 
@@ -12,8 +13,14 @@ export const metadata: Metadata = { title: "Simulados" };
 
 export default async function PaginaSimulados() {
   const usuario = await exigirUsuario();
+  const acesso = await acessoDoAluno(usuario.id, usuario.papel);
   const concursos = await prisma.concurso.findMany({
-    where: { status: "PUBLICADO", simulados: { some: { status: "PUBLICADO", questoes: { some: {} } } } },
+    where: {
+      status: "PUBLICADO",
+      // Só os cursos que o aluno tem.
+      ...(acesso.admin ? {} : { id: { in: [...acesso.cursos] } }),
+      simulados: { some: { status: "PUBLICADO", questoes: { some: {} } } },
+    },
     orderBy: { nome: "asc" },
     select: {
       id: true,
@@ -42,18 +49,16 @@ export default async function PaginaSimulados() {
       <AbasPraticar />
       <header>
         <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Simulados</h1>
-        <p className="mt-1 text-secundario">
-          Provas montadas para cada concurso, com tempo e resultado por disciplina.
-        </p>
+        <p className="mt-1 text-secundario">Provas montadas para cada curso, com tempo e resultado por disciplina.</p>
       </header>
 
       {concursos.length === 0 ? (
         <Cartao className="px-6 py-10 text-center">
-          <h2 className="text-[17px] font-semibold">Ainda não há simulados abertos</h2>
+          <h2 className="text-[17px] font-semibold">Nenhum simulado nos seus cursos ainda</h2>
           <p className="mx-auto mt-2 max-w-md text-secundario">
-            Enquanto isso, você pode{" "}
-            <Link href="/questoes" className="font-medium text-foco">
-              resolver questões avulsas
+            Os simulados aparecem aqui quando a equipe publicar os do seu curso. Ainda sem curso?{" "}
+            <Link href="/cursos/catalogo" className="font-medium text-foco">
+              Ver cursos
             </Link>
             .
           </p>

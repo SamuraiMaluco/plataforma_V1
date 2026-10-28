@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { Cartao } from "@/components/ui";
+import { acessoDoAluno, podeVerCurso, podeVerDisciplina, questoesLiberadas, semCurso } from "@/lib/acesso";
 import { achatar, caminhos, montarArvore } from "@/lib/arvore";
 import { assuntosDaDisciplina as buscarAssuntos, opcoesDosFiltros } from "@/lib/catalogo";
 import { inicioDoDiaEmSaoPaulo } from "@/lib/datas";
@@ -41,7 +42,13 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
   });
 
   // --- Opções dos filtros (só o que o aluno pode ver) -------------------------
-  const { concursos, disciplinas: todasDisciplinas } = await opcoesDosFiltros();
+  // Só os cursos que ele tem e as matérias deles; a trava de verdade é o
+  // `questoesLiberadas` na consulta (e o responderQuestao confere de novo).
+  const acesso = await acessoDoAluno(usuario.id, usuario.papel);
+  if (semCurso(acesso)) return <SemCurso />;
+  const opcoes = await opcoesDosFiltros();
+  const concursos = opcoes.concursos.filter((c) => podeVerCurso(acesso, c.id));
+  const todasDisciplinas = opcoes.disciplinas.filter((d) => podeVerDisciplina(acesso, d.id));
 
   const concurso = concursos.find((c) => c.id === f.concurso);
   const doEdital = concurso ? new Set(concurso.disciplinas.map((d) => d.disciplinaId)) : null;
@@ -49,7 +56,10 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
   // Filtro que não combina com o resto (disciplina fora do edital, assunto de
   // outra disciplina) é ignorado em vez de virar uma lista vazia sem explicação.
   // A lista dos filtros vem do cache; a validade do filtro não depende dela.
-  const disciplinaId = f.disciplina && (!doEdital || doEdital.has(f.disciplina)) ? f.disciplina : undefined;
+  const disciplinaId =
+    f.disciplina && (!doEdital || doEdital.has(f.disciplina)) && podeVerDisciplina(acesso, f.disciplina)
+      ? f.disciplina
+      : undefined;
   const assuntosDaDisciplina = disciplinaId ? await buscarAssuntos(disciplinaId) : [];
   const assuntoId = assuntosDaDisciplina.some((a) => a.id === f.assunto) ? f.assunto : undefined;
 
@@ -58,6 +68,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
 
   const ondeBase: Prisma.QuestaoWhereInput = {
     status: "PUBLICADA",
+    ...questoesLiberadas(acesso),
     ...(disciplinaId ? { disciplinaId } : doEdital ? { disciplinaId: { in: [...doEdital] } } : {}),
     ...(assuntosDoFiltro ? { assuntos: { some: { assuntoId: { in: assuntosDoFiltro } } } } : {}),
   };
@@ -292,4 +303,21 @@ function descendentes(itens: { id: string; paiId: string | null }[], raiz: strin
     pilha.push(...(filhos.get(atual) ?? []));
   }
   return resultado;
+}
+
+function SemCurso() {
+  return (
+    <div className="flex flex-col gap-6">
+      <AbasPraticar />
+      <Cartao className="px-6 py-10 text-center">
+        <h1 className="text-[20px] font-semibold">As questões vêm com o seu curso</h1>
+        <p className="mx-auto mt-2 max-w-md text-secundario">
+          Escolha um curso para resolver as questões comentadas das matérias dele.
+        </p>
+        <Link href="/cursos/catalogo" className="mt-4 inline-block font-semibold text-foco hover:text-foco-escuro">
+          Ver cursos →
+        </Link>
+      </Cartao>
+    </div>
+  );
 }

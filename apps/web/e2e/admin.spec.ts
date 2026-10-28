@@ -31,6 +31,7 @@ test("aluno recebe 404 em toda a área admin, sem ver nada dela", async ({ page 
     "/admin/pendentes",
     "/admin/aulas",
     "/admin/aulas/nova",
+    "/admin/pedidos",
   ]) {
     const resposta = await page.goto(rota);
     expect(resposta?.status(), rota).toBe(404);
@@ -163,15 +164,15 @@ test("admin monta disciplina e assuntos, cria questões e monta um simulado", as
   // Concurso: as disciplinas do edital filtram o banco.
   const concurso = `Concurso TJ ${s}`;
   await page.goto("/admin/concursos");
-  await page.getByLabel("Nome do concurso").filter({ visible: true }).fill(concurso);
-  await page.getByRole("button", { name: "Criar concurso" }).click();
+  await page.getByLabel("Nome do curso").filter({ visible: true }).fill(concurso);
+  await page.getByRole("button", { name: "Criar curso" }).click();
   await expect(page.getByText("Escolha pelo menos uma disciplina.")).toBeVisible();
   await page.getByRole("checkbox", { name: disciplina }).check();
-  await page.getByRole("button", { name: "Criar concurso" }).click();
+  await page.getByRole("button", { name: "Criar curso" }).click();
   await expect(page.getByRole("heading", { name: concurso })).toBeVisible();
 
   // Simulado: sorteio por disciplina (só entram publicadas, então vem 1 das 2).
-  await page.getByLabel("Título").filter({ visible: true }).fill("Simulado 1");
+  await page.locator("#novo-simulado-titulo").fill("Simulado 1");
   await page.getByRole("button", { name: "Criar e montar" }).click();
   await expect(page.getByRole("heading", { name: "Simulado 1" })).toBeVisible();
   await expect(page.getByText("Simulado vazio")).toBeVisible();

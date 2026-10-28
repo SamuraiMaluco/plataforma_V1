@@ -1,6 +1,6 @@
 # plataforma_V1: contexto do projeto
 
-Plataforma de estudos para concursos de qualquer área. A V1 é um banco de questões com gabarito comentado, aulas em vídeo com anotações ao lado, desempenho por assunto e assinatura paga. A planta completa (escopo, modelo de dados, regras, roteiro) está em https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada e manda sobre este arquivo em caso de dúvida.
+Plataforma de estudos para concursos de qualquer área. A V1 vende **cursos** (aulas em vídeo com anotações ao lado, materiais em PDF, simulados e as questões comentadas das matérias do curso), com desempenho por assunto. A planta completa (escopo, modelo de dados, regras, roteiro) está em https://claude.ai/code/artifact/e5478d6d-81f7-41e6-a4d6-4faa330d3ada e manda sobre este arquivo em caso de dúvida.
 
 Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **português**; comentário explica *por quê*, não *o quê*.
 
@@ -28,17 +28,19 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 - **Aulas** (feita, out/2026): **banco de aulas** como o de questões (`aulas`: disciplina, assunto opcional, `videoId` do YouTube, duração, PDF opcional, status). Cada concurso monta o **curso** (`cursos_aulas`) com aulas publicadas das disciplinas do edital (Administração › Concursos › Montar curso). O aluno vê em **Aulas** (`/aulas` → curso → aula), agrupado por disciplina na ordem do edital (`lib/cursos.ts`, em cache com a etiqueta `catalogo`). Tela da aula: player (`PlayerAula`) que vira **janela flutuante** ao sair da tela ou quando a anotação abre em tela cheia, botão **marcar como assistida** (`aulas_assistidas`), **baixar PDF**, **praticar questões** do assunto, anterior/próxima e **anotações da aula** ao lado (`notas.aulaId`; também aparecem em Anotações). Progresso no Início e no Desempenho.
 
-Próxima: **pagamento (fase 4)** ou deploy no Railway, a definir com o Thiago. Uma fase só começa quando a anterior passa no critério de pronto.
+- **Cursos à venda** (feita, out/2026): na tela, **concurso virou "curso"** (no banco continua `concursos`/`Concurso`; não renomeie). O curso tem **preço** (`precoCentavos`; vazio = fora do catálogo, 0 = grátis) e **acesso** (`acessoMeses`; vazio = vitalício), **materiais em PDF** (`materiais`, por matéria ou geral), aulas e simulados; as matérias do curso definem as questões que o aluno resolve. **Catálogo público** `/catalogo` → cadastro já com o curso (`/cadastro?curso=`) → depois de confirmar o e-mail cai em `/cursos/catalogo?quero=` → **pedido** (`pedidos`, preço fotografado, um pendente por aluno e curso). Grátis libera na hora; pago espera o admin confirmar em **Administração › Pedidos** (onde também dá para liberar um curso por e-mail, como cortesia). Só a **matrícula** (`matriculas`) dá acesso; comprar de novo um curso por período soma meses a partir do fim atual. Aluno não troca de curso: **adiciona** outro pelo catálogo. Regras em `packages/db/src/venda.ts` (`criarPedido`, `confirmarPedido` idempotente, `cancelarPedido`, `concederCurso`), com testes no banco. Área do aluno: **Meus cursos** (`/cursos`), página do curso (`/cursos/[id]`: aulas, materiais, simulados, questões por matéria), aula em `/cursos/[id]/aulas/[aulaId]` (links antigos `/aulas/...` redirecionam).
+
+Próxima: **PagBank (fase 4)**: o webhook verificado chama `confirmarPedido(prisma, pedidoId, "pagbank")`. Depois, deploy no Railway. Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
 - Questões primeiro; aulas depois (feitas). Concursos de qualquer área.
 - **Vídeo das aulas no YouTube, não listado** (escolha do Thiago: grátis e simples). Quem tiver o link assiste sem pagar; trocar por Panda Video/Bunny depois é trocar `VideoYoutube` e o campo `videoId`. Guardamos só o id (11 caracteres), nunca o link colado.
 - **Banco de questões único, reaproveitável.** A mesma questão entra em simulados de concursos diferentes (`simulados_questoes`). Quem cria concurso, questão e simulado é **só a equipe (admin)**; aluno só consome.
-- **Concurso → simulados** e **concurso → curso (aulas do banco)**. Roteiros de estudo ficam para depois.
-- Aluno **assina a plataforma** (não compra concurso avulso): a assinatura dá acesso a todos os concursos publicados.
+- **Curso (no banco, concurso) → matérias, aulas, materiais, simulados.** Roteiros de estudo ficam para depois.
+- **O aluno compra curso a curso** (decisão do Thiago, out/2026; substitui a "assinatura da plataforma"). Cada curso define preço e se o acesso é vitalício ou por X meses. Não existe troca de curso: para ter outro, ele adiciona (novo pedido). O aluno **só vê o conteúdo dos cursos que tem** (questões das matérias do curso, aulas, materiais, simulados); admin vê tudo.
 - Só questão **publicada** entra em simulado; simulado publicado não fica vazio e suas questões não voltam a rascunho (anular pode).
-- Pagamento: **PagBank, API de Checkout**, vendendo **acesso por período** (30 ou 365 dias, Pix ou cartão), sem renovação automática na V1.
+- Pagamento: **PagBank, API de Checkout**, por curso (Pix ou cartão), sem renovação automática na V1. Até lá, o admin confirma os pedidos à mão.
 - Visual: uma cor de foco (`#1F5FA8`), fundo oceano só na moldura e no menu, cartões brancos com raio de 10 px, Schibsted Grotesk na interface e Source Serif 4 no texto de questão. **Ícones só no menu.** Tokens em `apps/web/src/app/globals.css`.
 - Nome da plataforma ainda não escolhido: fica em `apps/web/src/lib/marca.ts`.
 - **Banco e hospedagem:** em desenvolvimento, Postgres local administrado pelo **pgAdmin**. Produção no **Railway** (site e Postgres no mesmo projeto; migrações no Pre-Deploy com `pnpm db:deploy`). Não usamos Neon nem Vercel.
@@ -62,10 +64,10 @@ packages/validators/ schemas Zod compartilhados + testes
 
 ## Regras inegociáveis
 
-1. **Só o webhook verificado do PagBank libera acesso** (fase 4). A página de retorno só mostra "confirmando". Confere o `x-authenticity-token` e consulta o pedido na API antes de liberar. Webhook idempotente.
+1. **Só pagamento confirmado libera acesso**: hoje o admin em Pedidos; na fase 4, **só o webhook verificado do PagBank**. A página de retorno só mostra "confirmando". Confere o `x-authenticity-token` e consulta o pedido na API antes de liberar. Webhook idempotente.
 2. **Gabarito nunca vai ao navegador antes da resposta.** Correção no servidor.
 3. **Limite do plano grátis conferido no servidor**, em `America/Sao_Paulo`.
-4. **Isolamento entre alunos**: recurso de outro aluno responde 404, não 403.
+4. **Isolamento entre alunos**: recurso de outro aluno responde 404, não 403. Conteúdo de curso que o aluno não tem também é 404 (ou leva ao catálogo).
 5. **Rotas de admin protegidas no servidor**, não só escondidas no menu. O papel nunca vem de formulário.
 6. **Segredos só em variável de ambiente.** `.env` nunca no git; nem em log, print ou saída de terminal colada em chat.
 7. **Migração aplicada nunca é editada.** Mudança de banco = migração nova (`pnpm db:migrate`).
@@ -127,8 +129,17 @@ pnpm lint; pnpm typecheck; pnpm test; pnpm e2e; pnpm build
 
 **Bancas e órgãos não existem mais (out/2026).** Viraram o campo `Questao.ondeCaiu` (texto livre, até 200). A migração `onde_caiu` converteu banca · órgão · ano antigos nesse texto. Filtros do banco de questões: matéria (disciplina) e concurso (pelas disciplinas do edital); a busca acha também em "onde caiu". O importador ainda aceita JSON antigo com `origem`/`banca`/`orgao`/`ano` e transforma em "onde caiu". Não recrie cadastro de banca/órgão sem pedido.
 
-**Aulas: PDF fora das Server Actions.** O upload vai por `POST /api/admin/aulas/[id]/material` (fora de `/admin` de propósito: o proxy guarda o corpo na memória e corta acima de 10 MB). A rota confere sessão + papel (não admin = 404), a origem (`Origin` igual ao host), o tamanho (30 MB) e a **assinatura `%PDF-`** do arquivo. Os arquivos ficam em `ARQUIVOS_DIR` (`lib/arquivos.ts`; nome gerado pelo servidor, nunca vindo do navegador). Download do aluno em `/aulas/material/[aulaId]`: logado + aula publicada (fase 4: conferir assinatura aqui também). No Railway: Volume, e só 1 réplica enquanto os PDFs estiverem em disco.
+**Aulas: PDF fora das Server Actions.** O upload vai por `POST /api/admin/aulas/[id]/material` (fora de `/admin` de propósito: o proxy guarda o corpo na memória e corta acima de 10 MB). A rota confere sessão + papel (não admin = 404), a origem (`Origin` igual ao host), o tamanho (30 MB) e a **assinatura `%PDF-`** do arquivo. Os arquivos ficam em `ARQUIVOS_DIR` (`lib/arquivos.ts`; nome gerado pelo servidor, nunca vindo do navegador). Download do aluno em `/cursos/material-aula/[aulaId]`: só quem tem um curso vigente que contém a aula. No Railway: Volume, e só 1 réplica enquanto os PDFs estiverem em disco.
 
 **Aulas: o iframe nunca muda de lugar.** A janela flutuante só troca classes do contêiner; mover o iframe na árvore recarrega o vídeo. A CSP libera só `frame-src https://www.youtube-nocookie.com` e `img-src https://i.ytimg.com` (miniaturas). O `referrerPolicy` do iframe é obrigatório para o YouTube tocar fora do site deles. Nos e2e o YouTube é simulado com `page.route` (o teste não depende da internet).
 
 **Contador da anotação começa pelo texto salvo** (`contarCaracteres(nota.conteudo)`), não pela extensão CharacterCount: o storage dela devolve 0 até o editor terminar de criar (já aconteceu; há teste).
+
+**Acesso a conteúdo pago: só por `lib/acesso.ts`.** `acessoDoAluno(usuarioId, papel)` (uma leitura por requisição) diz os cursos com matrícula vigente e as disciplinas deles; admin vê tudo. Toda tela **e toda ação/rota** de conteúdo pago confere de novo: `/questoes` (consulta com `questoesLiberadas`) e `responderQuestao` (sem isso, um POST direto dava o gabarito de qualquer questão), `/simulados`, `/simulados/[id]` e `iniciarTentativa` (tentativa já começada pode terminar), página da aula, `criarNotaDaAula`, `criarNota` (anotação nova só em matéria liberada; as antigas continuam do aluno), downloads `/cursos/material/[id]` e `/cursos/material-aula/[aulaId]`. Conteúdo novo pago = checar com `podeVerCurso`/`podeVerDisciplina` no servidor.
+
+**Materiais do curso:** upload por `POST /api/admin/cursos/[id]/materiais` (mesmas regras do PDF da aula: fora do proxy, admin, origem, 30 MB, `%PDF-`). As rotas de upload chamam `revalidateTag("catalogo", { expire: 0 })` (rota não pode usar `updateTag`), senão o catálogo mostraria a contagem antiga. Curso com materiais, simulados ou alunos não é apagado (RESTRICT): volta a rascunho.
+
+**Catálogo em cache:** `cursosAVenda()` (`lib/vitrine.ts`) e `cursosPublicados()` usam a etiqueta `catalogo`. Curso criado direto no banco (seed, SQL, teste) só aparece no catálogo depois de uma gravação pelo painel ou em ~1 min.
+
+**Testes e2e e matrícula:** `criarQuestaoPublicada(email)` já cria um curso com a disciplina e matricula o dono do e-mail; `criarSimuladoPublicado(ids, dados, email)` idem; `matricular(email, cursoId)` para os demais. Sem matrícula, o aluno não vê nada (é o comportamento certo). Depois de confirmar o e-mail, o aluno cai em `/cursos/catalogo`, não no painel.
+

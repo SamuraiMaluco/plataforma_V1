@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 // Os únicos ícones do produto: os do menu. Traço fino, cor do texto.
 const icones = {
   inicio: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
-  aulas: (
+  cursos: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="m10 9 5 3-5 3z" />

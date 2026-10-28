@@ -63,3 +63,20 @@ export async function lerArquivo(chave: string): Promise<{ corpo: ReadableStream
     return null;
   }
 }
+
+/** Resposta de download de um PDF guardado, ou 404 se o arquivo sumiu do disco. */
+export async function respostaPdf(chave: string, nome: string): Promise<Response> {
+  const arquivo = await lerArquivo(chave);
+  if (!arquivo) return new Response("Não encontrado", { status: 404 });
+  return new Response(arquivo.corpo, {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Length": String(arquivo.bytes),
+      // Baixa em vez de abrir dentro do site; nome com acento vai codificado.
+      "Content-Disposition": `attachment; filename="material.pdf"; filename*=UTF-8''${encodeURIComponent(nome)}`,
+      // Conteúdo pago: nada de cache compartilhado.
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

@@ -40,6 +40,8 @@ model User {
   tentativas    Tentativa[]
   notas         Nota[]
   aulasAssistidas AulaAssistida[]
+  pedidos       Pedido[]
+  matriculas    Matricula[]
 
   @@map("usuarios")
 }
@@ -136,6 +138,7 @@ model Disciplina {
   concursos    ConcursoDisciplina[]
   notas        Nota[]
   aulas        Aula[]
+  materiais    Material[]
 
   @@map("disciplinas")
 }
@@ -225,17 +228,26 @@ model Alternativa {
 
 // O concurso que a equipe prepara (ex.: "PF – Agente 2026"). Junta as disciplinas
 // do edital e os simulados. Depois: cursos e aulas também penduram aqui.
+// Na tela, "Curso": é o produto que o aluno compra (aulas, materiais, simulados
+// e as questões das disciplinas do edital). No banco continua "concurso".
 model Concurso {
   id           String               @id @default(uuid(7)) @db.Uuid
   nome         String
   slug         String               @unique
   descricao    String?
   status       StatusPublicacao     @default(RASCUNHO)
+  // Preço em centavos. Vazio = fora do catálogo (não está à venda). 0 = grátis.
+  precoCentavos Int?
+  // Meses de acesso por compra. Vazio = vitalício.
+  acessoMeses  Int?                 @db.SmallInt
   criadoEm     DateTime             @default(now())
   atualizadoEm DateTime             @updatedAt
   disciplinas  ConcursoDisciplina[]
   simulados    Simulado[]
   aulas        CursoAula[]
+  materiais    Material[]
+  pedidos      Pedido[]
+  matriculas   Matricula[]
 
   @@map("concursos")
 }
@@ -455,4 +467,85 @@ model AulaAssistida {
   @@id([usuarioId, aulaId])
   @@index([aulaId])
   @@map("aulas_assistidas")
+}
+
+// ---------------------------------------------------------------------------
+// Materiais do curso (PDFs: apostilas, resumos, listas). Só quem tem o curso baixa.
+// ---------------------------------------------------------------------------
+
+model Material {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  concursoId   String      @db.Uuid
+  // Curso com materiais não é apagado sem antes tratar os arquivos (ficariam órfãos no disco).
+  concurso     Concurso    @relation(fields: [concursoId], references: [id], onDelete: Restrict)
+  // Matéria opcional: agrupa o material na tela do aluno.
+  disciplinaId String?     @db.Uuid
+  disciplina   Disciplina? @relation(fields: [disciplinaId], references: [id], onDelete: SetNull)
+  titulo       String
+  // Nome do arquivo no armazenamento, gerado pelo servidor.
+  arquivoChave String      @unique
+  arquivoNome  String
+  bytes        Int
+  ordem        Int         @db.SmallInt
+  criadoEm     DateTime    @default(now())
+
+  @@index([concursoId, ordem])
+  @@index([disciplinaId])
+  @@map("materiais")
+}
+
+// ---------------------------------------------------------------------------
+// Venda. O aluno pede um curso (Pedido); quando o pagamento é confirmado
+// (hoje: o admin libera; fase 4: o webhook do PagBank), vira Matricula.
+// Só a matrícula dá acesso. Para ter outro curso, o aluno faz outro pedido.
+// ---------------------------------------------------------------------------
+
+enum StatusPedido {
+  PENDENTE
+  PAGO
+  CANCELADO
+}
+
+model Pedido {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  // Número curto para o aluno e o admin falarem do mesmo pedido ("Pedido 128").
+  numero        Int          @unique @default(autoincrement())
+  usuarioId     String
+  usuario       User         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  concursoId    String       @db.Uuid
+  // Curso vendido não some: o histórico de pedidos aponta para ele.
+  concurso      Concurso     @relation(fields: [concursoId], references: [id], onDelete: Restrict)
+  // Fotografia do preço e do acesso na hora do pedido: mudar o preço depois não
+  // altera pedido já feito.
+  valorCentavos Int
+  acessoMeses   Int?         @db.SmallInt
+  status        StatusPedido @default(PENDENTE)
+  criadoEm      DateTime     @default(now())
+  pagoEm        DateTime?
+  canceladoEm   DateTime?
+  // Quem confirmou (id do admin) ou "pagbank"/"gratis".
+  confirmadoPor String?
+
+  // Um pedido aberto por aluno e curso: clicar duas vezes não duplica.
+  @@unique([usuarioId, concursoId], where: { status: "PENDENTE" }, map: "pedidos_um_pendente_key")
+  @@index([status, criadoEm])
+  @@index([usuarioId, criadoEm])
+  @@index([concursoId])
+  @@map("pedidos")
+}
+
+model Matricula {
+  usuarioId  String
+  usuario    User      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  concursoId String    @db.Uuid
+  // Curso com alunos não pode ser apagado.
+  concurso   Concurso  @relation(fields: [concursoId], references: [id], onDelete: Restrict)
+  inicioEm   DateTime  @default(now())
+  // Vazio = vitalício. Comprar de novo um curso por período soma meses a partir do fim atual.
+  expiraEm   DateTime?
+  atualizadaEm DateTime @updatedAt
+
+  @@id([usuarioId, concursoId])
+  @@index([concursoId])
+  @@map("matriculas")
 }

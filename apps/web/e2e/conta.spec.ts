@@ -27,7 +27,10 @@ test("cadastro valida no navegador, em português", async ({ page }) => {
 test("cadastro, confirmação, sair e entrar de novo", async ({ page }) => {
   const email = emailUnico("aluno");
   await cadastrarEConfirmar(page, "Maria Souza", email, "segura123");
+  await page.goto("/painel");
   await expect(page.getByRole("heading", { name: "Bom estudo, Maria" })).toBeVisible();
+  // Sem curso ainda: o painel leva ao catálogo.
+  await expect(page.getByRole("link", { name: "Ver cursos" })).toBeVisible();
 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/entrar$/);

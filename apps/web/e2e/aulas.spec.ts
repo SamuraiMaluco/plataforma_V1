@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { cadastrarEConfirmar, criarQuestaoPublicada, emailUnico, sql, tornarAdmin } from "./util";
+import { cadastrarEConfirmar, criarQuestaoPublicada, emailUnico, matricular, sql, tornarAdmin } from "./util";
 
 // Aulas: admin cadastra (vídeo do YouTube + PDF) e monta o curso do concurso;
 // aluno assiste com anotações ao lado, baixa o PDF e marca como assistida.
@@ -81,14 +81,20 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
 
   // --- Aluno --------------------------------------------------------------
   await page.context().clearCookies();
-  await cadastrarEConfirmar(page, "Aluna Aulas", emailUnico("aluna-aulas"), "segura123");
+  const emailAluna = emailUnico("aluna-aulas");
+  await cadastrarEConfirmar(page, "Aluna Aulas", emailAluna, "segura123");
+  // Como se tivesse comprado o curso (a compra tem teste próprio em cursos.spec).
+  await matricular(emailAluna, concurso.id);
+  await page.goto("/painel");
   await expect(page.getByRole("link", { name: /Começar a assistir/ })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Navegação principal" })
-    .getByRole("link", { name: "Aulas", exact: true })
+    .getByRole("link", { name: "Meus cursos", exact: true })
     .click();
   await expect(page.getByText("0 de 1 aula assistida").first()).toBeVisible();
-  await page.getByRole("link", { name: new RegExp(`Começar: ${titulo}`) }).click();
+  await page.getByRole("link", { name: "Entrar no curso →" }).click();
+  await expect(page.getByRole("heading", { name: concurso.nome })).toBeVisible();
+  await page.getByRole("link", { name: /Começar pela primeira aula/ }).click();
   await expect(page.getByRole("heading", { name: titulo })).toBeVisible();
   const urlAula = page.url();
 
@@ -135,8 +141,11 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
   // Marca como assistida: o progresso aparece em Aulas e no Desempenho.
   await page.getByRole("button", { name: "Marcar como assistida" }).click();
   await expect(page.getByRole("button", { name: "✓ Assistida" })).toHaveAttribute("aria-pressed", "true");
-  await page.goto(`/aulas/${concurso.id}`);
+  await page.goto(`/cursos/${concurso.id}`);
   await expect(page.getByText("✓ Assistida")).toBeVisible();
+  // Os endereços antigos de aulas levam para o curso.
+  await page.goto(`/aulas/${concurso.id}`);
+  await expect(page).toHaveURL(new RegExp(`/cursos/${concurso.id}$`));
   await page.goto("/desempenho");
   await expect(page.getByRole("heading", { name: "Aulas assistidas" })).toBeVisible();
   await expect(page.getByRole("meter", { name: `Aulas assistidas em ${concurso.nome}` })).toHaveAttribute(
@@ -154,8 +163,13 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
   expect(semLogin.status()).toBe(307);
   expect(semLogin.headers().location).toContain("/entrar");
   expect(semLogin.headers()["content-type"] ?? "").not.toContain("pdf");
-  await cadastrarEConfirmar(page, "Outro Aluno", emailUnico("curioso-aulas"), "segura123");
-  // Anotação de outra pessoa na URL: 404, e o texto não vai na resposta.
+  const emailOutro = emailUnico("curioso-aulas");
+  await cadastrarEConfirmar(page, "Outro Aluno", emailOutro, "segura123");
+  // Sem o curso: a aula e o PDF dela não existem para ele.
+  expect((await page.goto(urlAula))?.status()).toBe(404);
+  expect((await page.request.get(href)).status()).toBe(404);
+  // Com o curso: anotação de outra pessoa na URL dá 404, e o texto não vai na resposta.
+  await matricular(emailOutro, concurso.id);
   const resposta = await page.goto(urlNota);
   expect(resposta?.status()).toBe(404);
   expect(await resposta?.text()).not.toContain("Antes de palavra masculina");
@@ -164,7 +178,7 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
   await expect(page.getByRole("heading", { name: "Suas anotações desta aula" })).toBeVisible();
   await expect(page.getByLabel("Texto da anotação")).toHaveCount(0);
   // Aula que não está no curso (ou rascunho): 404.
-  const fora = await page.goto(`/aulas/${concurso.id}/0199a0b0-0000-7000-8000-000000000001`);
+  const fora = await page.goto(`/cursos/${concurso.id}/aulas/0199a0b0-0000-7000-8000-000000000001`);
   expect(fora?.status()).toBe(404);
   // E o envio de PDF é só do admin.
   const envio = await page.request.post(`/api/admin/aulas/${aulaId}/material`, {

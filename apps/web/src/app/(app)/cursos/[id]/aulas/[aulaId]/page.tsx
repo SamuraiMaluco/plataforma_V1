@@ -4,11 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Cartao } from "@/components/ui";
+import { acessoDoAluno, podeVerCurso } from "@/lib/acesso";
 import { achatar, montarArvore } from "@/lib/arvore";
 import { assuntosDaDisciplina } from "@/lib/catalogo";
 import { cursoPublicado } from "@/lib/cursos";
 import { exigirUsuario } from "@/lib/sessao";
-import { EditorNota } from "../../../anotacoes/[disciplinaId]/editor-nota";
+import { EditorNota } from "../../../../anotacoes/[disciplinaId]/editor-nota";
 import { BotaoAssistida, NovaAnotacaoDaAula } from "./controles";
 import { PlayerAula } from "./player";
 
@@ -26,18 +27,23 @@ async function localizar(concursoId: string, aulaId: string) {
   return { curso, indice, aula: curso.aulas[indice] as (typeof curso.aulas)[number] };
 }
 
-export async function generateMetadata({ params }: PageProps<"/aulas/[concursoId]/[aulaId]">) {
+export async function generateMetadata({ params }: PageProps<"/cursos/[id]/aulas/[aulaId]">) {
   await exigirUsuario();
-  const { concursoId, aulaId } = await params;
-  const l = await localizar(concursoId, aulaId);
+  const { id, aulaId } = await params;
+  const l = await localizar(id, aulaId);
   return { title: l ? l.aula.titulo : "Aula" };
 }
 
-export default async function PaginaAula({ params, searchParams }: PageProps<"/aulas/[concursoId]/[aulaId]">) {
+export default async function PaginaAula({ params, searchParams }: PageProps<"/cursos/[id]/aulas/[aulaId]">) {
   const usuario = await exigirUsuario();
-  const [{ concursoId, aulaId }, busca] = await Promise.all([params, searchParams]);
-  const l = await localizar(concursoId, aulaId);
-  if (!l) notFound();
+  const [{ id, aulaId }, busca, acesso] = await Promise.all([
+    params,
+    searchParams,
+    acessoDoAluno(usuario.id, usuario.papel),
+  ]);
+  const l = await localizar(id, aulaId);
+  // Curso que o aluno não tem: a aula "não existe" para ele (o catálogo mostra o que vem no curso).
+  if (!l || !podeVerCurso(acesso, l.curso.id)) notFound();
   const { curso, indice, aula } = l;
 
   const notaId = typeof busca.nota === "string" ? busca.nota : undefined;
@@ -74,7 +80,7 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/a
   // Anotação de outro aluno (ou de outra aula) na URL: 404, como se não existisse.
   if (notaId && !aberta) notFound();
 
-  const base = `/aulas/${curso.id}/${aula.id}` as const;
+  const base = `/cursos/${curso.id}/aulas/${aula.id}` as const;
   const anterior = curso.aulas[indice - 1];
   const proxima = curso.aulas[indice + 1];
   const praticar = new URLSearchParams({
@@ -85,7 +91,7 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/a
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <Link href={`/aulas/${curso.id}`} className="text-sm font-medium text-foco hover:text-foco-escuro">
+        <Link href={`/cursos/${curso.id}`} className="text-sm font-medium text-foco hover:text-foco-escuro">
           ← {curso.nome}
         </Link>
         <p className="mt-2 text-[13px] text-secundario">
@@ -102,7 +108,7 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/a
             <BotaoAssistida aulaId={aula.id} assistida={Boolean(assistida)} />
             {detalhe.materialNome ? (
               <a
-                href={`/aulas/material/${aula.id}`}
+                href={`/cursos/material-aula/${aula.id}`}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
               >
                 Baixar material (PDF, {tamanho(detalhe.materialBytes ?? 0)})
@@ -125,14 +131,20 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/a
 
           <nav aria-label="Outras aulas do curso" className="flex flex-wrap justify-between gap-3 text-sm">
             {anterior ? (
-              <Link href={`/aulas/${curso.id}/${anterior.id}`} className="font-medium text-foco hover:text-foco-escuro">
+              <Link
+                href={`/cursos/${curso.id}/aulas/${anterior.id}`}
+                className="font-medium text-foco hover:text-foco-escuro"
+              >
                 ← {anterior.titulo}
               </Link>
             ) : (
               <span />
             )}
             {proxima ? (
-              <Link href={`/aulas/${curso.id}/${proxima.id}`} className="font-medium text-foco hover:text-foco-escuro">
+              <Link
+                href={`/cursos/${curso.id}/aulas/${proxima.id}`}
+                className="font-medium text-foco hover:text-foco-escuro"
+              >
                 Próxima: {proxima.titulo} →
               </Link>
             ) : null}

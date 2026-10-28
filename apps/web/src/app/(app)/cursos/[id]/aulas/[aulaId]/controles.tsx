@@ -4,8 +4,8 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Botao } from "@/components/ui";
-import { criarNotaDaAula } from "../../../anotacoes/acoes";
-import { marcarAulaAssistida } from "../../acoes";
+import { criarNotaDaAula } from "../../../../anotacoes/acoes";
+import { marcarAulaAssistida } from "../../../aula-acoes";
 
 /** Marcar/desmarcar como assistida. O servidor confirma; a tela só reflete. */
 export function BotaoAssistida({ aulaId, assistida }: { aulaId: string; assistida: boolean }) {

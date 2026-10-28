@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { VideoYoutube } from "@/components/video-youtube";
-import { EVENTO_TELA_CHEIA } from "../../../anotacoes/[disciplinaId]/editor-nota";
+import { EVENTO_TELA_CHEIA } from "../../../../anotacoes/[disciplinaId]/editor-nota";
 
 /**
  * Vídeo que vira janela flutuante quando sai da tela (o aluno rolou para

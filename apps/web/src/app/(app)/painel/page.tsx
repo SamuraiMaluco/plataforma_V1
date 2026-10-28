@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BotaoLink, Cartao } from "@/components/ui";
+import { acessoDoAluno, questoesLiberadas, semCurso } from "@/lib/acesso";
 import { inicioDoDiaEmSaoPaulo } from "@/lib/datas";
 import { exigirUsuario } from "@/lib/sessao";
-import { ProgressoAulas } from "../aulas/progresso";
+import { ProgressoAulas } from "../cursos/progresso";
 
 export const metadata: Metadata = { title: "Início" };
 
@@ -33,8 +34,11 @@ function Cabecalho({ nome }: { nome: string | null }) {
 async function Conteudo() {
   const usuario = await exigirUsuario();
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0] ?? null;
+  const acesso = await acessoDoAluno(usuario.id, usuario.papel);
+  if (semCurso(acesso)) return <SemCurso usuarioId={usuario.id} nome={primeiroNome} />;
   const [publicadas, total, hoje] = await Promise.all([
-    prisma.questao.count({ where: { status: "PUBLICADA" } }),
+    // Só as questões dos cursos que o aluno tem.
+    prisma.questao.count({ where: { status: "PUBLICADA", ...questoesLiberadas(acesso) } }),
     prisma.resposta.groupBy({ by: ["correta"], where: { usuarioId: usuario.id }, _count: { _all: true } }),
     prisma.resposta.count({ where: { usuarioId: usuario.id, criadaEm: { gte: inicioDoDiaEmSaoPaulo() } } }),
   ]);
@@ -44,13 +48,13 @@ async function Conteudo() {
   return (
     <>
       <Cabecalho nome={primeiroNome} />
-      <ProgressoAulas usuarioId={usuario.id} compacto />
+      <ProgressoAulas usuarioId={usuario.id} acesso={acesso} compacto />
       {publicadas === 0 ? (
         // Estado vazio de verdade: nada de número inventado enquanto não há dados.
         <Cartao className="px-6 py-10 text-center">
           <h2 className="text-[17px] font-semibold tracking-[-0.01em]">Ainda não há questões disponíveis</h2>
           <p className="mx-auto mt-2 max-w-md text-secundario">
-            Assim que a equipe publicar as primeiras, você poderá filtrar por concurso, disciplina e assunto.
+            Assim que a equipe publicar as primeiras, você poderá filtrar por curso, disciplina e assunto.
           </p>
         </Cartao>
       ) : respondidas === 0 ? (
@@ -89,6 +93,45 @@ async function Conteudo() {
             </Link>
           </Cartao>
         </section>
+      )}
+    </>
+  );
+}
+
+/** Aluno sem curso: primeiro passo é escolher (ou esperar a liberação do pedido). */
+async function SemCurso({ usuarioId, nome }: { usuarioId: string; nome: string | null }) {
+  const pendente = await prisma.pedido.findFirst({
+    where: { usuarioId, status: "PENDENTE" },
+    orderBy: { criadoEm: "desc" },
+    select: { numero: true, concurso: { select: { nome: true } } },
+  });
+  return (
+    <>
+      <Cabecalho nome={nome} />
+      {pendente ? (
+        <Cartao className="px-6 py-10 text-center">
+          <h2 className="text-[17px] font-semibold tracking-[-0.01em]">
+            Pedido {pendente.numero} aguardando pagamento
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-secundario">
+            Assim que o pagamento de {pendente.concurso.nome} for confirmado, o curso aparece em Meus cursos com as
+            aulas, os materiais e as questões.
+          </p>
+          <BotaoLink href="/cursos" variante="secundario" className="mt-5">
+            Ver meus pedidos
+          </BotaoLink>
+        </Cartao>
+      ) : (
+        <Cartao className="px-6 py-10 text-center">
+          <h2 className="text-[17px] font-semibold tracking-[-0.01em]">Escolha seu curso para começar</h2>
+          <p className="mx-auto mt-2 max-w-md text-secundario">
+            Cada curso traz aulas, materiais, simulados e questões comentadas das matérias dele, tudo já filtrado para
+            você.
+          </p>
+          <BotaoLink href="/cursos/catalogo" className="mt-5">
+            Ver cursos
+          </BotaoLink>
+        </Cartao>
       )}
     </>
   );

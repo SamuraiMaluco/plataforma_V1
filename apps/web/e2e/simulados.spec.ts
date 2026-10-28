@@ -24,7 +24,7 @@ async function prepararSimulado(email: string, tempoMinutos?: number) {
     correta: "D",
   });
   const titulo = `Simulado E2E ${marca}`;
-  const { simuladoId } = await criarSimuladoPublicado([q1.questaoId, q2.questaoId], { titulo, tempoMinutos });
+  const { simuladoId } = await criarSimuladoPublicado([q1.questaoId, q2.questaoId], { titulo, tempoMinutos }, email);
   return { marca, titulo, simuladoId };
 }
 

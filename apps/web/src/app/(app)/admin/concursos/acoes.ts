@@ -33,12 +33,20 @@ export async function salvarConcurso(_: Resultado | null, fd: FormData): Promise
   const id = valores.id ? idSchema.safeParse(valores.id) : null;
   if (id && !id.success) return { ok: false, mensagem: "Concurso inválido." };
 
-  const { nome, descricao, status, disciplinaIds: ids } = v.data;
+  const { nome, descricao, status, disciplinaIds: ids, preco, acessoMeses } = v.data;
   const existentes = await prisma.disciplina.count({ where: { id: { in: ids } } });
   if (existentes !== ids.length)
     return { ok: false, erros: { disciplinaIds: "Alguma disciplina não existe mais." }, valores };
   const disciplinas = ids.map((disciplinaId, ordem) => ({ disciplinaId, ordem }));
-  const dados = { nome, slug: slugificar(nome), descricao: descricao || null, status };
+  const dados = {
+    nome,
+    slug: slugificar(nome),
+    descricao: descricao || null,
+    status,
+    // Mudar o preço não mexe em pedido já feito (o pedido guarda o valor dele).
+    precoCentavos: preco ?? null,
+    acessoMeses: acessoMeses ?? null,
+  };
 
   return gravar(
     async () => {
@@ -48,16 +56,16 @@ export async function salvarConcurso(_: Resultado | null, fd: FormData): Promise
           prisma.concurso.update({ where: { id: id.data }, data: { ...dados, disciplinas: { create: disciplinas } } }),
         ]);
         refresh();
-        return { ok: true, mensagem: "Concurso atualizado." };
+        return { ok: true, mensagem: "Curso atualizado." };
       }
       const novo = await prisma.concurso.create({
         data: { ...dados, disciplinas: { create: disciplinas } },
         select: { id: true },
       });
       refresh();
-      return { ok: true, id: novo.id, mensagem: `Concurso "${nome}" criado.` };
+      return { ok: true, id: novo.id, mensagem: `Curso "${nome}" criado.` };
     },
-    { duplicado: "Já existe um concurso com esse nome." },
+    { duplicado: "Já existe um curso com esse nome." },
     valores,
   );
 }
@@ -70,7 +78,7 @@ export async function apagarConcurso(id: string): Promise<Resultado> {
       await prisma.concurso.delete({ where: { id } });
       return { ok: true };
     },
-    { emUso: "Este concurso tem simulados. Apague os simulados antes." },
+    { emUso: "Este curso tem simulados, materiais ou alunos. Ele pode voltar a rascunho, mas não ser apagado." },
   );
   // Fora do gravar: o redirect funciona lançando um erro, que o gravar engoliria.
   if (r.ok) redirect("/admin/concursos");

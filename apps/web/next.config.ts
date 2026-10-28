@@ -36,6 +36,14 @@ const nextConfig: NextConfig = {
     // Importação de questões em JSON manda o arquivo (até 5 MB) numa Server Action.
     serverActions: { bodySizeLimit: "6mb" },
   },
+  // As aulas passaram para dentro do curso: links antigos continuam funcionando.
+  async redirects() {
+    return [
+      { source: "/aulas", destination: "/cursos", permanent: true },
+      { source: "/aulas/:curso/:aula", destination: "/cursos/:curso/aulas/:aula", permanent: true },
+      { source: "/aulas/:curso", destination: "/cursos/:curso", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 
 // Roda antes de qualquer renderização.
 //
-// Área do aluno (/painel, /aulas, /questoes, /simulados, /anotacoes, /desempenho, /conta): redirecionamento rápido para quem nem tem cookie. Não é a checagem
+// Área do aluno (/painel, /cursos, /questoes, /simulados, /anotacoes, /desempenho, /conta): redirecionamento rápido para quem nem tem cookie. Não é a checagem
 // de segurança (essa é a lib/sessao.ts). Não mandamos quem TEM cookie para fora
 // de /entrar: cookie inválido criaria laço /painel <-> /entrar.
 //
@@ -35,7 +35,7 @@ export const config = {
     "/painel/:path*",
     "/questoes/:path*",
     "/simulados/:path*",
-    "/aulas/:path*",
+    "/cursos/:path*",
     "/anotacoes/:path*",
     "/desempenho/:path*",
     "/conta/:path*",

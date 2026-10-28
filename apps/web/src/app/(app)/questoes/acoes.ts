@@ -2,6 +2,7 @@
 
 import { prisma } from "@app/db";
 import { respostaSchema } from "@app/validators";
+import { acessoDoAluno, podeVerDisciplina } from "@/lib/acesso";
 import { dentroDoLimite, MENSAGEM_LIMITE } from "@/lib/limite";
 import { exigirUsuarioNaAcao } from "@/lib/sessao";
 
@@ -18,8 +19,9 @@ export type Correcao =
  */
 export async function responderQuestao(entrada: unknown): Promise<Correcao> {
   let usuarioId: string;
+  let papel: string;
   try {
-    usuarioId = (await exigirUsuarioNaAcao()).id;
+    ({ id: usuarioId, papel } = await exigirUsuarioNaAcao());
   } catch {
     return { ok: false, mensagem: "Sua sessão expirou. Entre de novo para responder." };
   }
@@ -30,10 +32,17 @@ export async function responderQuestao(entrada: unknown): Promise<Correcao> {
 
   const questao = await prisma.questao.findUnique({
     where: { id: questaoId },
-    select: { status: true, comentario: true, alternativas: { select: { letra: true, correta: true } } },
+    select: {
+      status: true,
+      disciplinaId: true,
+      comentario: true,
+      alternativas: { select: { letra: true, correta: true } },
+    },
   });
-  // Rascunho, anulada ou inexistente: para o aluno, é tudo "não existe".
-  if (questao?.status !== "PUBLICADA") {
+  // Rascunho, anulada, inexistente ou de curso que o aluno não tem: para ele, é tudo "não existe".
+  // (Sem esta checagem, um POST direto daria o gabarito de qualquer questão.)
+  const acesso = await acessoDoAluno(usuarioId, papel);
+  if (questao?.status !== "PUBLICADA" || !podeVerDisciplina(acesso, questao.disciplinaId)) {
     return { ok: false, mensagem: "Esta questão não está mais disponível." };
   }
   const escolhida = questao.alternativas.find((a) => a.letra === letra);

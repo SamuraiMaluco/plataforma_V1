@@ -35,7 +35,7 @@ export function Filtros({
     <search>
       <form action="/questoes" className="flex flex-wrap items-end gap-3">
         {concursos.length > 0 ? (
-          <Filtro rotulo="Concurso" id="filtro-concurso">
+          <Filtro rotulo="Curso" id="filtro-concurso">
             <select
               id="filtro-concurso"
               name="concurso"

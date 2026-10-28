@@ -1,0 +1,189 @@
+import { type Prisma, prisma } from "@app/db";
+import { formatarPreco, rotuloAcesso } from "@app/validators";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { z } from "zod";
+import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
+import { Cartao, Selo } from "@/components/ui";
+import { exigirAdmin } from "@/lib/sessao";
+import { AcoesPedido, FormConceder } from "./controles";
+
+// Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
+export const instant = false;
+
+export const metadata: Metadata = { title: "Pedidos" };
+
+const STATUS = ["PENDENTE", "PAGO", "CANCELADO"] as const;
+const ROTULO = { PENDENTE: "Aguardando pagamento", PAGO: "Pagos", CANCELADO: "Cancelados" } as const;
+const POR_PAGINA = 50;
+const filtrosSchema = z.object({
+  status: z.enum(STATUS).catch("PENDENTE"),
+  curso: z.uuid().optional().catch(undefined),
+  busca: z.string().trim().max(100).optional().catch(undefined),
+});
+const quando = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
+
+export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/pedidos">) {
+  // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
+  await exigirAdmin();
+  const brutos = await searchParams;
+  const f = filtrosSchema.parse({ status: brutos.status, curso: brutos.curso, busca: brutos.busca || undefined });
+  const onde: Prisma.PedidoWhereInput = {
+    status: f.status,
+    ...(f.curso ? { concursoId: f.curso } : {}),
+    ...(f.busca
+      ? /^\d+$/.test(f.busca)
+        ? { numero: Number(f.busca) }
+        : {
+            usuario: {
+              OR: [
+                { email: { contains: f.busca, mode: "insensitive" as const } },
+                { name: { contains: f.busca, mode: "insensitive" as const } },
+              ],
+            },
+          }
+      : {}),
+  };
+  const [pedidos, porStatus, cursos] = await Promise.all([
+    prisma.pedido.findMany({
+      where: onde,
+      orderBy: { criadoEm: f.status === "PENDENTE" ? "asc" : "desc" },
+      take: POR_PAGINA,
+      select: {
+        id: true,
+        numero: true,
+        valorCentavos: true,
+        acessoMeses: true,
+        criadoEm: true,
+        pagoEm: true,
+        confirmadoPor: true,
+        usuario: { select: { name: true, email: true } },
+        concurso: { select: { nome: true } },
+      },
+    }),
+    prisma.pedido.groupBy({
+      by: ["status"],
+      where: f.curso ? { concursoId: f.curso } : {},
+      _count: { _all: true },
+    }),
+    prisma.concurso.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+  ]);
+  const contar = (s: string) => porStatus.find((g) => g.status === s)?._count._all ?? 0;
+  const link = (status: string) => {
+    const p = new URLSearchParams({ status });
+    if (f.curso) p.set("curso", f.curso);
+    return `/admin/pedidos?${p.toString()}` as const;
+  };
+  const origem = (por: string | null) =>
+    por === "gratis"
+      ? "curso grátis"
+      : por?.startsWith("cortesia:")
+        ? "liberado pelo admin"
+        : por === "pagbank"
+          ? "PagBank"
+          : "pagamento confirmado pelo admin";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <CabecalhoSecao
+        titulo="Pedidos"
+        descricao="O aluno pede um curso pelo catálogo. Enquanto o pagamento online não está ligado, confira o pagamento e confirme aqui: o curso é liberado na hora."
+      />
+
+      <nav aria-label="Situação dos pedidos" className="flex flex-wrap gap-2 text-sm">
+        {STATUS.map((s) => (
+          <Link
+            key={s}
+            href={link(s)}
+            aria-current={f.status === s ? "page" : undefined}
+            className={`rounded-full border px-3 py-1 ${f.status === s ? "border-foco bg-foco-claro text-foco" : "border-borda-forte"}`}
+          >
+            {ROTULO[s]} ({contar(s)})
+          </Link>
+        ))}
+      </nav>
+
+      <Cartao>
+        <search className="border-b border-borda px-5 py-4 sm:px-6">
+          <form action="/admin/pedidos" className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="status" value={f.status} />
+            <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium">
+              Busca
+              <input
+                name="busca"
+                defaultValue={f.busca}
+                placeholder="Nome, e-mail ou número do pedido"
+                className="min-h-11 min-w-48 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Curso
+              <select
+                name="curso"
+                defaultValue={f.curso ?? ""}
+                className="min-h-11 max-w-64 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
+              >
+                <option value="">Todos</option>
+                {cursos.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="submit"
+              className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+            >
+              Filtrar
+            </button>
+          </form>
+        </search>
+        {pedidos.length === 0 ? (
+          <EstadoVazio titulo={f.status === "PENDENTE" ? "Nenhum pedido aguardando" : "Nenhum pedido aqui"}>
+            {f.status === "PENDENTE"
+              ? "Quando um aluno pedir um curso pago, ele aparece aqui para você confirmar."
+              : null}
+          </EstadoVazio>
+        ) : (
+          <ul className="divide-y divide-borda">
+            {pedidos.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 sm:px-6">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-x-3">
+                    <span className="font-semibold">Pedido {p.numero}</span>
+                    <span>{p.concurso.nome}</span>
+                    <Selo tom={f.status === "PAGO" ? "acerto" : f.status === "CANCELADO" ? "erro" : "neutro"}>
+                      {formatarPreco(p.valorCentavos)}
+                    </Selo>
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-secundario">
+                    {p.usuario.name} · {p.usuario.email} · {rotuloAcesso(p.acessoMeses)} · pedido em{" "}
+                    {quando.format(p.criadoEm)}
+                    {p.pagoEm ? ` · ${origem(p.confirmadoPor)} em ${quando.format(p.pagoEm)}` : ""}
+                  </p>
+                </div>
+                {f.status === "PENDENTE" ? <AcoesPedido id={p.id} numero={p.numero} /> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
+
+      <Cartao>
+        <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
+          Liberar curso para um aluno
+        </h2>
+        <p className="px-5 pt-4 text-sm text-secundario sm:px-6">
+          Para cortesia, aluno antigo ou pagamento feito por fora. Fica registrado como pedido pago de R$ 0. Curso por
+          período: soma o tempo ao acesso que ele já tem.
+        </p>
+        <FormConceder cursos={cursos} />
+      </Cartao>
+    </div>
+  );
+}

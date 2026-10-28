@@ -36,7 +36,8 @@ export async function cadastrarEConfirmar(page: Page, nome: string, email: strin
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
   await page.goto(await linkDoEmail(email));
-  await expect(page).toHaveURL(/\/painel$/);
+  // Depois de confirmar, o aluno cai no catálogo para escolher o curso.
+  await expect(page).toHaveURL(/\/cursos\/catalogo/);
 }
 
 /** Torna a conta admin direto no banco (não existe tela para isso, de propósito). */
@@ -56,14 +57,26 @@ export function aceitarConfirmacao(page: Page) {
   page.once("dialog", (d) => d.accept());
 }
 
+/** Dá ao dono do e-mail acesso vitalício ao curso (como se tivesse comprado). */
+export async function matricular(email: string, cursoId: string) {
+  await sql(
+    `INSERT INTO matriculas ("usuarioId", "concursoId", "atualizadaEm")
+     SELECT id, $2, now() FROM usuarios WHERE email = $1
+     ON CONFLICT DO NOTHING`,
+    [email, cursoId],
+  );
+}
+
 /**
  * Cria direto no banco uma disciplina com uma questão publicada (autor: o dono
- * do e-mail). Mais rápido que passar pelo painel admin, que tem teste próprio.
+ * do e-mail) e um curso publicado com essa disciplina, já com o dono do e-mail
+ * matriculado (sem curso, o aluno não vê questão nenhuma).
+ * Mais rápido que passar pelo painel admin, que tem teste próprio.
  */
 export async function criarQuestaoPublicada(
   email: string,
   dados: { enunciado: string; comentario: string; correta: "A" | "B" | "C" | "D" },
-): Promise<{ disciplinaId: string; questaoId: string }> {
+): Promise<{ disciplinaId: string; questaoId: string; cursoId: string }> {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL });
   await cliente.connect();
   try {
@@ -84,17 +97,30 @@ export async function criarQuestaoPublicada(
         [questao[0].id, letra, `Alternativa ${letra} ${sufixo}`, letra === dados.correta],
       );
     }
-    return { disciplinaId: disciplina[0].id, questaoId: questao[0].id };
+    const { rows: curso } = await cliente.query(
+      `INSERT INTO concursos (id, nome, slug, status, "atualizadoEm") VALUES (gen_random_uuid(), $1, $2, 'PUBLICADO', now()) RETURNING id`,
+      [`Curso E2E ${sufixo}`, `curso-e2e-${sufixo}`],
+    );
+    await cliente.query(`INSERT INTO concursos_disciplinas ("concursoId", "disciplinaId", ordem) VALUES ($1, $2, 0)`, [
+      curso[0].id,
+      disciplina[0].id,
+    ]);
+    await cliente.query(`INSERT INTO matriculas ("usuarioId", "concursoId", "atualizadaEm") VALUES ($1, $2, now())`, [
+      usuario[0].id,
+      curso[0].id,
+    ]);
+    return { disciplinaId: disciplina[0].id, questaoId: questao[0].id, cursoId: curso[0].id };
   } finally {
     await cliente.end();
   }
 }
 
-/** Concurso e simulado publicados com as questões dadas, na ordem. */
+/** Curso e simulado publicados com as questões dadas, na ordem; o e-mail dado já matriculado. */
 export async function criarSimuladoPublicado(
   questaoIds: string[],
   dados: { titulo: string; tempoMinutos?: number },
-): Promise<{ simuladoId: string }> {
+  emailAluno?: string,
+): Promise<{ simuladoId: string; cursoId: string }> {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL });
   await cliente.connect();
   try {
@@ -115,7 +141,14 @@ export async function criarSimuladoPublicado(
         ordem,
       ]);
     }
-    return { simuladoId: simulado[0].id };
+    if (emailAluno) {
+      await cliente.query(
+        `INSERT INTO matriculas ("usuarioId", "concursoId", "atualizadaEm")
+         SELECT id, $2, now() FROM usuarios WHERE email = $1`,
+        [emailAluno, concurso[0].id],
+      );
+    }
+    return { simuladoId: simulado[0].id, cursoId: concurso[0].id };
   } finally {
     await cliente.end();
   }

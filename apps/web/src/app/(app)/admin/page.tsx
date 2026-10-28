@@ -12,20 +12,28 @@ export const metadata: Metadata = { title: "Administração" };
 export default async function VisaoGeral() {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
   await exigirAdmin();
-  const [porStatus, disciplinas, assuntos, concursos, simulados, simuladosPublicados] = await Promise.all([
-    prisma.questao.groupBy({ by: ["status"], _count: { _all: true } }),
-    prisma.disciplina.count(),
-    prisma.assunto.count(),
-    prisma.concurso.count(),
-    prisma.simulado.count(),
-    prisma.simulado.count({ where: { status: "PUBLICADO" } }),
-  ]);
+  const [porStatus, disciplinas, assuntos, concursos, simulados, simuladosPublicados, aguardando, alunos] =
+    await Promise.all([
+      prisma.questao.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.disciplina.count(),
+      prisma.assunto.count(),
+      prisma.concurso.count(),
+      prisma.simulado.count(),
+      prisma.simulado.count({ where: { status: "PUBLICADO" } }),
+      prisma.pedido.count({ where: { status: "PENDENTE" } }),
+      prisma.matricula.count({ where: { OR: [{ expiraEm: null }, { expiraEm: { gt: new Date() } }] } }),
+    ]);
   const contar = (s: string) => porStatus.find((g) => g.status === s)?._count._all ?? 0;
   const total = porStatus.reduce((soma, g) => soma + g._count._all, 0);
 
   const numeros = [
     { rotulo: "Questões publicadas", valor: contar("PUBLICADA"), apoio: `${contar("RASCUNHO")} pendentes de revisão` },
-    { rotulo: "Concursos", valor: concursos, apoio: `${simulados} simulados, ${simuladosPublicados} publicados` },
+    { rotulo: "Cursos", valor: concursos, apoio: `${simulados} simulados, ${simuladosPublicados} publicados` },
+    {
+      rotulo: "Matrículas ativas",
+      valor: alunos,
+      apoio: `${aguardando} ${aguardando === 1 ? "pedido aguardando" : "pedidos aguardando"} pagamento`,
+    },
     { rotulo: "Disciplinas", valor: disciplinas, apoio: `${assuntos} assuntos` },
   ];
 
@@ -36,6 +44,14 @@ export default async function VisaoGeral() {
           <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em]">Visão geral</h1>
           <p className="mt-1 text-secundario">
             {total === 0 ? "Nenhuma questão cadastrada ainda." : `${total} questões no total.`}
+            {aguardando > 0 ? (
+              <>
+                {" "}
+                <Link href="/admin/pedidos" className="font-semibold text-foco">
+                  {aguardando} {aguardando === 1 ? "pedido aguarda" : "pedidos aguardam"} confirmação →
+                </Link>
+              </>
+            ) : null}
           </p>
         </div>
         <Link
@@ -77,9 +93,9 @@ export default async function VisaoGeral() {
             <li>
               Crie um{" "}
               <Link href="/admin/concursos" className="font-medium text-foco">
-                concurso
+                curso
               </Link>{" "}
-              e monte os simulados dele com questões do banco.
+              com preço, aulas, materiais e simulados.
             </li>
           </ol>
         </Cartao>

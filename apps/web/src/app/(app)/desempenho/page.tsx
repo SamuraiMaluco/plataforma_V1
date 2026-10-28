@@ -2,8 +2,9 @@ import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cartao } from "@/components/ui";
+import { acessoDoAluno } from "@/lib/acesso";
 import { exigirUsuario } from "@/lib/sessao";
-import { ProgressoAulas } from "../aulas/progresso";
+import { ProgressoAulas } from "../cursos/progresso";
 import { type Dia, GraficoDias } from "./grafico-dias";
 
 export const instant = false;
@@ -277,7 +278,7 @@ export default async function PaginaDesempenho() {
         </>
       )}
 
-      <ProgressoAulas usuarioId={usuario.id} />
+      <ProgressoAulas usuarioId={usuario.id} acesso={await acessoDoAluno(usuario.id, usuario.papel)} />
     </div>
   );
 }

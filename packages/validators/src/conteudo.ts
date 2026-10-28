@@ -48,8 +48,67 @@ export const assuntoSchema = z.object({
 
 // --- Concurso e simulado -----------------------------------------------------
 
+// --- Preço e acesso do curso -------------------------------------------------
+
+export const PRECO_MAXIMO_CENTAVOS = 100_000_00; // R$ 100.000,00
+
+/**
+ * "49,90", "49.90", "R$ 1.234,56", "1234" -> centavos. Vazio -> undefined
+ * (curso fora do catálogo). Texto que não é preço -> null.
+ */
+export function lerPreco(entrada: string): number | undefined | null {
+  let t = entrada.replace(/R\$|\s/gi, "");
+  if (!t) return undefined;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  // "1.234" (ponto de milhar sem centavos) vira 1234.
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  return Math.round(Number(t) * 100);
+}
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+/** 4990 -> "R$ 49,90"; 0 -> "Grátis". */
+export function formatarPreco(centavos: number): string {
+  return centavos === 0 ? "Grátis" : brl.format(centavos / 100).replace(/\u00a0/g, " ");
+}
+
+/** null -> "Acesso vitalício"; 12 -> "12 meses de acesso". */
+export function rotuloAcesso(meses: number | null): string {
+  if (meses === null) return "Acesso vitalício";
+  return `${meses} ${meses === 1 ? "mês" : "meses"} de acesso`;
+}
+
+const precoCampo = z
+  .string()
+  .optional()
+  .transform((v, ctx) => {
+    const centavos = lerPreco(v ?? "");
+    if (centavos === null) {
+      ctx.addIssue({ code: "custom", message: "Preço inválido. Use o formato 49,90." });
+      return z.NEVER;
+    }
+    if (centavos !== undefined && centavos > PRECO_MAXIMO_CENTAVOS) {
+      ctx.addIssue({ code: "custom", message: "Preço acima do máximo (R$ 100.000,00)." });
+      return z.NEVER;
+    }
+    return centavos;
+  });
+
 export const concursoSchema = z.object({
   nome: texto(3, 120, "o nome"),
+  // Vazio = fora do catálogo (não está à venda). 0 = grátis.
+  preco: precoCampo,
+  // Vazio = vitalício.
+  acessoMeses: z.preprocess(
+    (v) => (v === "" || v === undefined ? undefined : v),
+    z.coerce
+      .number({ error: "Use só números (meses)." })
+      .int("Use meses inteiros.")
+      .min(1, "No mínimo 1 mês.")
+      .max(120, "No máximo 120 meses.")
+      .optional(),
+  ),
   descricao: z.string().trim().max(2000, "A descrição pode ter no máximo 2000 caracteres.").optional(),
   status: z.enum(STATUS_PUBLICACAO).default("RASCUNHO"),
   // As disciplinas do edital, na ordem. Filtram o banco na hora de montar simulado.
@@ -58,6 +117,13 @@ export const concursoSchema = z.object({
     .min(1, "Escolha pelo menos uma disciplina.")
     .max(40, "Use no máximo 40 disciplinas.")
     .refine((ids) => new Set(ids).size === ids.length, "Disciplina repetida."),
+});
+
+export const materialSchema = z.object({
+  concursoId: id,
+  titulo: texto(3, 160, "o título"),
+  // Vazio = material geral do curso.
+  disciplinaId: z.preprocess((v) => (v === "" ? undefined : v), id.optional()),
 });
 
 export const simuladoSchema = z.object({

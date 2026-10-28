@@ -2,6 +2,7 @@ import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cartao } from "@/components/ui";
+import { acessoDoAluno } from "@/lib/acesso";
 import { exigirUsuario } from "@/lib/sessao";
 
 export const instant = false;
@@ -12,11 +13,16 @@ const quando = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short"
 
 export default async function Anotacoes() {
   const usuario = await exigirUsuario();
+  const acesso = await acessoDoAluno(usuario.id, usuario.papel);
   const [disciplinas, recentes] = await Promise.all([
     prisma.disciplina.findMany({
       // Matéria com conteúdo publicado, ou em que o aluno já escreveu.
       where: {
-        OR: [{ questoes: { some: { status: "PUBLICADA" } } }, { notas: { some: { usuarioId: usuario.id } } }],
+        // Matérias dos cursos dele (admin: as com conteúdo), mais as em que ele já escreveu.
+        OR: [
+          acesso.admin ? { questoes: { some: { status: "PUBLICADA" } } } : { id: { in: [...acesso.disciplinas] } },
+          { notas: { some: { usuarioId: usuario.id } } },
+        ],
       },
       orderBy: { nome: "asc" },
       select: {
@@ -78,7 +84,7 @@ export default async function Anotacoes() {
         <Cartao className="px-6 py-10 text-center">
           <h2 className="text-[17px] font-semibold">Ainda não há matérias</h2>
           <p className="mx-auto mt-2 max-w-md text-secundario">
-            Assim que a equipe publicar conteúdo, cada matéria aparece aqui para você anotar.
+            As matérias dos seus cursos aparecem aqui para você anotar.
           </p>
         </Cartao>
       ) : (

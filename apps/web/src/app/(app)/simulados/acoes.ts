@@ -4,6 +4,7 @@ import { Prisma, prisma } from "@app/db";
 import { LETRAS } from "@app/validators";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { acessoDoAluno, podeVerCurso } from "@/lib/acesso";
 import { dentroDoLimite, MENSAGEM_LIMITE } from "@/lib/limite";
 import { exigirUsuario, exigirUsuarioNaAcao } from "@/lib/sessao";
 import { expirou, finalizar, tentativaDoAluno } from "./tentativa";
@@ -18,9 +19,11 @@ export async function iniciarTentativa(simuladoId: string): Promise<void> {
   if (!(await dentroDoLimite("iniciarSimulado", usuario.id))) redirect(`/simulados/${simuladoId}`);
   const simulado = await prisma.simulado.findFirst({
     where: { id: simuladoId, status: "PUBLICADO", concurso: { status: "PUBLICADO" } },
-    select: { id: true, tempoMinutos: true, _count: { select: { questoes: true } } },
+    select: { id: true, concursoId: true, tempoMinutos: true, _count: { select: { questoes: true } } },
   });
   if (!simulado || simulado._count.questoes === 0) redirect("/simulados");
+  // Só começa simulado de curso que o aluno tem (tentativa já começada pode terminar).
+  if (!podeVerCurso(await acessoDoAluno(usuario.id, usuario.papel), simulado.concursoId)) redirect("/cursos/catalogo");
 
   const emAndamento = () =>
     prisma.tentativa.findFirst({

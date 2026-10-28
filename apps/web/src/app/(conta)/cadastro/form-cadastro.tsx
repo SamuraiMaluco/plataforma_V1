@@ -1,12 +1,33 @@
 "use client";
 
-import { cadastroSchema, errosPorCampo, SENHA_MIN } from "@app/validators";
+import { cadastroSchema, errosPorCampo, formatarPreco, SENHA_MIN } from "@app/validators";
+import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { Aviso, Botao, Campo } from "@/components/ui";
+import { Aviso, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
 
-export function FormCadastro() {
+type CursoOpcao = { id: string; nome: string; precoCentavos: number };
+
+/** Lê ?curso= (veio do catálogo). Separado para a página poder ser estática. */
+function useCursoDaUrl(cursos: CursoOpcao[]) {
+  const id = useSearchParams().get("curso") ?? "";
+  return cursos.some((c) => c.id === id) ? id : "";
+}
+
+export function FormCadastro({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInicial?: string }) {
+  return cursoInicial === undefined ? (
+    <ComUrl cursos={cursos} />
+  ) : (
+    <Formulario cursos={cursos} cursoInicial={cursoInicial} />
+  );
+}
+
+function ComUrl({ cursos }: { cursos: CursoOpcao[] }) {
+  return <Formulario cursos={cursos} cursoInicial={useCursoDaUrl(cursos)} />;
+}
+
+function Formulario({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInicial: string }) {
   const pronto = usePronto();
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -24,13 +45,15 @@ export function FormCadastro() {
     }
     setErros({});
     setEnviando(true);
+    // Curso escolhido: depois de confirmar o e-mail, ele já cai no pedido desse curso.
+    const curso = typeof dados.curso === "string" && cursos.some((c) => c.id === dados.curso) ? dados.curso : "";
     try {
       const { error } = await authClient.signUp.email({
         name: validacao.data.nome,
         email: validacao.data.email,
         password: validacao.data.senha,
         // Para onde o link de confirmação leva, já com a sessão aberta.
-        callbackURL: "/painel",
+        callbackURL: curso ? `/cursos/catalogo?quero=${curso}` : "/cursos/catalogo",
       });
       if (error) {
         setErroGeral(mensagemDeErro(error));
@@ -62,7 +85,7 @@ export function FormCadastro() {
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-[-0.02em]">Criar conta</h1>
-      <p className="mt-1 text-secundario">Grátis, sem cartão de crédito.</p>
+      <p className="mt-1 text-secundario">Escolha seu curso; o pagamento vem depois de confirmar o e-mail.</p>
       <form onSubmit={enviar} method="post" noValidate className="mt-7 flex flex-col gap-5">
         {erroGeral ? <Aviso tipo="erro">{erroGeral}</Aviso> : null}
         <Campo id="nome" name="nome" rotulo="Nome" autoComplete="name" erro={erros.nome} />
@@ -76,6 +99,24 @@ export function FormCadastro() {
           erro={erros.senha}
           dica={`Pelo menos ${SENHA_MIN} caracteres, com letras e números.`}
         />
+        {cursos.length > 0 ? (
+          <Seletor
+            // Recria quando o curso da URL chega (a primeira renderização não lê a URL).
+            key={cursoInicial}
+            id="curso"
+            name="curso"
+            rotulo="Curso que você quer"
+            defaultValue={cursoInicial}
+            dica="Dá para adicionar outros cursos depois."
+          >
+            <option value="">Escolho depois</option>
+            {cursos.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome} ({formatarPreco(c.precoCentavos)})
+              </option>
+            ))}
+          </Seletor>
+        ) : null}
         <Botao type="submit" disabled={!pronto || enviando}>
           {enviando ? "Criando conta…" : "Criar conta"}
         </Botao>

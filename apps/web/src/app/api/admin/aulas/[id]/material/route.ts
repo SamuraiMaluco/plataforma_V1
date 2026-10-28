@@ -1,7 +1,9 @@
 import { prisma } from "@app/db";
 import { MAX_BYTES_MATERIAL, nomeDeArquivo, pareceUmPdf } from "@app/validators";
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { apagarArquivo, guardarPdf } from "@/lib/arquivos";
+import { ETIQUETA_CATALOGO } from "@/lib/catalogo";
 import { usuarioOpcional } from "@/lib/sessao";
 
 // Envio do PDF de uma aula (admin). Fica fora de /admin de propósito: o proxy
@@ -63,5 +65,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
   }
   // O arquivo antigo só sai depois que o novo está no lugar.
   await apagarArquivo(aula.materialChave);
+  // Catálogo e cursos em cache mostram o material novo já na próxima visita.
+  revalidateTag(ETIQUETA_CATALOGO, { expire: 0 });
   return Response.json({ ok: true, mensagem: `"${nome}" enviado.` });
 }

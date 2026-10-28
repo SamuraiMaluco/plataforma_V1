@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Cartao } from "@/components/ui";
+import { acessoDoAluno, podeVerDisciplina } from "@/lib/acesso";
 import { achatar, montarArvore } from "@/lib/arvore";
 import { exigirUsuario } from "@/lib/sessao";
 import { EditorNota } from "./editor-nota";
@@ -38,6 +39,9 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
     // Sem o texto inteiro: a lista só precisa do título e de um resumo.
     select: { id: true, titulo: true, assuntoId: true, resumo: true },
   });
+  // Matéria fora dos cursos dele e sem anotação dele: não existe para ele.
+  const liberada = podeVerDisciplina(await acessoDoAluno(usuario.id, usuario.papel), disciplina.id);
+  if (!liberada && notas.length === 0) notFound();
   const notaId = typeof busca.nota === "string" ? busca.nota : undefined;
   const aberta =
     notaId && z.uuid().safeParse(notaId).success
@@ -83,7 +87,7 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
       <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Cartao className="p-3 lg:sticky lg:top-6">
           <nav aria-label="Anotações da matéria" className="flex flex-col gap-3">
-            <NovaPagina disciplinaId={disciplina.id} />
+            {liberada ? <NovaPagina disciplinaId={disciplina.id} /> : null}
             {notas.length === 0 ? <p className="px-2 text-sm text-secundario">Nenhuma anotação ainda.</p> : null}
             {comPaginas.map((a) => (
               <div key={a.id}>
@@ -107,7 +111,7 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
                 </ul>
               </div>
             ) : null}
-            {arvore.length > 0 ? (
+            {liberada && arvore.length > 0 ? (
               <details className="border-t border-borda pt-2">
                 <summary className="cursor-pointer px-2 text-[13px] font-medium text-secundario">
                   Nova anotação num assunto

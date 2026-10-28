@@ -1,13 +1,22 @@
 import Link from "next/link";
 import { Cartao } from "@/components/ui";
+import { type Acesso, podeVerCurso } from "@/lib/acesso";
 import { assistidasDoAluno, cursosPublicados, progresso } from "@/lib/cursos";
 
 /**
  * Progresso nas aulas, curso a curso (Desempenho) ou só o atalho para continuar
- * (Início). Sem curso publicado, não mostra nada: nada de número inventado.
+ * (Início). Só dos cursos que o aluno tem; sem nenhum, não mostra nada.
  */
-export async function ProgressoAulas({ usuarioId, compacto = false }: { usuarioId: string; compacto?: boolean }) {
-  const cursos = await cursosPublicados();
+export async function ProgressoAulas({
+  usuarioId,
+  acesso,
+  compacto = false,
+}: {
+  usuarioId: string;
+  acesso: Acesso;
+  compacto?: boolean;
+}) {
+  const cursos = (await cursosPublicados()).filter((c) => podeVerCurso(acesso, c.id));
   if (cursos.length === 0) return null;
   const assistidas = await assistidasDoAluno(
     usuarioId,
@@ -28,7 +37,7 @@ export async function ProgressoAulas({ usuarioId, compacto = false }: { usuarioI
           <p className="mt-0.5 truncate font-semibold">{atual.proxima.titulo}</p>
         </div>
         <Link
-          href={`/aulas/${atual.curso.id}/${atual.proxima.id}`}
+          href={`/cursos/${atual.curso.id}/aulas/${atual.proxima.id}`}
           className="font-semibold text-foco hover:text-foco-escuro"
         >
           {atual.feitas === 0 ? "Começar a assistir" : "Continuar assistindo"} →
@@ -46,7 +55,7 @@ export async function ProgressoAulas({ usuarioId, compacto = false }: { usuarioI
           return (
             <li key={curso.id}>
               <Link
-                href={`/aulas/${curso.id}`}
+                href={`/cursos/${curso.id}`}
                 className="grid gap-x-6 gap-y-2 px-5 py-4 hover:bg-superficie sm:grid-cols-[1fr_200px] sm:items-center sm:px-6"
               >
                 <span className="font-medium">{curso.nome}</span>

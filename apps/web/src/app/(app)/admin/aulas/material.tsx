@@ -66,7 +66,7 @@ export function MaterialAula({ aulaId, atual }: { aulaId: string; atual: { nome:
     <div className="flex flex-col gap-3">
       {atual ? (
         <p className="text-sm">
-          <a href={`/aulas/material/${aulaId}`} className="font-medium text-foco hover:text-foco-escuro">
+          <a href={`/cursos/material-aula/${aulaId}`} className="font-medium text-foco hover:text-foco-escuro">
             {atual.nome}
           </a>{" "}
           <span className="text-secundario">({tamanho(atual.bytes)})</span>

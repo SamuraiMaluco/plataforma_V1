@@ -13,6 +13,7 @@ import {
 } from "@app/validators";
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { acessoDoAluno, podeVerDisciplina } from "@/lib/acesso";
 import { dentroDoLimite, MENSAGEM_LIMITE } from "@/lib/limite";
 import { exigirUsuarioNaAcao } from "@/lib/sessao";
 
@@ -51,6 +52,11 @@ export async function criarNota(
   }
   const disciplina = await prisma.disciplina.findUnique({ where: { id: disciplinaId }, select: { id: true } });
   if (!disciplina) return { ok: false, mensagem: "Matéria não encontrada." };
+  // Anotação nova só em matéria de curso que o aluno tem (as antigas continuam dele).
+  const usuario = await exigirUsuarioNaAcao();
+  if (!podeVerDisciplina(await acessoDoAluno(usuario.id, usuario.papel), disciplinaId)) {
+    return { ok: false, mensagem: "Esta matéria não faz parte dos seus cursos." };
+  }
   if (!(await assuntoValido(disciplinaId, assuntoId))) return { ok: false, mensagem: "Assunto inválido." };
 
   const assunto = assuntoId
@@ -82,8 +88,15 @@ export async function criarNotaDaAula(aulaId: string): Promise<{ ok: true; id: s
       mensagem: `Você chegou a ${MAX_NOTAS_POR_ALUNO} anotações. Apague as que já não usa para criar novas.`,
     };
   }
+  // Só aula de um curso que o aluno tem.
+  const usuario = await exigirUsuarioNaAcao();
+  const acesso = await acessoDoAluno(usuario.id, usuario.papel);
   const aula = await prisma.aula.findFirst({
-    where: { id: aulaId, status: "PUBLICADO" },
+    where: {
+      id: aulaId,
+      status: "PUBLICADO",
+      ...(acesso.admin ? {} : { cursos: { some: { concursoId: { in: [...acesso.cursos] } } } }),
+    },
     select: { titulo: true, disciplinaId: true, assuntoId: true },
   });
   if (!aula) return { ok: false, mensagem: "Aula não encontrada." };

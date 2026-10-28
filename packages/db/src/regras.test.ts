@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { analisarArquivo } from "@app/validators";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { importarQuestoes, prisma, registrarAcao } from "./index";
+import {
+  cancelarPedido,
+  confirmarPedido,
+  criarPedido,
+  importarQuestoes,
+  prisma,
+  registrarAcao,
+  somarMeses,
+} from "./index";
 
 // Testes das regras que vivem NO BANCO (índices e chaves), contra um Postgres de
 // verdade. Sem DATABASE_URL (ex.: job de lint da CI) eles são pulados.
@@ -26,6 +34,8 @@ describe.skipIf(!temBanco)("regras do banco", () => {
   });
 
   afterAll(async () => {
+    await prisma.pedido.deleteMany({ where: { usuarioId: autorId } });
+    await prisma.matricula.deleteMany({ where: { usuarioId: autorId } });
     await prisma.simulado.deleteMany({ where: { concurso: { slug: { endsWith: sufixo } } } });
     await prisma.concurso.deleteMany({ where: { slug: { endsWith: sufixo } } });
     await prisma.questao.deleteMany({ where: { criadoPorId: autorId } });
@@ -230,5 +240,77 @@ describe.skipIf(!temBanco)("regras do banco", () => {
     await prisma.assunto.deleteMany({ where: { disciplina: { nome: disc }, NOT: { paiId: null } } });
     await prisma.assunto.deleteMany({ where: { disciplina: { nome: disc } } });
     await prisma.disciplina.deleteMany({ where: { nome: disc } });
+  });
+
+  it("venda: pedido fotografa o preço, não duplica, confirma uma vez só e soma meses", async () => {
+    const curso = await prisma.concurso.create({
+      data: {
+        nome: `Curso venda ${sufixo}`,
+        slug: `curso-venda-${sufixo}`,
+        status: "PUBLICADO",
+        precoCentavos: 4990,
+        acessoMeses: 12,
+      },
+    });
+    const agora = new Date("2026-01-31T12:00:00Z");
+    const p1 = await criarPedido(prisma, autorId, curso.id, agora);
+    expect(p1).toMatchObject({ ok: true, liberado: false });
+    // Pedir de novo devolve o mesmo pedido aberto (índice parcial garante no banco).
+    const p2 = await criarPedido(prisma, autorId, curso.id, agora);
+    expect(p2.ok && p1.ok && p2.pedidoId === p1.pedidoId).toBe(true);
+    // Mudar o preço depois não muda o pedido.
+    await prisma.concurso.update({ where: { id: curso.id }, data: { precoCentavos: 9990 } });
+    const pedidoId = p1.ok ? p1.pedidoId : "";
+    expect((await prisma.pedido.findUniqueOrThrow({ where: { id: pedidoId } })).valorCentavos).toBe(4990);
+    expect(await prisma.matricula.count({ where: { usuarioId: autorId, concursoId: curso.id } })).toBe(0);
+
+    // Confirmar duas vezes ao mesmo tempo: libera uma vez.
+    const [a, b] = await Promise.all([
+      confirmarPedido(prisma, pedidoId, "admin", agora),
+      confirmarPedido(prisma, pedidoId, "pagbank", agora),
+    ]);
+    expect([a, b].sort()).toEqual(["ja-estava", "liberado"]);
+    const m1 = await prisma.matricula.findUniqueOrThrow({
+      where: { usuarioId_concursoId: { usuarioId: autorId, concursoId: curso.id } },
+    });
+    expect(m1.expiraEm?.toISOString()).toBe("2027-01-31T12:00:00.000Z");
+
+    // Comprar de novo antes de vencer: soma 12 meses a partir do fim atual.
+    const p3 = await criarPedido(prisma, autorId, curso.id, agora);
+    await confirmarPedido(prisma, p3.ok ? p3.pedidoId : "", "admin", agora);
+    const m2 = await prisma.matricula.findUniqueOrThrow({
+      where: { usuarioId_concursoId: { usuarioId: autorId, concursoId: curso.id } },
+    });
+    expect(m2.expiraEm?.toISOString()).toBe("2028-01-31T12:00:00.000Z");
+
+    // Cancelar só vale para pedido aberto.
+    const p4 = await criarPedido(prisma, autorId, curso.id, agora);
+    expect(await cancelarPedido(prisma, p4.ok ? p4.pedidoId : "")).toBe(true);
+    expect(await cancelarPedido(prisma, p4.ok ? p4.pedidoId : "")).toBe(false);
+    // Curso com aluno não é apagado.
+    await expect(prisma.concurso.delete({ where: { id: curso.id } })).rejects.toMatchObject({ code: "P2003" });
+  });
+
+  it("venda: curso grátis libera na hora; vitalício não se compra de novo; fora do catálogo não vende", async () => {
+    const gratis = await prisma.concurso.create({
+      data: { nome: `Curso grátis ${sufixo}`, slug: `curso-gratis-${sufixo}`, status: "PUBLICADO", precoCentavos: 0 },
+    });
+    const r = await criarPedido(prisma, autorId, gratis.id);
+    expect(r).toMatchObject({ ok: true, liberado: true });
+    const m = await prisma.matricula.findUniqueOrThrow({
+      where: { usuarioId_concursoId: { usuarioId: autorId, concursoId: gratis.id } },
+    });
+    expect(m.expiraEm).toBeNull();
+    expect(await criarPedido(prisma, autorId, gratis.id)).toEqual({ ok: false, motivo: "ja-tem-vitalicio" });
+
+    const semPreco = await prisma.concurso.create({
+      data: { nome: `Curso sem preço ${sufixo}`, slug: `curso-sem-preco-${sufixo}`, status: "PUBLICADO" },
+    });
+    expect(await criarPedido(prisma, autorId, semPreco.id)).toEqual({ ok: false, motivo: "curso-indisponivel" });
+  });
+
+  it("soma meses respeitando o fim do mês", () => {
+    expect(somarMeses(new Date("2026-01-31T00:00:00Z"), 1).toISOString()).toBe("2026-02-28T00:00:00.000Z");
+    expect(somarMeses(new Date("2026-03-15T10:00:00Z"), 12).toISOString()).toBe("2027-03-15T10:00:00.000Z");
   });
 });
