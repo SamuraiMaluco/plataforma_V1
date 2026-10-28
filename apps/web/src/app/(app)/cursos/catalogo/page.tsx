@@ -35,7 +35,7 @@ export default async function CatalogoDoAluno({ searchParams }: PageProps<"/curs
     <div className="flex flex-col gap-6">
       <div>
         <Link href="/cursos" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Meus cursos
+          ← Cursos
         </Link>
         <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.025em]">Cursos</h1>
         <p className="mt-1 text-secundario">

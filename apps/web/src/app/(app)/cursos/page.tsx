@@ -9,7 +9,7 @@ import { BotaoCancelarPedido } from "./botoes";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Meus cursos" };
+export const metadata: Metadata = { title: "Cursos" };
 
 const dia = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" });
 
@@ -43,8 +43,10 @@ export default async function MeusCursos() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Meus cursos</h1>
-          <p className="mt-1 text-secundario">Aulas, materiais, simulados e questões de cada curso que você tem.</p>
+          <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Cursos</h1>
+          <p className="mt-1 text-secundario">
+            Os cursos que você contratou: aulas, questões, simulados, materiais e suas anotações de cada um.
+          </p>
         </div>
         {ativas.length > 0 ? (
           <BotaoLink href="/cursos/catalogo" variante="secundario">

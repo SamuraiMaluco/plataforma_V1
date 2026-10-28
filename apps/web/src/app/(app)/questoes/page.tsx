@@ -10,7 +10,6 @@ import { assuntosDaDisciplina as buscarAssuntos, opcoesDosFiltros } from "@/lib/
 import { inicioDoDiaEmSaoPaulo } from "@/lib/datas";
 import { rotuloOrigem } from "@/lib/rotulos";
 import { exigirUsuario } from "@/lib/sessao";
-import { AbasPraticar } from "../abas-praticar";
 import { CartaoQuestao } from "./cartao-questao";
 import { Filtros } from "./filtros";
 
@@ -150,9 +149,14 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
 
   return (
     <div className="flex flex-col gap-6">
-      <AbasPraticar />
       <header>
-        <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Questões</h1>
+        <Link
+          href={concurso ? `/cursos/${concurso.id}` : "/cursos"}
+          className="text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          ← {concurso ? concurso.nome : "Cursos"}
+        </Link>
+        <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.025em]">Questões</h1>
         <p className="mt-1 text-secundario">
           {total.toLocaleString("pt-BR")} {total === 1 ? "questão" : "questões"}
           {temFiltro ? " com estes filtros" : " para resolver"}.
@@ -308,7 +312,6 @@ function descendentes(itens: { id: string; paiId: string | null }[], raiz: strin
 function SemCurso() {
   return (
     <div className="flex flex-col gap-6">
-      <AbasPraticar />
       <Cartao className="px-6 py-10 text-center">
         <h1 className="text-[20px] font-semibold">As questões vêm com o seu curso</h1>
         <p className="mx-auto mt-2 max-w-md text-secundario">

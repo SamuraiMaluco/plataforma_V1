@@ -2,8 +2,10 @@ import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListaAnotacoes } from "@/components/lista-anotacoes";
 import { BotaoLink, Cartao } from "@/components/ui";
 import { acessoDoAluno, questoesLiberadas, semCurso } from "@/lib/acesso";
+import { anotacoesDoAluno } from "@/lib/anotacoes";
 import { inicioDoDiaEmSaoPaulo } from "@/lib/datas";
 import { exigirUsuario } from "@/lib/sessao";
 import { ProgressoAulas } from "../cursos/progresso";
@@ -42,6 +44,7 @@ async function Conteudo() {
     prisma.resposta.groupBy({ by: ["correta"], where: { usuarioId: usuario.id }, _count: { _all: true } }),
     prisma.resposta.count({ where: { usuarioId: usuario.id, criadaEm: { gte: inicioDoDiaEmSaoPaulo() } } }),
   ]);
+  const notas = await anotacoesDoAluno(usuario.id, {}, 4);
   const respondidas = total.reduce((t, g) => t + g._count._all, 0);
   const acertos = total.find((g) => g.correta)?._count._all ?? 0;
 
@@ -61,8 +64,8 @@ async function Conteudo() {
         <Cartao className="px-6 py-10 text-center">
           <h2 className="text-[17px] font-semibold tracking-[-0.01em]">Comece pela primeira questão</h2>
           <p className="mx-auto mt-2 max-w-md text-secundario">
-            São {publicadas.toLocaleString("pt-BR")} questões com gabarito comentado. Filtre pelo seu concurso e resolva
-            no seu ritmo.
+            São {publicadas.toLocaleString("pt-BR")} questões com gabarito comentado. Filtre pelo seu curso e resolva no
+            seu ritmo.
           </p>
           <BotaoLink href="/questoes" className="mt-5">
             Resolver questões
@@ -94,6 +97,27 @@ async function Conteudo() {
           </Cartao>
         </section>
       )}
+      <section aria-labelledby="notas-recentes">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="notas-recentes" className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">
+            Suas anotações
+          </h2>
+          {notas.length > 0 ? (
+            <Link href="/anotacoes" className="text-sm font-medium text-foco">
+              Ver todas →
+            </Link>
+          ) : null}
+        </div>
+        <Cartao className="mt-2">
+          {notas.length === 0 ? (
+            <p className="px-6 py-5 text-secundario">
+              Anote enquanto assiste às aulas: cada anotação aparece aqui, no curso e na matéria, já no lugar certo.
+            </p>
+          ) : (
+            <ListaAnotacoes notas={notas} />
+          )}
+        </Cartao>
+      </section>
     </>
   );
 }
@@ -114,8 +138,8 @@ async function SemCurso({ usuarioId, nome }: { usuarioId: string; nome: string |
             Pedido {pendente.numero} aguardando pagamento
           </h2>
           <p className="mx-auto mt-2 max-w-md text-secundario">
-            Assim que o pagamento de {pendente.concurso.nome} for confirmado, o curso aparece em Meus cursos com as
-            aulas, os materiais e as questões.
+            Assim que o pagamento de {pendente.concurso.nome} for confirmado, o curso aparece em Cursos com as aulas, os
+            materiais e as questões.
           </p>
           <BotaoLink href="/cursos" variante="secundario" className="mt-5">
             Ver meus pedidos

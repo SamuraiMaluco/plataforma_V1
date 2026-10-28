@@ -37,7 +37,7 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
     where: { usuarioId: usuario.id, disciplinaId: disciplina.id },
     orderBy: { atualizadaEm: "desc" },
     // Sem o texto inteiro: a lista só precisa do título e de um resumo.
-    select: { id: true, titulo: true, assuntoId: true, resumo: true },
+    select: { id: true, titulo: true, assuntoId: true, resumo: true, aulaId: true },
   });
   // Matéria fora dos cursos dele e sem anotação dele: não existe para ele.
   const liberada = podeVerDisciplina(await acessoDoAluno(usuario.id, usuario.papel), disciplina.id);
@@ -47,7 +47,14 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
     notaId && z.uuid().safeParse(notaId).success
       ? await prisma.nota.findFirst({
           where: { id: notaId, usuarioId: usuario.id, disciplinaId: disciplina.id },
-          select: { id: true, titulo: true, conteudo: true, assuntoId: true, atualizadaEm: true },
+          select: {
+            id: true,
+            titulo: true,
+            conteudo: true,
+            assuntoId: true,
+            atualizadaEm: true,
+            aula: { select: { titulo: true } },
+          },
         })
       : null;
   // Página de outro aluno (ou apagada) na URL: 404, como se não existisse.
@@ -71,6 +78,7 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
         }`}
       >
         {n.titulo}
+        {n.aulaId ? <span className="font-normal text-secundario"> · aula</span> : null}
       </Link>
     </li>
   );
@@ -133,6 +141,7 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
             <EditorNota
               key={aberta.id}
               caderno={disciplina.id}
+              origem={aberta.aula ? `Feita na aula ${aberta.aula.titulo}` : undefined}
               assuntos={arvore.map((a) => ({ id: a.id, nome: a.nome, nivel: a.nivel }))}
               nota={{
                 id: aberta.id,

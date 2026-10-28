@@ -42,12 +42,15 @@ export function EditorNota({
   assuntos,
   caderno,
   aoApagar,
+  origem,
 }: {
   nota: NotaParaEditar;
   assuntos: { id: string; nome: string; nivel: number }[];
   caderno: string;
   /** Para onde ir depois de apagar (padrão: a matéria nas Anotações). */
   aoApagar?: string;
+  /** De onde a anotação veio (ex.: "Feita na aula X"), mostrado acima do título. */
+  origem?: string;
 }) {
   const router = useRouter();
   const [titulo, setTitulo] = useState(nota.titulo);
@@ -282,6 +285,7 @@ export function EditorNota({
           </span>
         </div>
 
+        {origem ? <p className="-mb-2 text-[13px] text-secundario">{origem}</p> : null}
         <label className="sr-only" htmlFor={`titulo-${nota.id}`}>
           Título da anotação
         </label>

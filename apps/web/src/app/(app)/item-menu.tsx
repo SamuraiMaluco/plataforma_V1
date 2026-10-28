@@ -14,12 +14,6 @@ const icones = {
       <path d="m10 9 5 3-5 3z" />
     </>
   ),
-  praticar: (
-    <>
-      <rect x="4" y="3" width="16" height="18" rx="2" />
-      <path d="M8 8h8M8 12h8M8 16h5" />
-    </>
-  ),
   anotacoes: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />,
   desempenho: <path d="M3 20h18M6 16v-5M11 16V6M16 16v-8" />,
 };

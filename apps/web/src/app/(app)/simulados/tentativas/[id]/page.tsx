@@ -32,7 +32,7 @@ export default async function PaginaTentativa({ params }: PageProps<"/simulados/
       acertos: true,
       total: true,
       respostas: { select: { questaoId: true, letra: true, correta: true } },
-      simulado: { select: { id: true, titulo: true, concurso: { select: { nome: true } } } },
+      simulado: { select: { id: true, titulo: true, concurso: { select: { id: true, nome: true } } } },
     },
   });
 
@@ -47,7 +47,7 @@ type Tentativa = {
   acertos: number | null;
   total: number | null;
   respostas: { questaoId: string; letra: string; correta: boolean | null }[];
-  simulado: { id: string; titulo: string; concurso: { nome: string } };
+  simulado: { id: string; titulo: string; concurso: { id: string; nome: string } };
 };
 
 async function EmAndamento({ tentativa: t }: { tentativa: Tentativa }) {
@@ -259,8 +259,8 @@ async function Resultado({ tentativa: t }: { tentativa: Tentativa }) {
 
       <div className="flex flex-wrap gap-3">
         <BotaoLink href={`/simulados/${t.simulado.id}` as Route}>Fazer de novo</BotaoLink>
-        <BotaoLink href="/simulados" variante="secundario">
-          Outros simulados
+        <BotaoLink href={`/cursos/${t.simulado.concurso.id}` as Route} variante="secundario">
+          Voltar ao curso
         </BotaoLink>
       </div>
     </div>

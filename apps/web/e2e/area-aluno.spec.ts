@@ -1,18 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { aviso, cadastrarEConfirmar, criarQuestaoPublicada, emailUnico } from "./util";
 
-// Menu do aluno: Praticar (questões + simulados), Anotações, Desempenho e Minha conta.
+// Menu do aluno: Início, Cursos (aulas, questões, simulados, materiais), Anotações, Desempenho e Minha conta.
 
-test("Praticar junta questões e simulados", async ({ page }) => {
-  await cadastrarEConfirmar(page, "Davi Rocha", emailUnico("praticar"), "segura123");
-  const menu = page.getByRole("navigation", { name: "Navegação principal" });
-  await menu.getByRole("link", { name: "Praticar" }).click();
-  await expect(page).toHaveURL(/\/questoes$/);
-  const abas = page.getByRole("navigation", { name: "Praticar" });
-  await abas.getByRole("link", { name: "Simulados" }).click();
-  await expect(page).toHaveURL(/\/simulados$/);
-  // O item do menu continua marcado dentro de Simulados.
-  await expect(menu.getByRole("link", { name: "Praticar" })).toHaveAttribute("aria-current", "page");
+test("menu: Início, Cursos, Anotações e Desempenho; questões e simulados ficam dentro de Cursos", async ({ page }) => {
+  await cadastrarEConfirmar(page, "Davi Rocha", emailUnico("menu"), "segura123");
+  const menu = page.getByRole("navigation", { name: "Navegação principal" }).getByRole("list");
+  await expect(menu.getByRole("link")).toHaveText(["Início", "Cursos", "Anotações", "Desempenho"]);
+  await menu.getByRole("link", { name: "Cursos" }).click();
+  await expect(page).toHaveURL(/\/cursos$/);
+  // Dentro das questões e dos simulados, o item marcado continua sendo Cursos, com volta para ele.
+  for (const rota of ["/questoes", "/simulados"]) {
+    await page.goto(rota);
+    await expect(menu.getByRole("link", { name: "Cursos" })).toHaveAttribute("aria-current", "page");
+  }
+  await page.getByRole("link", { name: "← Cursos" }).click();
+  await expect(page).toHaveURL(/\/cursos$/);
 });
 
 test("anotações: anotação nova salva sozinha, tem limite e é só do dono", async ({ page }) => {

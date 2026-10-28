@@ -24,7 +24,7 @@ export function BotaoPedir({ concursoId, rotulo = "Quero este curso" }: { concur
         else
           setMensagem({
             tipo: "ok",
-            texto: `Pedido ${r.numero} registrado. Assim que o pagamento for confirmado, o curso aparece em Meus cursos.`,
+            texto: `Pedido ${r.numero} registrado. Assim que o pagamento for confirmado, o curso aparece em Cursos.`,
           });
       } catch {
         setMensagem({ tipo: "erro", texto: "Sem conexão. Tente de novo." });

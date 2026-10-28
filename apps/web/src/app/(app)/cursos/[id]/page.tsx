@@ -2,8 +2,10 @@ import { prisma } from "@app/db";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { ListaAnotacoes } from "@/components/lista-anotacoes";
 import { Cartao } from "@/components/ui";
-import { acessoDoAluno, podeVerCurso } from "@/lib/acesso";
+import { acessoDoAluno, podeVerCurso, podeVerDisciplina } from "@/lib/acesso";
+import { anotacoesDoAluno } from "@/lib/anotacoes";
 import { assistidasDoAluno, cursoPublicado, miniatura, progresso } from "@/lib/cursos";
 import { exigirUsuario } from "@/lib/sessao";
 
@@ -79,6 +81,11 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
     aulas.map((a) => a.id),
   );
   const p = curso ? progresso(curso, assistidas) : null;
+  // Anotações deste curso: das matérias dele ou feitas nas aulas dele. Ninguém
+  // arquiva nada: elas aparecem aqui pelo lugar onde foram feitas.
+  const notas = await anotacoesDoAluno(usuario.id, {
+    OR: [{ disciplinaId: { in: disciplinaIds } }, { aulaId: { in: aulas.map((a) => a.id) } }],
+  });
 
   // Aulas agrupadas por matéria (já vêm na ordem do edital).
   const gruposAulas: { disciplina: string; aulas: typeof aulas }[] = [];
@@ -108,13 +115,14 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
     c.materiais.length ? { id: "materiais", rotulo: `Materiais (${c.materiais.length})` } : null,
     c.simulados.length ? { id: "simulados", rotulo: `Simulados (${c.simulados.length})` } : null,
     materias.length ? { id: "questoes", rotulo: "Questões" } : null,
+    { id: "anotacoes", rotulo: `Minhas anotações (${notas.length})` },
   ].filter((s): s is { id: string; rotulo: string } => s !== null);
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <Link href="/cursos" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Meus cursos
+          ← Cursos
         </Link>
         <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em]">{c.nome}</h1>
         <p className="mt-1 text-secundario">
@@ -147,7 +155,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
         ) : null}
       </div>
 
-      {secoes.length === 0 ? (
+      {secoes.length === 1 ? (
         <Cartao className="px-6 py-10 text-center">
           <h2 className="text-[17px] font-semibold">O conteúdo deste curso está sendo preparado</h2>
           <p className="mx-auto mt-2 max-w-md text-secundario">
@@ -322,6 +330,49 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
           </p>
         </section>
       ) : null}
+
+      <section id="anotacoes" aria-labelledby="titulo-anotacoes" className="scroll-mt-6">
+        <h2 id="titulo-anotacoes" className="text-[20px] font-semibold">
+          Minhas anotações
+        </h2>
+        {notas.length === 0 ? (
+          <Cartao className="mt-3 px-6 py-6">
+            <p className="text-secundario">
+              Anote enquanto assiste às aulas ou estuda uma matéria. Suas anotações deste curso aparecem aqui sozinhas,
+              organizadas por matéria.
+            </p>
+          </Cartao>
+        ) : (
+          <div className="mt-3 flex flex-col gap-4">
+            {c.disciplinas
+              .map((d) => ({ ...d.disciplina, notas: notas.filter((n) => n.disciplina.id === d.disciplina.id) }))
+              .filter((g) => g.notas.length > 0)
+              .map((g) => (
+                <div key={g.id}>
+                  <h3 className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">{g.nome}</h3>
+                  <Cartao className="mt-2">
+                    <ListaAnotacoes
+                      notas={g.notas}
+                      comMateria={false}
+                      curso={{ id: c.id, aulas: new Set(aulas.map((a) => a.id)) }}
+                    />
+                  </Cartao>
+                </div>
+              ))}
+          </div>
+        )}
+        {/* Anotação nova numa matéria do curso (as das aulas nascem na própria aula). */}
+        {c.disciplinas.some((d) => podeVerDisciplina(acesso, d.disciplina.id)) ? (
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <span className="text-secundario">Nova anotação em:</span>
+            {c.disciplinas.map((d) => (
+              <Link key={d.disciplina.id} href={`/anotacoes/${d.disciplina.id}`} className="font-medium text-foco">
+                {d.disciplina.nome}
+              </Link>
+            ))}
+          </p>
+        ) : null}
+      </section>
     </div>
   );
 }

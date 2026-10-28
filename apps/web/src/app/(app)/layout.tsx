@@ -20,12 +20,10 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
             <ItemMenu href="/painel" icone="inicio">
               Início
             </ItemMenu>
-            <ItemMenu href="/cursos" icone="cursos">
-              Meus cursos
-            </ItemMenu>
-            {/* Questões e simulados são o mesmo gesto (resolver): um item só, com abas dentro. */}
-            <ItemMenu href="/questoes" tambem={["/simulados"]} icone="praticar">
-              Praticar
+            {/* Tudo do curso (aulas, questões, simulados, materiais) mora em Cursos:
+                o item fica marcado também nas questões e nos simulados. */}
+            <ItemMenu href="/cursos" tambem={["/questoes", "/simulados"]} icone="cursos">
+              Cursos
             </ItemMenu>
             <ItemMenu href="/anotacoes" icone="anotacoes">
               Anotações

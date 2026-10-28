@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Cartao, Selo } from "@/components/ui";
 import { acessoDoAluno } from "@/lib/acesso";
 import { exigirUsuario } from "@/lib/sessao";
-import { AbasPraticar } from "../abas-praticar";
 
 // Depende do aluno (tentativas dele): a página espera pelos dados.
 export const instant = false;
@@ -46,9 +45,11 @@ export default async function PaginaSimulados() {
 
   return (
     <div className="flex flex-col gap-6">
-      <AbasPraticar />
       <header>
-        <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Simulados</h1>
+        <Link href="/cursos" className="text-sm font-medium text-foco hover:text-foco-escuro">
+          ← Cursos
+        </Link>
+        <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.025em]">Simulados</h1>
         <p className="mt-1 text-secundario">Provas montadas para cada curso, com tempo e resultado por disciplina.</p>
       </header>
 

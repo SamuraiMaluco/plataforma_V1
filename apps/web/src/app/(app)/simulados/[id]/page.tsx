@@ -61,8 +61,8 @@ export default async function PaginaSimulado({ params }: PageProps<"/simulados/[
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/simulados" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Simulados
+        <Link href={`/cursos/${s.concursoId}`} className="text-sm font-medium text-foco hover:text-foco-escuro">
+          ← {s.concurso.nome}
         </Link>
         <p className="mt-3 text-[13px] font-medium uppercase tracking-[0.04em] text-secundario">{s.concurso.nome}</p>
         <h1 className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.025em]">{s.titulo}</h1>

@@ -1,8 +1,10 @@
 import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListaAnotacoes } from "@/components/lista-anotacoes";
 import { Cartao } from "@/components/ui";
 import { acessoDoAluno } from "@/lib/acesso";
+import { anotacoesDoAluno } from "@/lib/anotacoes";
 import { exigirUsuario } from "@/lib/sessao";
 
 export const instant = false;
@@ -14,7 +16,7 @@ const quando = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short"
 export default async function Anotacoes() {
   const usuario = await exigirUsuario();
   const acesso = await acessoDoAluno(usuario.id, usuario.papel);
-  const [disciplinas, recentes] = await Promise.all([
+  const [disciplinas, recentes, cursos] = await Promise.all([
     prisma.disciplina.findMany({
       // Matéria com conteúdo publicado, ou em que o aluno já escreveu.
       where: {
@@ -37,20 +39,36 @@ export default async function Anotacoes() {
         _count: { select: { notas: { where: { usuarioId: usuario.id } } } },
       },
     }),
-    prisma.nota.findMany({
-      where: { usuarioId: usuario.id },
-      orderBy: { atualizadaEm: "desc" },
-      take: 5,
-      select: { id: true, titulo: true, resumo: true, disciplina: { select: { id: true, nome: true } } },
+    anotacoesDoAluno(usuario.id, {}, 5),
+    // Os cursos dele, com as matérias na ordem do edital: é por eles que as anotações se organizam.
+    prisma.concurso.findMany({
+      where: { id: { in: [...acesso.cursos] } },
+      orderBy: { nome: "asc" },
+      select: { id: true, nome: true, disciplinas: { orderBy: { ordem: "asc" }, select: { disciplinaId: true } } },
     }),
   ]);
+  const porId = new Map(disciplinas.map((d) => [d.id, d]));
+  const grupos = cursos
+    .map((c) => ({
+      id: c.id,
+      nome: c.nome,
+      materias: c.disciplinas.map((d) => porId.get(d.disciplinaId)).filter((d) => d !== undefined),
+    }))
+    .filter((g) => g.materias.length > 0);
+  // Matérias fora dos cursos dele (curso vencido, ou admin): ficam juntas no fim.
+  const noCurso = new Set(grupos.flatMap((g) => g.materias.map((m) => m.id)));
+  const outras = disciplinas.filter((d) => !noCurso.has(d.id));
+  if (outras.length > 0) {
+    grupos.push({ id: "outras", nome: grupos.length > 0 ? "Outras matérias" : "Matérias", materias: outras });
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.025em]">Anotações</h1>
         <p className="mt-1 text-secundario">
-          Anotações rápidas por matéria: o macete, a regra, a pegadinha que você não quer esquecer. Só você vê.
+          Anotações rápidas: o macete, a regra, a pegadinha que você não quer esquecer. Cada uma fica no curso e na
+          matéria onde você escreveu. Só você vê.
         </p>
       </header>
 
@@ -60,22 +78,7 @@ export default async function Anotacoes() {
             Continuar de onde parou
           </h2>
           <Cartao className="mt-2">
-            <ul className="divide-y divide-borda">
-              {recentes.map((n) => (
-                <li key={n.id}>
-                  <Link
-                    href={`/anotacoes/${n.disciplina.id}?nota=${n.id}`}
-                    className="flex flex-wrap items-baseline gap-x-3 px-5 py-3.5 hover:bg-superficie sm:px-6"
-                  >
-                    <span className="font-medium">{n.titulo}</span>
-                    <span className="text-[13px] text-secundario">{n.disciplina.nome}</span>
-                    {n.resumo ? (
-                      <span className="w-full truncate font-serif text-sm text-secundario">{n.resumo}</span>
-                    ) : null}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <ListaAnotacoes notas={recentes} />
           </Cartao>
         </section>
       ) : null}
@@ -88,27 +91,34 @@ export default async function Anotacoes() {
           </p>
         </Cartao>
       ) : (
-        <section aria-labelledby="materias">
-          <h2 id="materias" className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">
-            Matérias
-          </h2>
-          <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
-            {disciplinas.map((d) => (
-              <li key={d.id}>
-                <Link href={`/anotacoes/${d.id}`} className="block h-full">
-                  <Cartao className="flex h-full flex-col px-5 py-4 transition hover:border-borda-forte">
-                    <span className="font-semibold">{d.nome}</span>
-                    <span className="mt-auto pt-3 text-[13px] text-secundario">
-                      {d._count.notas === 0
-                        ? "Nenhuma anotação"
-                        : `${d._count.notas} ${d._count.notas === 1 ? "anotação" : "anotações"} · ${quando.format(d.notas[0]?.atualizadaEm ?? new Date())}`}
-                    </span>
-                  </Cartao>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <div className="flex flex-col gap-6">
+          {grupos.map((g) => (
+            <section key={g.id} aria-labelledby={`curso-${g.id}`}>
+              <h2
+                id={`curso-${g.id}`}
+                className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario"
+              >
+                {g.nome}
+              </h2>
+              <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+                {g.materias.map((d) => (
+                  <li key={d.id}>
+                    <Link href={`/anotacoes/${d.id}`} className="block h-full">
+                      <Cartao className="flex h-full flex-col px-5 py-4 transition hover:border-borda-forte">
+                        <span className="font-semibold">{d.nome}</span>
+                        <span className="mt-auto pt-3 text-[13px] text-secundario">
+                          {d._count.notas === 0
+                            ? "Nenhuma anotação"
+                            : `${d._count.notas} ${d._count.notas === 1 ? "anotação" : "anotações"} · ${quando.format(d.notas[0]?.atualizadaEm ?? new Date())}`}
+                        </span>
+                      </Cartao>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );

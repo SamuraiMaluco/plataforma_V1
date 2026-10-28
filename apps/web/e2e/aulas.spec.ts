@@ -89,7 +89,7 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
   await expect(page.getByRole("link", { name: /Começar a assistir/ })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Navegação principal" })
-    .getByRole("link", { name: "Meus cursos", exact: true })
+    .getByRole("link", { name: "Cursos", exact: true })
     .click();
   await expect(page.getByText("0 de 1 aula assistida").first()).toBeVisible();
   await page.getByRole("link", { name: "Entrar no curso →" }).click();
@@ -152,7 +152,21 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
     "aria-valuenow",
     "100",
   );
-  // A anotação também está em Anotações, na matéria.
+  // A anotação se localiza sozinha: aparece no curso (abrindo na própria aula), no Início e
+  // em Anotações, agrupada pelo curso e com o lugar de onde veio.
+  await page.goto(`/cursos/${concurso.id}`);
+  const doCurso = page.getByRole("region", { name: "Minhas anotações" });
+  await expect(doCurso.getByRole("link", { name: new RegExp(`aula ${titulo}`) })).toHaveAttribute(
+    "href",
+    new RegExp(`/cursos/${concurso.id}/aulas/${aulaId}\\?nota=`),
+  );
+  await page.goto("/painel");
+  await expect(page.getByRole("region", { name: "Suas anotações" }).getByText(`aula ${titulo}`)).toBeVisible();
+  await page.goto("/anotacoes");
+  await expect(page.getByRole("heading", { name: concurso.nome })).toBeVisible();
+  // A anotação também está em Anotações, na matéria, dizendo de que aula veio.
+  await page.goto(urlNota.replace(/\/cursos\/.*\?/, `/anotacoes/${disciplinaId}?`));
+  await expect(page.getByText(`Feita na aula ${titulo}`)).toBeVisible();
   await page.goto(`/anotacoes/${disciplinaId}`);
   await expect(page.getByRole("link", { name: titulo }).first()).toBeVisible();
 

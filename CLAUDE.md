@@ -14,9 +14,9 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 - **Fase 2b, Simulados do aluno** (feita): `/simulados` (lista por concurso), página do simulado com tentativas anteriores, prova com relógio, mapa de questões e resposta salva a cada clique (`respostas_simulado`), finalizar manual ou pelo fim do tempo, resultado com resumo, tabela por disciplina e correção comentada. Uma tentativa em andamento por aluno e simulado (índice parcial); pode refazer.
 
-- **Fase 3, Área do aluno** (feita): menu **Início · Praticar · Anotações · Desempenho** + **Minha conta** (no cartão do usuário).
-  - **Praticar** junta `/questoes` e `/simulados` (abas `AbasPraticar`; o item do menu fica marcado nas duas rotas via `tambem`).
-  - **Anotações** (o diferencial): anotações **rápidas** por disciplina (até 2.000 caracteres cada, contador sempre visível; não é caderno infinito), agrupadas por assunto ou "sem assunto", editor Tiptap com formatação simples (títulos, negrito, itálico, destaque, listas, citação) e salvamento automático. `EditorNota` é um componente sozinho para abrir ao lado do player quando as aulas chegarem (player em janela flutuante + nota ganha `aulaId`).
+- **Fase 3, Área do aluno** (feita; menu revisto em out/2026): menu **Início · Cursos · Anotações · Desempenho** + **Minha conta** (no cartão do usuário).
+  - **Cursos** (`/cursos`) é a porta de tudo o que o aluno contratou: dentro de cada curso estão aulas, questões por matéria, simulados, materiais e as anotações daquele curso. `/questoes` e `/simulados` não estão no menu; o item **Cursos** fica marcado nelas (via `tambem`) e elas têm "← curso" para voltar.
+  - **Anotações** (o diferencial): a anotação **se localiza sozinha** pelo lugar onde nasceu (matéria › assunto, e a aula, se foi feita assistindo): aparece no **Início** (recentes), na **página do curso** (seção "Minhas anotações", por matéria; a feita numa aula abre na própria aula) e na aba **Anotações**, com as matérias **agrupadas por curso** (`lib/anotacoes.ts` + `components/lista-anotacoes.tsx`, que mostra o "endereço" de cada uma). Anotações **rápidas** por disciplina (até 2.000 caracteres cada, contador sempre visível; não é caderno infinito), agrupadas por assunto ou "sem assunto", editor Tiptap com formatação simples (títulos, negrito, itálico, destaque, listas, citação) e salvamento automático. `EditorNota` é um componente sozinho para abrir ao lado do player quando as aulas chegarem (player em janela flutuante + nota ganha `aulaId`).
   - **Desempenho**: respondidas, aproveitamento, dias de estudo, sequência, gráfico de 30 dias, progresso e acerto por matéria, assuntos para revisar, últimos simulados. Junta questões avulsas e simulados finalizados.
   - **Minha conta**: nome, e-mail, troca de senha (derruba outras sessões), sair de todos os aparelhos. Assinatura entra na fase 4.
 
@@ -51,7 +51,7 @@ Próxima: **PagBank (fase 4)**: o webhook verificado chama `confirmarPedido(pris
 ```text
 apps/web/src/
   app/(conta)/   entrar, cadastro, esqueci-senha, redefinir-senha (fundo oceano + cartão)
-  app/(app)/     área logada: painel, questoes + simulados (Praticar), anotacoes, desempenho, conta
+  app/(app)/     área logada: painel, cursos (catálogo, página do curso, aulas), questoes + simulados (dentro de Cursos), anotacoes, desempenho, conta
   app/api/auth/  rotas do Better Auth
   lib/auth.ts    configuração do Better Auth (servidor)
   app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), pendentes (revisão), importar JSON, cadastros, Server Actions
