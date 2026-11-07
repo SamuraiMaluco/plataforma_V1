@@ -127,7 +127,9 @@ export const materialSchema = z.object({
 });
 
 export const simuladoSchema = z.object({
-  concursoId: id,
+  concursoId: z.uuid({ error: "Escolha o curso." }),
+  // Fixa ou embaralhada por tentativa (ver ordem.ts).
+  ordemAluno: z.enum(["FIXA", "EMBARALHADA", "EMBARALHADA_POR_DISCIPLINA"]).default("FIXA"),
   titulo: texto(3, 120, "o título"),
   descricao: z.string().trim().max(2000, "A descrição pode ter no máximo 2000 caracteres.").optional(),
   // Vazio = sem tempo limite.

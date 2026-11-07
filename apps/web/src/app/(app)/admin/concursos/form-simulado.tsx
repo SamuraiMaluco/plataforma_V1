@@ -1,29 +1,68 @@
 "use client";
 
+import { ORDENS_SIMULADO, type OrdemSimulado, ROTULO_ORDEM } from "@app/validators";
 import { useRouter } from "next/navigation";
 import { erroDe, MensagemAcao, useAcaoFormulario, valorDe } from "@/components/admin";
-import { AreaTexto, Botao, Campo } from "@/components/ui";
+import { AreaTexto, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { salvarSimulado } from "./acoes";
 
-type Simulado = { id: string; titulo: string; descricao: string; tempoMinutos: number | null };
+type Simulado = {
+  id: string;
+  titulo: string;
+  descricao: string;
+  tempoMinutos: number | null;
+  ordemAluno: OrdemSimulado;
+};
 
-/** Cria (sem `simulado`) ou edita os dados de um simulado. Ao criar, abre o montador. */
-export function FormSimulado({ concursoId, simulado }: { concursoId: string; simulado?: Simulado }) {
+/**
+ * Cria (sem `simulado`) ou edita os dados de um simulado. Ao criar, abre o montador.
+ * Dentro de um curso, o curso já vem dado (`concursoId`); na aba Simulados, o
+ * admin escolhe o curso (`cursos`).
+ */
+export function FormSimulado({
+  concursoId,
+  cursos,
+  simulado,
+}: {
+  concursoId?: string;
+  cursos?: { id: string; nome: string }[];
+  simulado?: Simulado;
+}) {
   const router = useRouter();
   const pronto = usePronto();
   const { estado, acao, pendente, versao } = useAcaoFormulario(async (anterior, fd) => {
     const r = await salvarSimulado(anterior, fd);
-    if (r.ok && !simulado && r.id) router.push(`/admin/concursos/${concursoId}/simulados/${r.id}`);
+    const curso = concursoId ?? fd.get("concursoId");
+    if (r.ok && !simulado && r.id && typeof curso === "string") {
+      router.push(`/admin/concursos/${curso}/simulados/${r.id}`);
+    }
     return r;
   });
   const prefixo = simulado ? "simulado" : "novo-simulado";
 
   return (
     <form key={versao} action={acao} className="flex flex-col gap-4 p-5 sm:p-6">
-      <input type="hidden" name="concursoId" value={concursoId} />
+      {concursoId ? <input type="hidden" name="concursoId" value={concursoId} /> : null}
       {simulado ? <input type="hidden" name="id" value={simulado.id} /> : null}
       <MensagemAcao estado={estado} />
+      {!concursoId && cursos ? (
+        <Seletor
+          id={`${prefixo}-curso`}
+          name="concursoId"
+          rotulo="Curso"
+          defaultValue={valorDe(estado, "concursoId")}
+          erro={erroDe(estado, "concursoId")}
+          dica="As questões vêm das matérias deste curso."
+        >
+          <option value="">Escolha…</option>
+          {cursos.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nome}
+            </option>
+          ))}
+        </Seletor>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
         <Campo
           id={`${prefixo}-titulo`}
@@ -43,6 +82,20 @@ export function FormSimulado({ concursoId, simulado }: { concursoId: string; sim
           erro={erroDe(estado, "tempoMinutos")}
         />
       </div>
+      <Seletor
+        id={`${prefixo}-ordem`}
+        name="ordemAluno"
+        rotulo="Ordem das questões para o aluno"
+        defaultValue={valorDe(estado, "ordemAluno", simulado?.ordemAluno ?? "FIXA")}
+        erro={erroDe(estado, "ordemAluno")}
+        dica="Embaralhada: cada aluno (e cada tentativa) recebe uma ordem diferente, o que dificulta passar a cola."
+      >
+        {ORDENS_SIMULADO.map((o) => (
+          <option key={o} value={o}>
+            {ROTULO_ORDEM[o]}
+          </option>
+        ))}
+      </Seletor>
       {simulado ? (
         <AreaTexto
           id={`${prefixo}-descricao`}

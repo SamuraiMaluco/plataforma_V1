@@ -134,13 +134,13 @@ test("catálogo → cadastro com o curso → pedido → admin confirma → aluno
 
   // --- Admin confirma o pagamento -------------------------------------------
   await entrar(page, emailAdmin);
-  await page.goto("/admin/pedidos");
+  await page.goto("/admin/financeiro/pedidos");
   const linha = page.getByRole("listitem").filter({ hasText: emailAluno });
   await expect(linha).toContainText(nome);
   aceitarConfirmacao(page);
   await linha.getByRole("button", { name: "Confirmar pagamento" }).click();
   await expect(page.getByText(emailAluno)).toHaveCount(0);
-  await page.goto("/admin/pedidos?status=PAGO");
+  await page.goto("/admin/financeiro/pedidos?status=PAGO");
   await expect(page.getByRole("listitem").filter({ hasText: emailAluno })).toContainText(
     "pagamento confirmado pelo admin",
   );

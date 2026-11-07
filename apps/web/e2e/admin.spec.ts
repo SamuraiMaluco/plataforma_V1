@@ -31,7 +31,10 @@ test("aluno recebe 404 em toda a área admin, sem ver nada dela", async ({ page 
     "/admin/pendentes",
     "/admin/aulas",
     "/admin/aulas/nova",
-    "/admin/pedidos",
+    "/admin/financeiro",
+    "/admin/financeiro/pedidos",
+    "/admin/financeiro/despesas",
+    "/admin/simulados",
   ]) {
     const resposta = await page.goto(rota);
     expect(resposta?.status(), rota).toBe(404);
@@ -296,6 +299,8 @@ test("admin importa questões de um JSON, sem duplicar ao reenviar", async ({ pa
     page.getByRole("region", { name: "Como o aluno vai ver" }).getByText("Item errado: a afirmação é falsa."),
   ).toBeVisible();
   await page.getByRole("button", { name: /^Publicar( e ir para a próxima)?$/ }).click();
+  // Espera o servidor confirmar (a questão sai da lista) antes de sair da página.
+  await expect(lista.getByRole("link", { name: new RegExp(`certo ou errado \\(${marca}\\)`) })).toHaveCount(0);
   await page.goto(`/admin/questoes?busca=${marca}&status=PUBLICADA`);
   await expect(page.getByText("2 questões com estes filtros.")).toBeVisible();
 

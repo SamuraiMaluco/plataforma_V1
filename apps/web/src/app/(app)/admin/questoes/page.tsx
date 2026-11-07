@@ -7,6 +7,7 @@ import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
 import { rotuloOrigem } from "@/lib/rotulos";
 import { exigirAdmin } from "@/lib/sessao";
+import { SubabasBanco } from "../abas-admin";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
@@ -113,6 +114,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
 
   return (
     <div className="flex flex-col gap-6">
+      <SubabasBanco />
       <CabecalhoSecao
         titulo="Banco de questões"
         descricao={`${total} ${total === 1 ? "questão" : "questões"}${temFiltro ? " com estes filtros" : ""}. Cada uma pode entrar em quantos simulados precisar.`}

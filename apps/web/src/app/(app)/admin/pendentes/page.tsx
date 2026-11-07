@@ -8,6 +8,7 @@ import { Cartao, Selo } from "@/components/ui";
 import { caminhos } from "@/lib/arvore";
 import { rotuloOrigem } from "@/lib/rotulos";
 import { exigirAdmin } from "@/lib/sessao";
+import { SubabasBanco } from "../abas-admin";
 import { PreviaQuestao } from "../questoes/previa-questao";
 import { AcoesRevisao, PublicarLimpas } from "./painel-revisao";
 
@@ -87,6 +88,7 @@ export default async function PaginaPendentes({ searchParams }: PageProps<"/admi
 
   return (
     <div className="flex flex-col gap-6">
+      <SubabasBanco />
       <CabecalhoSecao
         titulo="Pendentes"
         descricao={

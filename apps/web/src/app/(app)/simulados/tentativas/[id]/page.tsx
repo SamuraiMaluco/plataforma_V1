@@ -1,4 +1,5 @@
 import { prisma } from "@app/db";
+import { type OrdemSimulado, ordemDaTentativa } from "@app/validators";
 import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,7 +33,9 @@ export default async function PaginaTentativa({ params }: PageProps<"/simulados/
       acertos: true,
       total: true,
       respostas: { select: { questaoId: true, letra: true, correta: true } },
-      simulado: { select: { id: true, titulo: true, concurso: { select: { id: true, nome: true } } } },
+      simulado: {
+        select: { id: true, titulo: true, ordemAluno: true, concurso: { select: { id: true, nome: true } } },
+      },
     },
   });
 
@@ -47,7 +50,12 @@ type Tentativa = {
   acertos: number | null;
   total: number | null;
   respostas: { questaoId: string; letra: string; correta: boolean | null }[];
-  simulado: { id: string; titulo: string; concurso: { id: string; nome: string } };
+  simulado: {
+    id: string;
+    titulo: string;
+    ordemAluno: OrdemSimulado;
+    concurso: { id: string; nome: string };
+  };
 };
 
 async function EmAndamento({ tentativa: t }: { tentativa: Tentativa }) {
@@ -60,7 +68,7 @@ async function EmAndamento({ tentativa: t }: { tentativa: Tentativa }) {
           id: true,
           tipo: true,
           enunciado: true,
-          disciplina: { select: { nome: true } },
+          disciplina: { select: { id: true, nome: true } },
           // Regra 2: sem `correta` e sem `comentario` enquanto a prova está aberta.
           alternativas: { orderBy: { letra: "asc" }, select: { letra: true, texto: true } },
         },
@@ -75,7 +83,7 @@ async function EmAndamento({ tentativa: t }: { tentativa: Tentativa }) {
         titulo={t.simulado.titulo}
         prazo={t.prazo?.toISOString() ?? null}
         respostasIniciais={Object.fromEntries(t.respostas.map((r) => [r.questaoId, r.letra]))}
-        questoes={itens.map(({ questao: q }) => ({
+        questoes={naOrdem(itens, t).map(({ questao: q }) => ({
           id: q.id,
           tipo: q.tipo,
           disciplina: q.disciplina.nome,
@@ -87,13 +95,22 @@ async function EmAndamento({ tentativa: t }: { tentativa: Tentativa }) {
   );
 }
 
+/**
+ * A ordem que este aluno vê nesta tentativa (fixa ou embaralhada pela semente
+ * do id da tentativa): a mesma na prova, ao reabrir e na correção.
+ */
+function naOrdem<T extends { questao: { disciplina: { id: string } } }>(itens: T[], t: Tentativa): T[] {
+  const comDisciplina = itens.map((item) => ({ item, disciplinaId: item.questao.disciplina.id }));
+  return ordemDaTentativa(comDisciplina, t.simulado.ordemAluno, t.id).map((x) => x.item);
+}
+
 function duracao(inicio: Date, fim: Date): string {
   const min = Math.max(1, Math.round((fim.getTime() - inicio.getTime()) / 60_000));
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
 async function Resultado({ tentativa: t }: { tentativa: Tentativa }) {
-  const itens = await prisma.simuladoQuestao.findMany({
+  const itensMontados = await prisma.simuladoQuestao.findMany({
     where: { simuladoId: t.simulado.id },
     orderBy: { ordem: "asc" },
     select: {
@@ -110,6 +127,7 @@ async function Resultado({ tentativa: t }: { tentativa: Tentativa }) {
       },
     },
   });
+  const itens = naOrdem(itensMontados, t);
   const minhas = new Map(t.respostas.map((r) => [r.questaoId, r]));
   const acertos = t.acertos ?? 0;
   const total = t.total ?? itens.length;

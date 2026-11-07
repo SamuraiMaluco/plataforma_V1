@@ -1,9 +1,9 @@
 import { prisma } from "@app/db";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { CabecalhoSecao } from "@/components/admin";
 import { Cartao } from "@/components/ui";
 import { exigirAdmin } from "@/lib/sessao";
+import { SubabasBanco } from "../abas-admin";
 import { BotaoCopiar, Importador } from "./importador";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
@@ -51,11 +51,9 @@ export default async function PaginaImportar() {
 
   return (
     <div className="flex flex-col gap-6">
+      <SubabasBanco />
       <div>
-        <Link href="/admin/questoes" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Banco de questões
-        </Link>
-        <div className="mt-2">
+        <div>
           <CabecalhoSecao
             titulo="Importar questões"
             descricao="Envie um arquivo .json com várias questões de uma vez. Primeiro verifique; nada é gravado até você confirmar."

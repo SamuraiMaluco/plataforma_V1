@@ -4,8 +4,11 @@ import { randomInt } from "node:crypto";
 import { prisma } from "@app/db";
 import {
   concursoSchema,
+  embaralharCom,
+  embaralharDentroDasDisciplinas,
   errosPorCampo,
   MAX_QUESTOES_SIMULADO,
+  organizarPorDisciplina,
   regraSimuladoSchema,
   simuladoSchema,
   slugificar,
@@ -98,6 +101,7 @@ export async function salvarSimulado(_: Resultado | null, fd: FormData): Promise
     titulo: v.data.titulo,
     descricao: v.data.descricao || null,
     tempoMinutos: v.data.tempoMinutos ?? null,
+    ordemAluno: v.data.ordemAluno,
   };
   return gravar(
     async () => {
@@ -371,5 +375,61 @@ export async function gerarPorRegra(simuladoId: string, entrada: unknown): Promi
     refresh();
     const base = `${escolhidas.length} ${escolhidas.length === 1 ? "questão adicionada" : "questões adicionadas"}.`;
     return { ok: true, mensagem: faltas.length > 0 ? `${base} Faltaram: ${faltas.join("; ")}.` : base };
+  }, {});
+}
+
+// --- Ordem das questões ------------------------------------------------------
+
+export type ModoReordenar = "disciplina" | "embaralhar" | "embaralhar-disciplina";
+
+/**
+ * Reorganiza as questões já no simulado: agrupa por disciplina (ordem do
+ * edital), embaralha tudo, ou embaralha dentro de cada disciplina. A ordem do
+ * aluno pode ainda ser embaralhada por tentativa (campo "Ordem para o aluno").
+ */
+export async function reordenarSimulado(simuladoId: string, modo: ModoReordenar): Promise<Resultado> {
+  await exigirAdminNaAcao();
+  if (!idSchema.safeParse(simuladoId).success) return { ok: false, mensagem: "Simulado inválido." };
+  if (!["disciplina", "embaralhar", "embaralhar-disciplina"].includes(modo)) {
+    return { ok: false, mensagem: "Opção inválida." };
+  }
+  const s = await prisma.simulado.findUnique({
+    where: { id: simuladoId },
+    select: {
+      concurso: { select: { disciplinas: { orderBy: { ordem: "asc" }, select: { disciplinaId: true } } } },
+      questoes: { orderBy: { ordem: "asc" }, select: { questaoId: true, questao: { select: { disciplinaId: true } } } },
+    },
+  });
+  if (!s) return { ok: false, mensagem: "Simulado não encontrado." };
+  if (s.questoes.length < 2) return { ok: false, mensagem: "Adicione pelo menos duas questões." };
+  const edital = s.concurso.disciplinas.map((d) => d.disciplinaId);
+  const itens = s.questoes.map((q) => ({ questaoId: q.questaoId, disciplinaId: q.questao.disciplinaId }));
+  // Sorteio do crypto: a ordem não é previsível.
+  const sortear = () => randomInt(2 ** 32) / 2 ** 32;
+  const nova =
+    modo === "disciplina"
+      ? organizarPorDisciplina(itens, edital)
+      : modo === "embaralhar"
+        ? embaralharCom(itens, sortear)
+        : embaralharDentroDasDisciplinas(itens, sortear, edital);
+  return gravar(async () => {
+    await prisma.$transaction(
+      nova.map((q, ordem) =>
+        prisma.simuladoQuestao.update({
+          where: { simuladoId_questaoId: { simuladoId, questaoId: q.questaoId } },
+          data: { ordem },
+        }),
+      ),
+    );
+    refresh();
+    return {
+      ok: true,
+      mensagem:
+        modo === "disciplina"
+          ? "Questões organizadas por disciplina."
+          : modo === "embaralhar"
+            ? "Questões embaralhadas."
+            : "Questões embaralhadas dentro de cada disciplina.",
+    };
   }, {});
 }

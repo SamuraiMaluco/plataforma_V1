@@ -47,7 +47,7 @@ export default async function VisaoGeral() {
             {aguardando > 0 ? (
               <>
                 {" "}
-                <Link href="/admin/pedidos" className="font-semibold text-foco">
+                <Link href="/admin/financeiro/pedidos" className="font-semibold text-foco">
                   {aguardando} {aguardando === 1 ? "pedido aguarda" : "pedidos aguardam"} confirmação →
                 </Link>
               </>

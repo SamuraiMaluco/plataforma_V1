@@ -1,5 +1,5 @@
 import { type Prisma, prisma } from "@app/db";
-import { MAX_QUESTOES_SIMULADO, ROTULO_PUBLICACAO, ROTULO_STATUS } from "@app/validators";
+import { MAX_QUESTOES_SIMULADO, ROTULO_ORDEM, ROTULO_PUBLICACAO, ROTULO_STATUS } from "@app/validators";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { achatar, montarArvore } from "@/lib/arvore";
 import { rotuloOrigem } from "@/lib/rotulos";
 import { exigirAdmin } from "@/lib/sessao";
 import { FormSimulado } from "../../../form-simulado";
-import { AcoesSimulado, BotaoAdicionar, GerarPorRegra, ListaQuestoesSimulado } from "./montador";
+import { AcoesSimulado, BotaoAdicionar, GerarPorRegra, ListaQuestoesSimulado, OrdenarQuestoes } from "./montador";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
@@ -34,6 +34,7 @@ async function buscar(concursoId: string, simuladoId: string) {
       titulo: true,
       descricao: true,
       tempoMinutos: true,
+      ordemAluno: true,
       status: true,
       concurso: {
         select: {
@@ -156,7 +157,8 @@ export default async function MontarSimulado({
           </header>
           <p className="mt-1 text-secundario">
             {s.questoes.length} de até {MAX_QUESTOES_SIMULADO} questões
-            {s.tempoMinutos ? ` · ${s.tempoMinutos} minutos` : " · sem limite de tempo"}
+            {s.tempoMinutos ? ` · ${s.tempoMinutos} minutos` : " · sem limite de tempo"} · ordem para o aluno:{" "}
+            {ROTULO_ORDEM[s.ordemAluno].toLowerCase()}
           </p>
         </div>
         <AcoesSimulado simuladoId={s.id} publicado={publicado} vazio={s.questoes.length === 0} />
@@ -167,6 +169,7 @@ export default async function MontarSimulado({
           <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
             Questões do simulado ({s.questoes.length})
           </h2>
+          {s.questoes.length > 1 ? <OrdenarQuestoes simuladoId={s.id} /> : null}
           <ListaQuestoesSimulado
             simuladoId={s.id}
             itens={s.questoes.map(({ questao: q }) => ({
@@ -311,6 +314,7 @@ export default async function MontarSimulado({
             titulo: s.titulo,
             descricao: s.descricao ?? "",
             tempoMinutos: s.tempoMinutos,
+            ordemAluno: s.ordemAluno,
           }}
         />
       </Cartao>

@@ -30,6 +30,11 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
 
 - **Cursos à venda** (feita, out/2026): na tela, **concurso virou "curso"** (no banco continua `concursos`/`Concurso`; não renomeie). O curso tem **preço** (`precoCentavos`; vazio = fora do catálogo, 0 = grátis) e **acesso** (`acessoMeses`; vazio = vitalício), **materiais em PDF** (`materiais`, por matéria ou geral), aulas e simulados; as matérias do curso definem as questões que o aluno resolve. **Catálogo público** `/catalogo` → cadastro já com o curso (`/cadastro?curso=`) → depois de confirmar o e-mail cai em `/cursos/catalogo?quero=` → **pedido** (`pedidos`, preço fotografado, um pendente por aluno e curso). Grátis libera na hora; pago espera o admin confirmar em **Administração › Pedidos** (onde também dá para liberar um curso por e-mail, como cortesia). Só a **matrícula** (`matriculas`) dá acesso; comprar de novo um curso por período soma meses a partir do fim atual. Aluno não troca de curso: **adiciona** outro pelo catálogo. Regras em `packages/db/src/venda.ts` (`criarPedido`, `confirmarPedido` idempotente, `cancelarPedido`, `concederCurso`), com testes no banco. Área do aluno: **Meus cursos** (`/cursos`), página do curso (`/cursos/[id]`: aulas, materiais, simulados, questões por matéria), aula em `/cursos/[id]/aulas/[aulaId]` (links antigos `/aulas/...` redirecionam).
 
+- **Gestão do admin** (feita, nov/2026): abas **Visão geral · Cursos · Simulados · Banco de questões · Aulas · Financeiro · Disciplinas e assuntos** (`abas-admin.tsx`; `tambem` marca a aba certa em rotas de outra pasta).
+  - **Simulados** (`/admin/simulados`): todos os simulados, filtro por curso, criar escolhendo o curso, tempo e **ordem para o aluno** (`simulados.ordemAluno`: `FIXA`, `EMBARALHADA` ou `EMBARALHADA_POR_DISCIPLINA`). O montador continua em `/admin/concursos/[id]/simulados/[sid]` e ganhou **Organizar: por disciplina (ordem do edital) · embaralhar dentro de cada disciplina · embaralhar tudo** (`reordenarSimulado`, sorteio do `crypto`). Ordem embaralhada do aluno: `ordemDaTentativa()` (`packages/validators/src/ordem.ts`) com **semente = id da tentativa**: nada é guardado e a prova, a reabertura e a correção mostram a mesma ordem.
+  - **Banco de questões** tem subabas **Questões · Pendentes · Importar** (as rotas `/admin/pendentes` e `/admin/importar` continuam as mesmas).
+  - **Financeiro** (`/admin/financeiro`, subabas **Resumo · Pedidos · Despesas**; Pedidos mudou para `/admin/financeiro/pedidos`): receita bruta (pedidos pagos, pelo mês do pagamento em Brasília), despesas, **renda líquida = bruta − despesas**, a receber (pedidos pendentes), gráfico mês a mês (colunas bruta/despesas + linha líquida, com tabela), receita por curso e despesas por categoria; períodos 12 meses, 6 meses, ano, mês. **Despesas** (`despesas`): avulsa conta no mês dela; **mensal** conta todo mês até ser encerrada (`ate`). Cálculo puro em `packages/validators/src/financeiro.ts` (com testes), leitura em `lib/financeiro.ts`.
+
 Próxima: **PagBank (fase 4)**: o webhook verificado chama `confirmarPedido(prisma, pedidoId, "pagbank")`. Depois, deploy no Railway. Uma fase só começa quando a anterior passa no critério de pronto.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
@@ -64,7 +69,7 @@ packages/validators/ schemas Zod compartilhados + testes
 
 ## Regras inegociáveis
 
-1. **Só pagamento confirmado libera acesso**: hoje o admin em Pedidos; na fase 4, **só o webhook verificado do PagBank**. A página de retorno só mostra "confirmando". Confere o `x-authenticity-token` e consulta o pedido na API antes de liberar. Webhook idempotente.
+1. **Só pagamento confirmado libera acesso**: hoje o admin em Financeiro › Pedidos; na fase 4, **só o webhook verificado do PagBank**. A página de retorno só mostra "confirmando". Confere o `x-authenticity-token` e consulta o pedido na API antes de liberar. Webhook idempotente.
 2. **Gabarito nunca vai ao navegador antes da resposta.** Correção no servidor.
 3. **Limite do plano grátis conferido no servidor**, em `America/Sao_Paulo`.
 4. **Isolamento entre alunos**: recurso de outro aluno responde 404, não 403. Conteúdo de curso que o aluno não tem também é 404 (ou leva ao catálogo).
@@ -142,4 +147,6 @@ pnpm lint; pnpm typecheck; pnpm test; pnpm e2e; pnpm build
 **Catálogo em cache:** `cursosAVenda()` (`lib/vitrine.ts`) e `cursosPublicados()` usam a etiqueta `catalogo`. Curso criado direto no banco (seed, SQL, teste) só aparece no catálogo depois de uma gravação pelo painel ou em ~1 min.
 
 **Testes e2e e matrícula:** `criarQuestaoPublicada(email)` já cria um curso com a disciplina e matricula o dono do e-mail; `criarSimuladoPublicado(ids, dados, email)` idem; `matricular(email, cursoId)` para os demais. Sem matrícula, o aluno não vê nada (é o comportamento certo). Depois de confirmar o e-mail, o aluno cai em `/cursos/catalogo`, não no painel.
+
+**Valores em reais sem `tabular-nums`.** Na fonte da interface, os números tabulares espaçam a vírgula e o ponto ("R$ 1 . 843 , 00"). Em dinheiro, use o texto normal.
 

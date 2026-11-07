@@ -266,6 +266,12 @@ model ConcursoDisciplina {
   @@map("concursos_disciplinas")
 }
 
+enum OrdemSimulado {
+  FIXA
+  EMBARALHADA
+  EMBARALHADA_POR_DISCIPLINA
+}
+
 model Simulado {
   id           String            @id @default(uuid(7)) @db.Uuid
   concursoId   String            @db.Uuid
@@ -275,6 +281,10 @@ model Simulado {
   descricao    String?
   // Vazio = sem tempo limite.
   tempoMinutos Int?              @db.SmallInt
+  // Ordem em que o aluno vê as questões. Embaralhada = cada tentativa tem a sua
+  // (calculada a partir do id da tentativa: não precisa guardar, e reabrir a
+  // prova mostra a mesma ordem).
+  ordemAluno   OrdemSimulado     @default(FIXA)
   status       StatusPublicacao  @default(RASCUNHO)
   criadoEm     DateTime          @default(now())
   atualizadoEm DateTime          @updatedAt
@@ -549,3 +559,26 @@ model Matricula {
   @@index([concursoId])
   @@map("matriculas")
 }
+
+// ---------------------------------------------------------------------------
+// Financeiro. A receita vem dos pedidos pagos; as despesas o admin lança aqui.
+// Renda líquida = receita - despesas do período.
+// ---------------------------------------------------------------------------
+
+model Despesa {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  descricao     String
+  // Texto livre com sugestões na tela (Hospedagem, Taxas, Marketing...).
+  categoria     String
+  valorCentavos Int
+  // Dia da despesa. Mensal: conta todo mês, deste mês em diante.
+  data          DateTime  @db.Date
+  mensal        Boolean   @default(false)
+  // Mensal encerrada: último mês em que ainda conta (vazio = segue contando).
+  ate           DateTime? @db.Date
+  criadaEm      DateTime  @default(now())
+
+  @@index([data])
+  @@map("despesas")
+}
+

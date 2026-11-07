@@ -6,6 +6,7 @@ import { z } from "zod";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
 import { exigirAdmin } from "@/lib/sessao";
+import { SubabasFinanceiro } from "../../abas-admin";
 import { AcoesPedido, FormConceder } from "./controles";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
@@ -27,7 +28,7 @@ const quando = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
 });
 
-export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/pedidos">) {
+export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/financeiro/pedidos">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
   await exigirAdmin();
   const brutos = await searchParams;
@@ -76,7 +77,7 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
   const link = (status: string) => {
     const p = new URLSearchParams({ status });
     if (f.curso) p.set("curso", f.curso);
-    return `/admin/pedidos?${p.toString()}` as const;
+    return `/admin/financeiro/pedidos?${p.toString()}` as const;
   };
   const origem = (por: string | null) =>
     por === "gratis"
@@ -89,6 +90,7 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
 
   return (
     <div className="flex flex-col gap-6">
+      <SubabasFinanceiro />
       <CabecalhoSecao
         titulo="Pedidos"
         descricao="O aluno pede um curso pelo catálogo. Enquanto o pagamento online não está ligado, confira o pagamento e confirme aqui: o curso é liberado na hora."
@@ -109,7 +111,7 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
 
       <Cartao>
         <search className="border-b border-borda px-5 py-4 sm:px-6">
-          <form action="/admin/pedidos" className="flex flex-wrap items-end gap-3">
+          <form action="/admin/financeiro/pedidos" className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="status" value={f.status} />
             <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium">
               Busca

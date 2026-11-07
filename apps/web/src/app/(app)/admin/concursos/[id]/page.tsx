@@ -77,7 +77,7 @@ export default async function PaginaConcurso({ params }: PageProps<"/admin/concu
             ? "Fora do catálogo (sem preço)."
             : `${formatarPreco(c.precoCentavos)} · ${rotuloAcesso(c.acessoMeses)}`}
           {" · "}
-          <Link href={`/admin/pedidos?curso=${c.id}&status=PAGO`} className="font-medium text-foco">
+          <Link href={`/admin/financeiro/pedidos?curso=${c.id}&status=PAGO`} className="font-medium text-foco">
             {c._count.matriculas} {c._count.matriculas === 1 ? "aluno" : "alunos"}
           </Link>
         </p>

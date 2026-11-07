@@ -12,6 +12,7 @@ import {
   moverQuestao,
   publicarSimulado,
   removerQuestao,
+  reordenarSimulado,
 } from "../../../acoes";
 
 type Mensagem = { tipo: "erro" | "sucesso"; texto: string } | null;
@@ -79,6 +80,48 @@ export function AcoesSimulado({
   );
 }
 
+// --- Ordem das questões -------------------------------------------------------
+
+/** Organizar por disciplina ou embaralhar (tudo ou dentro de cada disciplina) com um clique. */
+export function OrdenarQuestoes({ simuladoId }: { simuladoId: string }) {
+  const { pendente, mensagem, rodar } = useAcao();
+  const botao =
+    "min-h-9 rounded-lg border border-borda-forte bg-cartao px-3 text-sm font-medium hover:bg-[#eef2f7] disabled:opacity-55";
+  return (
+    <div className="flex flex-col gap-2 border-b border-borda px-5 py-3 sm:px-6">
+      <fieldset className="flex flex-wrap items-center gap-2">
+        <legend className="sr-only">Organizar as questões</legend>
+        <span className="text-[13px] text-secundario">Organizar:</span>
+        <button
+          type="button"
+          className={botao}
+          disabled={pendente}
+          onClick={() => rodar(() => reordenarSimulado(simuladoId, "disciplina"))}
+        >
+          Por disciplina
+        </button>
+        <button
+          type="button"
+          className={botao}
+          disabled={pendente}
+          onClick={() => rodar(() => reordenarSimulado(simuladoId, "embaralhar-disciplina"))}
+        >
+          Embaralhar dentro de cada disciplina
+        </button>
+        <button
+          type="button"
+          className={botao}
+          disabled={pendente}
+          onClick={() => rodar(() => reordenarSimulado(simuladoId, "embaralhar"))}
+        >
+          Embaralhar tudo
+        </button>
+      </fieldset>
+      {mensagem ? <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso> : null}
+    </div>
+  );
+}
+
 // --- Lista de questões do simulado ------------------------------------------
 
 export type ItemSimulado = {
@@ -110,7 +153,7 @@ export function ListaQuestoesSimulado({ simuladoId, itens }: { simuladoId: strin
           <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso>
         </div>
       ) : null}
-      <ol className="divide-y divide-borda" aria-busy={pendente}>
+      <ol aria-label="Questões do simulado" className="divide-y divide-borda" aria-busy={pendente}>
         {itens.map((q, i) => (
           <li key={q.questaoId} className="flex items-start gap-3 px-5 py-3.5 sm:px-6">
             <span className="mt-0.5 w-7 shrink-0 text-right text-sm font-semibold tabular-nums text-secundario">

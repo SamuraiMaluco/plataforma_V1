@@ -4,24 +4,31 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const ABAS: { href: Route; rotulo: string; exato?: boolean }[] = [
+// Abas principais. `tambem`: outras rotas em que a aba fica marcada (o montador
+// de simulado mora dentro do curso, mas é trabalho da aba Simulados).
+const ABAS: { href: Route; rotulo: string; exato?: boolean; tambem?: RegExp }[] = [
   { href: "/admin", rotulo: "Visão geral", exato: true },
   { href: "/admin/concursos", rotulo: "Cursos" },
-  { href: "/admin/questoes", rotulo: "Banco de questões" },
+  { href: "/admin/simulados", rotulo: "Simulados", tambem: /^\/admin\/concursos\/[^/]+\/simulados\// },
+  { href: "/admin/questoes", rotulo: "Banco de questões", tambem: /^\/admin\/(pendentes|importar)(\/|$)/ },
   { href: "/admin/aulas", rotulo: "Aulas" },
-  { href: "/admin/pedidos", rotulo: "Pedidos" },
-  { href: "/admin/pendentes", rotulo: "Pendentes" },
-  { href: "/admin/importar", rotulo: "Importar" },
+  { href: "/admin/financeiro", rotulo: "Financeiro" },
   { href: "/admin/disciplinas", rotulo: "Disciplinas e assuntos" },
 ];
 
 export function AbasAdmin() {
   const caminho = usePathname();
+  // Uma aba só marcada: a que "tambem" reconhece ganha das demais.
+  const pelaRegra = ABAS.find((a) => a.tambem?.test(caminho));
   return (
     <nav aria-label="Seções da administração" className="mt-2 overflow-x-auto">
       <ul className="flex min-w-max gap-1 border-b border-borda">
         {ABAS.map((aba) => {
-          const ativa = aba.exato ? caminho === aba.href : caminho.startsWith(aba.href);
+          const ativa = pelaRegra
+            ? aba === pelaRegra
+            : aba.exato
+              ? caminho === aba.href
+              : caminho === aba.href || caminho.startsWith(`${aba.href}/`);
           return (
             <li key={aba.href}>
               <Link
@@ -38,5 +45,55 @@ export function AbasAdmin() {
         })}
       </ul>
     </nav>
+  );
+}
+
+/** Subabas dentro de uma seção (ex.: Banco de questões › Pendentes). */
+export function Subabas({ rotulo, itens }: { rotulo: string; itens: { href: Route; rotulo: string }[] }) {
+  const caminho = usePathname();
+  return (
+    <nav aria-label={rotulo} className="flex flex-wrap gap-2 text-sm">
+      {itens.map((i) => {
+        const ativa = caminho === i.href;
+        return (
+          <Link
+            key={i.href}
+            href={i.href}
+            aria-current={ativa ? "page" : undefined}
+            className={`rounded-full border px-3.5 py-1.5 font-medium ${
+              ativa ? "border-foco bg-foco-claro text-foco" : "border-borda-forte text-secundario hover:text-tinta"
+            }`}
+          >
+            {i.rotulo}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function SubabasBanco() {
+  return (
+    <Subabas
+      rotulo="Banco de questões"
+      itens={[
+        { href: "/admin/questoes", rotulo: "Questões" },
+        { href: "/admin/pendentes", rotulo: "Pendentes" },
+        { href: "/admin/importar", rotulo: "Importar" },
+      ]}
+    />
+  );
+}
+
+export function SubabasFinanceiro() {
+  return (
+    <Subabas
+      rotulo="Financeiro"
+      itens={[
+        { href: "/admin/financeiro", rotulo: "Resumo" },
+        { href: "/admin/financeiro/pedidos", rotulo: "Pedidos" },
+        { href: "/admin/financeiro/despesas", rotulo: "Despesas" },
+      ]}
+    />
   );
 }
