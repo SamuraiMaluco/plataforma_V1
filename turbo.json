@@ -8,7 +8,17 @@
     },
     "build": {
       "dependsOn": ["^build", "^generate", "generate"],
-      "env": ["DATABASE_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "RESEND_API_KEY", "EMAIL_FROM"],
+      "env": [
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "RESEND_API_KEY",
+        "EMAIL_FROM",
+        "SECURITY_HASH_SECRET",
+        "IP_CABECALHO",
+        "IP_PROXIES_CONFIAVEIS",
+        "LIMITE_TENTATIVAS"
+      ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "typecheck": {

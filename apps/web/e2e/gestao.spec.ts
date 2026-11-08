@@ -37,6 +37,7 @@ test("abas, simulados (ordem por disciplina e embaralhada) e financeiro com desp
     "Aulas",
     "Financeiro",
     "Disciplinas e assuntos",
+    "Segurança",
   ]);
   // Pendentes e Importar ficam dentro do Banco de questões.
   await abas.getByRole("link", { name: "Banco de questões" }).click();

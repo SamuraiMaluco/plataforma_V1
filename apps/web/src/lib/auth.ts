@@ -3,8 +3,30 @@ import { prisma } from "@app/db";
 import { SENHA_MAX, SENHA_MIN } from "@app/validators";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { emailComBotao, enviarEmail } from "./email";
+import {
+  MENSAGEM_LIMITE_SEGURANCA,
+  type NomeRegra,
+  registrarEvento,
+  verificarLimite,
+  zerarLimiteDoEmail,
+} from "./seguranca";
+
+// Rotas do Better Auth com limite de tentativas próprio (lib/seguranca.ts).
+const LIMITE_POR_ROTA: Record<string, NomeRegra> = {
+  "/sign-in/email": "LOGIN",
+  "/sign-up/email": "CADASTRO",
+  "/send-verification-email": "REENVIO_CONFIRMACAO",
+  "/verify-email": "CONFIRMAR_EMAIL",
+  "/sign-in/social": "OAUTH_LOGIN",
+  "/callback/:id": "OAUTH_LOGIN",
+  "/link-social": "OAUTH_VINCULO",
+};
+
+const emailDoCorpo = (corpo: unknown) =>
+  corpo && typeof corpo === "object" && "email" in corpo && typeof corpo.email === "string" ? corpo.email : undefined;
 
 const urlBase = process.env.BETTER_AUTH_URL;
 
@@ -61,18 +83,58 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24,
   },
 
-  // Limite de tentativas guardado no banco (vale para todas as instâncias).
-  // Desligado em desenvolvimento para não travar quem está testando.
-  rateLimit: {
-    enabled: process.env.NODE_ENV === "production",
-    storage: "database",
-    window: 60,
-    max: 100,
-    customRules: {
-      "/sign-in/email": { window: 60, max: 5 },
-      "/sign-up/email": { window: 60, max: 3 },
-      "/request-password-reset": { window: 60, max: 3 },
-      "/send-verification-email": { window: 60, max: 3 },
+  // O limite embutido do Better Auth fica desligado: ele guardava o IP cru e,
+  // sem IP confiável atrás do proxy, juntava todo mundo num contador só. O
+  // nosso (lib/seguranca.ts) roda nos hooks abaixo.
+  rateLimit: { enabled: false },
+
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const regra = LIMITE_POR_ROTA[ctx.path];
+      if (!regra) return;
+      const r = await verificarLimite(regra, { cabecalhos: ctx.headers, email: emailDoCorpo(ctx.body) });
+      if (!r.ok) {
+        await registrarEvento(regra === "LOGIN" ? "RATE_LIMIT_LOGIN" : "RATE_LIMIT", {
+          cabecalhos: ctx.headers,
+          email: emailDoCorpo(ctx.body),
+          detalhe: regra,
+        });
+        throw new APIError(
+          "TOO_MANY_REQUESTS",
+          { message: MENSAGEM_LIMITE_SEGURANCA, code: "MUITAS_TENTATIVAS" },
+          { "Retry-After": String(r.segundos) },
+        );
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email") {
+        const email = emailDoCorpo(ctx.body);
+        const sessao = ctx.context.newSession;
+        if (sessao) {
+          if (email) await zerarLimiteDoEmail("LOGIN", ctx.headers, email);
+          await registrarEvento("LOGIN_SUCESSO", { cabecalhos: ctx.headers, usuarioId: sessao.user.id });
+        } else {
+          const retorno = ctx.context.returned;
+          const codigo =
+            retorno instanceof APIError && typeof retorno.body?.code === "string" ? retorno.body.code : "desconhecido";
+          // Muitas tentativas já foram registradas no "before".
+          if (codigo !== "MUITAS_TENTATIVAS") {
+            await registrarEvento("LOGIN_FALHA", { cabecalhos: ctx.headers, email, detalhe: codigo });
+          }
+        }
+      }
+    }),
+  },
+
+  databaseHooks: {
+    user: {
+      create: {
+        // Aqui (e não no hook da rota) porque o cadastro com e-mail repetido
+        // responde igual ao de sucesso, de propósito: só conta conta criada de verdade.
+        after: async (usuario, ctx) => {
+          await registrarEvento("CADASTRO_SUCESSO", { cabecalhos: ctx?.headers, usuarioId: usuario.id });
+        },
+      },
     },
   },
 

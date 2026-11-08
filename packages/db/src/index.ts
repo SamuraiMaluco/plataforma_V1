@@ -5,6 +5,20 @@ export * from "./generated/prisma/client";
 export { codigoAutomatico, importarQuestoes, type RelatorioImportacao, type ResultadoItem } from "./importar";
 export { registrarAcao } from "./limite";
 export {
+  type ConfigIp,
+  configIp,
+  gerarToken,
+  hashToken,
+  hmacSeguranca,
+  ipDoCliente,
+  normalizarEmail,
+  normalizarIp,
+  registrarTentativa,
+  resumirNavegador,
+  segredoSeguranca,
+  zerarTentativas,
+} from "./seguranca";
+export {
   cancelarPedido,
   concederCurso,
   confirmarPedido,

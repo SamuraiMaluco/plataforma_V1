@@ -42,6 +42,7 @@ model User {
   aulasAssistidas AulaAssistida[]
   pedidos       Pedido[]
   matriculas    Matricula[]
+  eventosSeguranca EventoSeguranca[]
 
   @@map("usuarios")
 }
@@ -94,15 +95,17 @@ model Verification {
   @@map("verificacoes")
 }
 
-// Limite de tentativas (login, cadastro, recuperação de senha). Fica no banco
-// porque na Vercel cada instância do servidor teria sua própria memória.
-model RateLimit {
-  id          String @id
-  key         String @unique
-  count       Int
-  lastRequest BigInt
+// Limite de tentativas de login, cadastro, recuperação de senha etc. A chave é
+// um HMAC-SHA256 (SECURITY_HASH_SECRET) de regra + IP e/ou e-mail: o banco nunca
+// guarda IP nem e-mail crus. A janela começa na primeira tentativa e some
+// sozinha (expiraEm): ninguém fica bloqueado para sempre.
+model LimiteSeguranca {
+  chave    String   @id
+  contagem Int
+  expiraEm DateTime
 
-  @@map("limites_requisicao")
+  @@index([expiraEm])
+  @@map("limites_seguranca")
 }
 
 // ---------------------------------------------------------------------------
@@ -582,3 +585,47 @@ model Despesa {
   @@map("despesas")
 }
 
+
+// ---------------------------------------------------------------------------
+// Segurança. Log dos eventos de conta (login, senha, e-mail, sessões). Nunca
+// guarda senha, token, cookie nem IP/e-mail crus: IP e e-mail viram HMAC
+// (SECURITY_HASH_SECRET), só para ligar eventos entre si. Fica 90 dias.
+// ---------------------------------------------------------------------------
+
+enum TipoEventoSeguranca {
+  LOGIN_SUCESSO
+  LOGIN_FALHA
+  RATE_LIMIT_LOGIN
+  RATE_LIMIT
+  CADASTRO_SUCESSO
+  RESET_SENHA_SOLICITADO
+  RESET_SENHA_CONCLUIDO
+  RESET_SENHA_FALHOU
+  OAUTH_LOGIN_SUCESSO
+  OAUTH_LOGIN_FALHA
+  OAUTH_VINCULADO
+  OAUTH_DESVINCULADO
+  SENHA_ALTERADA
+  EMAIL_ALTERADO
+  SESSAO_REVOGADA
+}
+
+model EventoSeguranca {
+  id         String              @id @default(uuid(7)) @db.Uuid
+  tipo       TipoEventoSeguranca
+  // Conta apagada: o evento fica, sem dono.
+  usuarioId  String?
+  usuario    User?               @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  chaveIp    String?
+  chaveEmail String?
+  // Código curto do motivo (ex.: "senha_incorreta", "CADASTRO"). Nunca dado do usuário.
+  detalhe    String?
+  // Resumo do navegador ("Chrome · Windows"), sem versão nem User-Agent inteiro.
+  navegador  String?
+  criadoEm   DateTime            @default(now())
+
+  @@index([criadoEm])
+  @@index([usuarioId, criadoEm])
+  @@index([tipo, criadoEm])
+  @@map("eventos_seguranca")
+}

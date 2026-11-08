@@ -6,7 +6,7 @@ export const authClient = createAuthClient();
 /** Traduz os códigos de erro do Better Auth para mensagens ao aluno. */
 export function mensagemDeErro(erro: { code?: string; status?: number; message?: string } | null | undefined) {
   if (!erro) return "Algo deu errado. Tente de novo.";
-  if (erro.status === 429) return "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
+  if (erro.status === 429) return "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.";
   switch (erro.code) {
     case "INVALID_EMAIL_OR_PASSWORD":
       return "E-mail ou senha incorretos.";

@@ -14,6 +14,7 @@ const ABAS: { href: Route; rotulo: string; exato?: boolean; tambem?: RegExp }[] 
   { href: "/admin/aulas", rotulo: "Aulas" },
   { href: "/admin/financeiro", rotulo: "Financeiro" },
   { href: "/admin/disciplinas", rotulo: "Disciplinas e assuntos" },
+  { href: "/admin/seguranca", rotulo: "Segurança" },
 ];
 
 export function AbasAdmin() {
