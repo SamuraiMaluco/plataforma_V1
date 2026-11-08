@@ -1,8 +1,15 @@
 "use server";
 
-import { criarTokenConta, hashToken, prisma, trocarSenhaDaConta, VALIDADE_TROCA_EMAIL_MS } from "@app/db";
+import {
+  assinarVinculo,
+  criarTokenConta,
+  hashToken,
+  prisma,
+  trocarSenhaDaConta,
+  VALIDADE_TROCA_EMAIL_MS,
+} from "@app/db";
 import { trocarEmailSchema, trocarSenhaSchema } from "@app/validators";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import {
   apagarCookieSessao,
@@ -12,7 +19,9 @@ import {
   senhaConfere,
   urlDoSite,
 } from "@/lib/conta";
+import { COOKIE_SEGURO } from "@/lib/cookies-sessao";
 import { emailComBotao, enviarEmail } from "@/lib/email";
+import { COOKIE_VINCULO, googleLigado, VALIDADE_VINCULO_MS } from "@/lib/google";
 import { MENSAGEM_LIMITE_SEGURANCA, registrarEvento, verificarLimite } from "@/lib/seguranca";
 import { exigirUsuarioNaAcao, idDaSessaoAtual } from "@/lib/sessao";
 
@@ -198,4 +207,59 @@ export async function pedirTrocaEmail(dados: { novoEmail: string; senhaAtual: st
 function mascararEmail(email: string): string {
   const [nome = "", dominio = ""] = email.split("@");
   return `${nome.slice(0, 2)}***@${dominio}`;
+}
+
+/**
+ * Primeiro passo para conectar o Google: confirma a senha e deixa, por 5
+ * minutos, uma prova assinada (cookie HttpOnly) presa a esta sessão. Sem ela, o
+ * servidor recusa iniciar o vínculo (hook /link-social em lib/auth.ts).
+ */
+export async function prepararVinculoGoogle(senhaAtual: string): Promise<RespostaConta> {
+  const usuario = await exigirUsuarioNaAcao();
+  if (!googleLigado) return { ok: false, mensagem: "O login com Google não está disponível." };
+  const cabecalhos = await headers();
+  const limite = await verificarLimite("OAUTH_VINCULO", { cabecalhos, usuarioId: usuario.id });
+  if (!limite.ok) return { ok: false, mensagem: MENSAGEM_LIMITE_SEGURANCA };
+  if (typeof senhaAtual !== "string" || senhaAtual.length === 0 || senhaAtual.length > 128) {
+    return { ok: false, mensagem: "Confira os campos.", erros: { senhaAtual: "Informe a senha atual." } };
+  }
+  const hash = await hashSenhaDaConta(usuario.id);
+  if (!hash || !(await senhaConfere(hash, senhaAtual))) {
+    return { ok: false, mensagem: "Confira os campos.", erros: { senhaAtual: "A senha atual está incorreta." } };
+  }
+  const sessaoId = await idDaSessaoAtual();
+  if (!sessaoId) return { ok: false, mensagem: "Sua sessão expirou. Entre de novo." };
+  (await cookies()).set(COOKIE_VINCULO, assinarVinculo(usuario.id, sessaoId, VALIDADE_VINCULO_MS), {
+    httpOnly: true,
+    secure: COOKIE_SEGURO,
+    sameSite: "lax",
+    path: "/",
+    maxAge: Math.floor(VALIDADE_VINCULO_MS / 1000),
+  });
+  return { ok: true };
+}
+
+/** Desconecta o Google. Nunca o último jeito de entrar: sem senha, crie uma antes. */
+export async function desconectarGoogle(): Promise<RespostaConta> {
+  const usuario = await exigirUsuarioNaAcao();
+  const contas = await prisma.account.findMany({
+    where: { userId: usuario.id },
+    select: { id: true, providerId: true, password: true },
+  });
+  const google = contas.find((c) => c.providerId === "google");
+  if (!google) return { ok: false, mensagem: "O Google já não está conectado." };
+  const temSenha = contas.some((c) => c.providerId === "credential" && c.password);
+  if (!temSenha) {
+    return {
+      ok: false,
+      mensagem: "O Google é o único jeito de entrar na sua conta. Crie uma senha antes (Esqueci minha senha).",
+    };
+  }
+  await prisma.account.deleteMany({ where: { id: google.id, userId: usuario.id } });
+  await registrarEvento("OAUTH_DESVINCULADO", {
+    cabecalhos: await headers(),
+    usuarioId: usuario.id,
+    detalhe: "google",
+  });
+  return { ok: true, mensagem: "Google desconectado. Entre com e-mail e senha daqui em diante." };
 }

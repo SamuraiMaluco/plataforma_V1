@@ -31,7 +31,7 @@ export const REGRAS = {
   REENVIO_CONFIRMACAO: { ip: { max: 10, janelaMs: HORA }, ipEmail: { max: 4, janelaMs: HORA } },
   CONFIRMAR_EMAIL: { ip: { max: 30, janelaMs: 15 * MIN } },
   OAUTH_LOGIN: { ip: { max: 30, janelaMs: 15 * MIN } },
-  OAUTH_VINCULO: { ip: { max: 15, janelaMs: 15 * MIN } },
+  OAUTH_VINCULO: { ip: { max: 15, janelaMs: 15 * MIN }, conta: { max: 5, janelaMs: 15 * MIN } },
   // Operações de quem já está logado: limite por conta e por IP.
   TROCA_SENHA: { ip: { max: 20, janelaMs: 15 * MIN }, conta: { max: 5, janelaMs: 15 * MIN } },
   TROCA_EMAIL: { ip: { max: 10, janelaMs: HORA }, conta: { max: 3, janelaMs: HORA } },

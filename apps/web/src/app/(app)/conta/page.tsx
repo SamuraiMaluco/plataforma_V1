@@ -1,8 +1,17 @@
 import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import { Cartao } from "@/components/ui";
+import { googleLigado } from "@/lib/google";
 import { exigirUsuario, idDaSessaoAtual } from "@/lib/sessao";
-import { FormEmail, FormNome, FormSenha, ListaSessoes, type SessaoNaTela } from "./formularios";
+import {
+  FormEmail,
+  FormNome,
+  FormSenha,
+  type GoogleNaTela,
+  ListaSessoes,
+  SecaoGoogle,
+  type SessaoNaTela,
+} from "./formularios";
 
 export const instant = false;
 
@@ -17,10 +26,21 @@ const NOVENTA_DIAS = 90 * 24 * 60 * 60 * 1000;
 
 const desde = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
 
-export default async function MinhaConta() {
+// Volta do Google (?google= e, em erro, ?error=).
+const RETORNO_GOOGLE: Record<string, { tipo: "erro" | "sucesso"; texto: string }> = {
+  conectado: { tipo: "sucesso", texto: "Google conectado. Agora você também pode entrar com ele." },
+  erro: {
+    tipo: "erro",
+    texto: "Não foi possível conectar o Google. Use a conta Google do mesmo e-mail e tente de novo.",
+  },
+};
+
+export default async function MinhaConta({ searchParams }: PageProps<"/conta">) {
   const usuario = await exigirUsuario();
+  const busca = await searchParams;
+  const retorno = typeof busca.google === "string" ? (RETORNO_GOOGLE[busca.google] ?? null) : null;
   const agora = new Date();
-  const [conta, sessoes, atual] = await Promise.all([
+  const [conta, sessoes, atual, contas] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: usuario.id },
       select: { name: true, email: true, createdAt: true },
@@ -37,7 +57,19 @@ export default async function MinhaConta() {
       take: 50,
     }),
     idDaSessaoAtual(),
+    prisma.account.findMany({
+      where: { userId: usuario.id },
+      select: { providerId: true, password: true, emailVinculo: true, ultimoLoginEm: true },
+    }),
   ]);
+  const vinculoGoogle = contas.find((c) => c.providerId === "google");
+  const google: GoogleNaTela = vinculoGoogle
+    ? {
+        email: vinculoGoogle.emailVinculo,
+        ultimoLogin: vinculoGoogle.ultimoLoginEm ? quando.format(vinculoGoogle.ultimoLoginEm) : null,
+      }
+    : null;
+  const temSenha = contas.some((c) => c.providerId === "credential" && Boolean(c.password));
   const naTela: SessaoNaTela[] = sessoes
     .map((s) => ({
       id: s.id,
@@ -71,6 +103,10 @@ export default async function MinhaConta() {
 
         <Secao titulo="Senha">
           <FormSenha />
+        </Secao>
+
+        <Secao titulo="Login com Google">
+          <SecaoGoogle google={google} temSenha={temSenha} disponivel={googleLigado} retorno={retorno} />
         </Secao>
 
         <Secao titulo="Sessões abertas">

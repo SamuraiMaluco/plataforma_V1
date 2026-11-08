@@ -20,6 +20,10 @@ export function register() {
   if (process.env.SECURITY_HASH_SECRET && process.env.SECURITY_HASH_SECRET === process.env.BETTER_AUTH_SECRET) {
     faltando.push("SECURITY_HASH_SECRET precisa ser diferente de BETTER_AUTH_SECRET");
   }
+  // Google: as duas variáveis ou nenhuma (sem elas, o botão do Google não aparece).
+  if (Boolean(process.env.GOOGLE_CLIENT_ID) !== Boolean(process.env.GOOGLE_CLIENT_SECRET)) {
+    faltando.push("GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET vão juntas (as duas ou nenhuma)");
+  }
   if (faltando.length > 0) {
     throw new Error(`Configuração de produção incompleta:\n  - ${faltando.join("\n  - ")}`);
   }

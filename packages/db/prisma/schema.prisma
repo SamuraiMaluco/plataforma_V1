@@ -80,10 +80,17 @@ model Account {
   scope                 String?
   // Hash da senha (nunca a senha em si) para login com e-mail e senha.
   password              String?
+  // Login social (Google): e-mail da conta Google no momento do vínculo e o
+  // último login por ela. Os tokens do Google (access/refresh/id) não são guardados.
+  emailVinculo          String?
+  ultimoLoginEm         DateTime?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
   @@index([userId])
+  // Um vínculo por conta do provedor (sub do Google): não dá para ligar a mesma
+  // conta Google a duas contas daqui.
+  @@unique([providerId, accountId])
   @@map("contas")
 }
 

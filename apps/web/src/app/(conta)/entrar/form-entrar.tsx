@@ -15,9 +15,19 @@ const AVISOS: Record<string, string> = {
   sessoes: "Todas as sessões foram encerradas.",
 };
 
+// Erros que o login com Google devolve em ?error=.
+const ERRO_GOOGLE_PADRAO = "Não foi possível entrar com o Google. Tente de novo.";
+const ERROS_GOOGLE: Record<string, string> = {
+  account_not_linked: "Já existe uma conta com esse e-mail. Entre com sua senha e conecte o Google em Minha conta.",
+  unable_to_get_user_info: "Não conseguimos confirmar sua conta Google. O e-mail dela precisa estar verificado.",
+  access_denied: "Login com Google cancelado.",
+};
+
 export function FormEntrar() {
   const router = useRouter();
-  const aviso = useSearchParams().get("aviso");
+  const parametros = useSearchParams();
+  const aviso = parametros.get("aviso");
+  const erroGoogle = parametros.get("error");
   const pronto = usePronto();
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -60,6 +70,7 @@ export function FormEntrar() {
     <form onSubmit={enviar} method="post" noValidate className="flex flex-col gap-5">
       {erroGeral ? <Aviso tipo="erro">{erroGeral}</Aviso> : null}
       {!erroGeral && aviso && AVISOS[aviso] ? <Aviso tipo="sucesso">{AVISOS[aviso]}</Aviso> : null}
+      {!erroGeral && erroGoogle ? <Aviso tipo="erro">{ERROS_GOOGLE[erroGoogle] ?? ERRO_GOOGLE_PADRAO}</Aviso> : null}
       <Campo id="email" name="email" type="email" rotulo="E-mail" autoComplete="email" erro={erros.email} />
       <div className="flex flex-col gap-2">
         <Campo

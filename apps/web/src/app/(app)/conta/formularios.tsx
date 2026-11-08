@@ -7,10 +7,12 @@ import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
 import {
+  desconectarGoogle,
   encerrarOutrasSessoes,
   encerrarSessao,
   encerrarTodasSessoes,
   pedirTrocaEmail,
+  prepararVinculoGoogle,
   type RespostaConta,
   trocarSenha,
 } from "./acoes";
@@ -296,6 +298,127 @@ export function ListaSessoes({ sessoes }: { sessoes: SessaoNaTela[] }) {
           {ocupado === "todas" ? "Encerrando…" : "Sair de todos os aparelhos"}
         </Botao>
       </div>
+    </div>
+  );
+}
+
+export type GoogleNaTela = { email: string | null; ultimoLogin: string | null } | null;
+
+/**
+ * Login com Google em Minha conta. Conectar pede a senha (prova de que é você)
+ * e só então abre o Google; desconectar nunca tira o último jeito de entrar.
+ */
+export function SecaoGoogle({
+  google,
+  temSenha,
+  disponivel,
+  retorno,
+}: {
+  google: GoogleNaTela;
+  temSenha: boolean;
+  disponivel: boolean;
+  retorno: Mensagem;
+}) {
+  const router = useRouter();
+  const pronto = usePronto();
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [mensagem, setMensagem] = useState<Mensagem>(retorno);
+  const [enviando, setEnviando] = useState(false);
+
+  async function conectar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setMensagem(null);
+    setErros({});
+    const senha = String(new FormData(e.currentTarget).get("senhaAtual") ?? "");
+    if (!senha) {
+      setErros({ senhaAtual: "Informe a senha atual." });
+      return;
+    }
+    setEnviando(true);
+    try {
+      const r = await prepararVinculoGoogle(senha);
+      if (!r.ok) {
+        setErros(r.erros ?? {});
+        if (!r.erros) setMensagem({ tipo: "erro", texto: r.mensagem });
+        return;
+      }
+      const { error } = await authClient.linkSocial({
+        provider: "google",
+        callbackURL: "/conta?google=conectado",
+        errorCallbackURL: "/conta?google=erro",
+      });
+      if (error) setMensagem({ tipo: "erro", texto: "Não foi possível abrir o Google. Tente de novo." });
+    } catch {
+      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function desconectar() {
+    if (!window.confirm("Desconectar o Google? Você vai entrar só com e-mail e senha.")) return;
+    setEnviando(true);
+    setMensagem(null);
+    try {
+      const r = await desconectarGoogle();
+      setMensagem({ tipo: r.ok ? "sucesso" : "erro", texto: r.mensagem ?? "" });
+      if (r.ok) router.refresh();
+    } catch {
+      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {mensagem ? <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso> : null}
+      {google ? (
+        <>
+          <p>
+            Conectado{google.email ? ` como ${google.email}` : ""}.
+            {google.ultimoLogin ? (
+              <span className="block text-sm text-secundario">Último login pelo Google: {google.ultimoLogin}.</span>
+            ) : null}
+          </p>
+          {temSenha ? (
+            <div>
+              <Botao type="button" variante="secundario" onClick={desconectar} disabled={enviando}>
+                {enviando ? "Desconectando…" : "Desconectar Google"}
+              </Botao>
+            </div>
+          ) : (
+            <p className="text-sm text-secundario">
+              O Google é o único jeito de entrar na sua conta. Para poder desconectá-lo, crie uma senha em “Esqueci
+              minha senha”.
+            </p>
+          )}
+        </>
+      ) : !disponivel ? (
+        <p className="text-secundario">O login com Google ainda não está disponível.</p>
+      ) : !temSenha ? (
+        <p className="text-secundario">Crie uma senha antes de conectar o Google.</p>
+      ) : (
+        <form onSubmit={conectar} method="post" noValidate className="flex flex-col gap-4">
+          <p className="text-secundario">
+            Entre também com sua conta Google (precisa ser do mesmo e-mail). Para confirmar que é você, digite sua
+            senha.
+          </p>
+          <Campo
+            id="google-senha-atual"
+            name="senhaAtual"
+            type="password"
+            rotulo="Senha atual"
+            autoComplete="current-password"
+            erro={erros.senhaAtual}
+          />
+          <div>
+            <Botao type="submit" variante="secundario" disabled={!pronto || enviando}>
+              {enviando ? "Abrindo o Google…" : "Conectar Google"}
+            </Botao>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

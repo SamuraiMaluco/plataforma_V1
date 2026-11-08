@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+  assinarVinculo,
+  conferirVinculo,
   configIp,
   gerarToken,
   hashToken,
@@ -74,6 +76,22 @@ describe("segredo, HMAC e tokens", () => {
     expect(gerarToken()).not.toBe(t);
     expect(hashToken(t)).toBe(hashToken(t));
     expect(hashToken(t)).not.toBe(t);
+  });
+});
+
+describe("confirmação antes de vincular o Google", () => {
+  it("vale só para a mesma conta e sessão, e só até expirar", () => {
+    const agora = Date.now();
+    const v = assinarVinculo("u1", "s1", 60_000, agora);
+    expect(conferirVinculo(v, "u1", "s1", agora + 1000)).toBe(true);
+    expect(conferirVinculo(v, "u2", "s1", agora + 1000)).toBe(false);
+    expect(conferirVinculo(v, "u1", "s2", agora + 1000)).toBe(false);
+    expect(conferirVinculo(v, "u1", "s1", agora + 61_000)).toBe(false);
+    // Mexer na validade invalida a assinatura.
+    const [, assinatura] = v.split(".");
+    expect(conferirVinculo(`${agora + 999_999}.${assinatura}`, "u1", "s1", agora)).toBe(false);
+    expect(conferirVinculo("lixo", "u1", "s1", agora)).toBe(false);
+    expect(conferirVinculo(undefined, "u1", "s1", agora)).toBe(false);
   });
 });
 

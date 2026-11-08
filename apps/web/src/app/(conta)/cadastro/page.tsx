@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BotaoGoogle, SeparadorOu } from "@/components/botao-google";
+import { googleLigado } from "@/lib/google";
 import { cursosAVenda } from "@/lib/vitrine";
 import { FormCadastro } from "./form-cadastro";
 
@@ -15,6 +17,12 @@ export default async function PaginaCadastro() {
       <Suspense fallback={<FormCadastro cursos={cursos} cursoInicial="" />}>
         <FormCadastro cursos={cursos} />
       </Suspense>
+      {googleLigado ? (
+        <>
+          <SeparadorOu />
+          <BotaoGoogle texto="Criar conta com Google" />
+        </>
+      ) : null}
       <p className="mt-7 text-sm text-secundario">
         Já tem conta?{" "}
         <Link href="/entrar" className="font-medium text-foco hover:text-foco-escuro">

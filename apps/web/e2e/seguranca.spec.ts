@@ -292,3 +292,48 @@ test("termos: cadastro sem aceite é recusado no servidor; versão nova pede ace
     expect(resposta?.status()).toBe(200);
   }
 });
+
+test("Google: vínculo exige senha; nunca remove o último jeito de entrar; erro de conta existente explicado", async ({
+  page,
+}) => {
+  const email = emailUnico("google");
+  await cadastrarEConfirmar(page, "Hugo", email, "segura123");
+
+  // Chamar o vínculo direto, sem ter confirmado a senha, é recusado no servidor.
+  const r = await page.request.post("/api/auth/link-social", {
+    headers: { origin: "http://localhost:3000" },
+    data: { provider: "google", callbackURL: "/conta" },
+  });
+  expect(r.status()).toBe(403);
+  expect((await r.json()).code).toBe("CONFIRME_A_SENHA");
+
+  // Conta com Google vinculado (simulado no banco) e com senha: pode desconectar.
+  const [u] = await sql("SELECT id FROM usuarios WHERE email = $1", [email]);
+  await sql(
+    `INSERT INTO contas (id, "accountId", "providerId", "userId", "emailVinculo", "createdAt", "updatedAt") VALUES (gen_random_uuid()::text, $1, 'google', $2, $3, now(), now())`,
+    [`sub-${u.id}`, u.id, email],
+  );
+  await page.goto("/conta");
+  await expect(page.getByText(`Conectado como ${email}.`)).toBeVisible();
+  // Sem senha (só Google), o botão some e a explicação aparece.
+  await sql(`UPDATE contas SET password = NULL WHERE "userId" = $1 AND "providerId" = 'credential'`, [u.id]);
+  await page.reload();
+  await expect(page.getByText("O Google é o único jeito de entrar na sua conta.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Desconectar Google" })).toHaveCount(0);
+
+  // Com senha de novo, desconecta e o evento fica registrado.
+  await sql(`UPDATE contas SET password = 'x' WHERE "userId" = $1 AND "providerId" = 'credential'`, [u.id]);
+  await page.reload();
+  aceitarConfirmacao(page);
+  await page.getByRole("button", { name: "Desconectar Google" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Google desconectado." })).toBeVisible();
+  expect(await sql(`SELECT 1 FROM contas WHERE "userId" = $1 AND "providerId" = 'google'`, [u.id])).toHaveLength(0);
+  expect(
+    await sql(`SELECT 1 FROM eventos_seguranca WHERE "usuarioId" = $1 AND tipo = 'OAUTH_DESVINCULADO'`, [u.id]),
+  ).toHaveLength(1);
+
+  // Volta do Google com conta já existente: mensagem clara, sem vínculo automático.
+  await page.context().clearCookies();
+  await page.goto("/entrar?error=account_not_linked");
+  await expect(aviso(page, "Já existe uma conta com esse e-mail.")).toBeVisible();
+});

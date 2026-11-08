@@ -17,7 +17,9 @@
         "SECURITY_HASH_SECRET",
         "IP_CABECALHO",
         "IP_PROXIES_CONFIAVEIS",
-        "LIMITE_TENTATIVAS"
+        "LIMITE_TENTATIVAS",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET"
       ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },

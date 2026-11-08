@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import type { PrismaClient } from "./generated/prisma/client";
 
@@ -47,6 +47,33 @@ export function gerarToken(): string {
 /** SHA-256 do token: é isto que o banco guarda. */
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("base64url");
+}
+
+// --- Confirmação de identidade antes de vincular o Google -------------------------
+
+/**
+ * Prova de curta duração de que a pessoa acabou de digitar a senha nesta
+ * sessão: "expira.HMAC(usuario, sessão, expira)". Vai num cookie HttpOnly e é
+ * conferida antes de iniciar o vínculo com o Google.
+ */
+export function assinarVinculo(usuarioId: string, sessaoId: string, validadeMs: number, agora = Date.now()): string {
+  const expira = agora + validadeMs;
+  return `${expira}.${hmacSeguranca("vinculo", usuarioId, sessaoId, String(expira))}`;
+}
+
+export function conferirVinculo(
+  valor: string | null | undefined,
+  usuarioId: string,
+  sessaoId: string,
+  agora = Date.now(),
+): boolean {
+  if (!valor) return false;
+  const [textoExpira = "", assinatura = ""] = valor.split(".");
+  const expira = Number(textoExpira);
+  if (!Number.isFinite(expira) || expira < agora) return false;
+  const esperado = Buffer.from(hmacSeguranca("vinculo", usuarioId, sessaoId, textoExpira));
+  const recebido = Buffer.from(assinatura);
+  return esperado.length === recebido.length && timingSafeEqual(esperado, recebido);
 }
 
 // --- IP do cliente -------------------------------------------------------------

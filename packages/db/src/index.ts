@@ -15,7 +15,9 @@ export * from "./generated/prisma/client";
 export { codigoAutomatico, importarQuestoes, type RelatorioImportacao, type ResultadoItem } from "./importar";
 export { registrarAcao } from "./limite";
 export {
+  assinarVinculo,
   type ConfigIp,
+  conferirVinculo,
   configIp,
   gerarToken,
   hashToken,
