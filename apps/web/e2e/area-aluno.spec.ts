@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { aviso, cadastrarEConfirmar, criarQuestaoPublicada, emailUnico } from "./util";
+import { cadastrarEConfirmar, criarQuestaoPublicada, emailUnico } from "./util";
 
 // Menu do aluno: Início, Cursos (aulas, questões, simulados, materiais), Anotações, Desempenho e Minha conta.
 
