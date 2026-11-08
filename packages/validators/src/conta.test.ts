@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cadastroSchema, entrarSchema, errosPorCampo, redefinirSenhaSchema } from "./index";
 
 describe("cadastroSchema", () => {
-  const valido = { nome: "Thiago", email: "thiago@exemplo.com", senha: "segura123" };
+  const valido = { nome: "Thiago", email: "thiago@exemplo.com", senha: "segura123", aceiteTermos: "on" };
 
   it("aceita um cadastro válido", () => {
     expect(cadastroSchema.safeParse(valido).success).toBe(true);
@@ -24,6 +24,17 @@ describe("cadastroSchema", () => {
     const r = cadastroSchema.safeParse({ ...valido, email: "nao-e-email" });
     expect(r.success).toBe(false);
     if (!r.success) expect(errosPorCampo(r.error).email).toBe("E-mail inválido.");
+  });
+
+  it("exige o aceite dos Termos", () => {
+    const { aceiteTermos: _, ...sem } = valido;
+    const r = cadastroSchema.safeParse(sem);
+    expect(r.success).toBe(false);
+    if (!r.success) expect(errosPorCampo(r.error).aceiteTermos).toBe("Para criar a conta, aceite os Termos de uso.");
+  });
+
+  it("recusa e-mail longo demais", () => {
+    expect(cadastroSchema.safeParse({ ...valido, email: `${"a".repeat(250)}@b.com` }).success).toBe(false);
   });
 
   it("recusa nome vazio mesmo só com espaços", () => {
