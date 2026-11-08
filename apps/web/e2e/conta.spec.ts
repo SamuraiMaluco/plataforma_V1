@@ -22,6 +22,7 @@ test("cadastro valida no navegador, em português", async ({ page }) => {
   await expect(page.getByText("Informe seu nome.")).toBeVisible();
   await expect(page.getByText("E-mail inválido.")).toBeVisible();
   await expect(page.getByText("A senha precisa de pelo menos 8 caracteres.")).toBeVisible();
+  await expect(page.getByText("Para criar a conta, aceite os Termos de uso.")).toBeVisible();
 });
 
 test("cadastro, confirmação, sair e entrar de novo", async ({ page }) => {
@@ -51,6 +52,7 @@ test("não entra sem confirmar o e-mail", async ({ page }) => {
   await page.getByLabel("Nome").fill("João");
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha").fill("segura123");
+  await page.getByLabel("Li e aceito os Termos de uso").check();
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
 

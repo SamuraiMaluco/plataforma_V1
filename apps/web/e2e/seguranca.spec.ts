@@ -256,3 +256,39 @@ test("área de segurança do admin é 404 para aluno", async ({ page }) => {
   const r = await page.goto("/admin/seguranca");
   expect(r?.status()).toBe(404);
 });
+
+test("termos: cadastro sem aceite é recusado no servidor; versão nova pede aceite de novo", async ({
+  page,
+  request,
+}) => {
+  // Direto na API, sem a caixa marcada.
+  const email = emailUnico("sem-aceite");
+  const r = await request.post("/api/auth/sign-up/email", {
+    headers: { origin: "http://localhost:3000" },
+    data: { name: "Sem Aceite", email, password: "segura123" },
+  });
+  expect(r.status()).toBe(400);
+  expect(await sql("SELECT 1 FROM usuarios WHERE email = $1", [email])).toHaveLength(0);
+
+  // Com aceite, a versão e a data ficam gravadas.
+  const comAceite = emailUnico("com-aceite");
+  await cadastrarEConfirmar(page, "Gil", comAceite, "segura123");
+  const [u] = await sql(`SELECT "termosVersaoAceita", "termosAceitosEm" FROM usuarios WHERE email = $1`, [comAceite]);
+  expect(u.termosVersaoAceita).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(u.termosAceitosEm).not.toBeNull();
+
+  // Termos mudaram (simulado zerando o aceite): a área logada pede a confirmação.
+  await sql(`UPDATE usuarios SET "termosVersaoAceita" = '2000-01-01' WHERE email = $1`, [comAceite]);
+  await page.goto("/painel");
+  await expect(page).toHaveURL(/\/aceitar-termos$/);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(aviso(page, "Para continuar, aceite os Termos de uso.")).toBeVisible();
+  await page.getByLabel("Li e aceito os Termos de uso").check();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page).toHaveURL(/\/painel$/);
+
+  for (const rota of ["/termos", "/privacidade", "/cookies"]) {
+    const resposta = await page.goto(rota);
+    expect(resposta?.status()).toBe(200);
+  }
+});

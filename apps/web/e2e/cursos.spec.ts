@@ -106,6 +106,7 @@ test("catálogo → cadastro com o curso → pedido → admin confirma → aluno
   await page.getByLabel("Nome").fill("Rita Souza");
   await page.getByLabel("E-mail").fill(emailAluno);
   await page.getByLabel("Senha").fill("segura123");
+  await page.getByLabel("Li e aceito os Termos de uso").check();
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
   await page.goto(await linkDoEmail(emailAluno));

@@ -26,6 +26,8 @@ export const cadastroSchema = z.object({
   nome: z.string().trim().min(2, "Informe seu nome.").max(80, "O nome pode ter no máximo 80 caracteres."),
   email,
   senha: senhaNova,
+  // Checkbox: "on" quando marcado. O servidor confere de novo (lib/auth.ts).
+  aceiteTermos: z.literal("on", { error: "Para criar a conta, aceite os Termos de uso." }),
 });
 
 export const entrarSchema = z.object({

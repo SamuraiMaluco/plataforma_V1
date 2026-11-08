@@ -31,6 +31,9 @@ model User {
   image         String?
   // Papel nunca vem do formulário de cadastro: o Better Auth recusa (input: false).
   papel         Papel     @default(ALUNO)
+  // Versão dos Termos de uso aceita e quando (lib/termos.ts). Versão nova = aceitar de novo.
+  termosVersaoAceita String?
+  termosAceitosEm    DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]

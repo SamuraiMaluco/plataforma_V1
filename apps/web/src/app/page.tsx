@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RodapeLegal } from "@/components/rodape-legal";
 import { BotaoLink, Marca } from "@/components/ui";
 
 export default function Inicio() {
@@ -30,6 +31,7 @@ export default function Inicio() {
           </BotaoLink>
         </div>
       </main>
+      <RodapeLegal />
     </div>
   );
 }

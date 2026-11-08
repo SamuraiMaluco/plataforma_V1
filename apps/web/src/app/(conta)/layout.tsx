@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { RodapeLegal } from "@/components/rodape-legal";
 import { Marca } from "@/components/ui";
 
 // Telas de entrar, cadastro e senha: fundo oceano e um cartão branco no centro.
@@ -16,6 +17,7 @@ export default function LayoutConta({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
+      <RodapeLegal />
     </div>
   );
 }

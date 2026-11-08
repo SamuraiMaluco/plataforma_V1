@@ -1,6 +1,7 @@
 "use client";
 
 import { cadastroSchema, errosPorCampo, formatarPreco, SENHA_MIN } from "@app/validators";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo, Seletor } from "@/components/ui";
@@ -52,8 +53,11 @@ function Formulario({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInici
         name: validacao.data.nome,
         email: validacao.data.email,
         password: validacao.data.senha,
-        // Para onde o link de confirmação leva, já com a sessão aberta.
-        callbackURL: curso ? `/cursos/catalogo?quero=${curso}` : "/cursos/catalogo",
+        // Conferido de novo no servidor, que grava a versão dos termos e a data.
+        // (Campo extra do corpo: o tipo do cliente não conhece, por isso o cast.)
+        ...({ aceiteTermos: true } as object),
+        // Para onde o link de confirmação leva, já com a sessão aberta (sempre caminho interno).
+        callbackURL: curso ? `/cursos/catalogo?quero=${encodeURIComponent(curso)}` : "/cursos/catalogo",
       });
       if (error) {
         setErroGeral(mensagemDeErro(error));
@@ -117,6 +121,35 @@ function Formulario({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInici
             ))}
           </Seletor>
         ) : null}
+        <div>
+          <label className="flex items-start gap-2.5 text-sm">
+            <input
+              type="checkbox"
+              name="aceiteTermos"
+              aria-describedby={erros.aceiteTermos ? "erro-aceite" : undefined}
+              aria-invalid={erros.aceiteTermos ? true : undefined}
+              className="mt-0.5 size-4 accent-foco"
+            />
+            <span>
+              Li e aceito os{" "}
+              <Link href="/termos" target="_blank" className="font-medium text-foco underline underline-offset-2">
+                Termos de uso
+              </Link>
+            </span>
+          </label>
+          {erros.aceiteTermos ? (
+            <p id="erro-aceite" className="mt-1.5 text-sm text-erro">
+              {erros.aceiteTermos}
+            </p>
+          ) : null}
+          <p className="mt-2 text-sm text-secundario">
+            Como tratamos seus dados:{" "}
+            <Link href="/privacidade" target="_blank" className="text-foco underline underline-offset-2">
+              Política de Privacidade
+            </Link>
+            .
+          </p>
+        </div>
         <Botao type="submit" disabled={!pronto || enviando}>
           {enviando ? "Criando conta…" : "Criar conta"}
         </Botao>

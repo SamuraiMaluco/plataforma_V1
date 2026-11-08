@@ -34,6 +34,7 @@ export async function cadastrarEConfirmar(page: Page, nome: string, email: strin
   await page.getByLabel("Nome").fill(nome);
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha").fill(senha);
+  await page.getByLabel("Li e aceito os Termos de uso").check();
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
   await page.goto(await linkDoEmail(email));

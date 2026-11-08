@@ -15,6 +15,7 @@ import {
   verificarLimite,
   zerarLimiteDoEmail,
 } from "./seguranca";
+import { VERSAO_TERMOS } from "./termos";
 
 // Rotas do Better Auth com limite de tentativas próprio (lib/seguranca.ts).
 const LIMITE_POR_ROTA: Record<string, NomeRegra> = {
@@ -74,6 +75,9 @@ export const auth = betterAuth({
       // O papel existe no banco, mas nunca vem do formulário (input: false).
       // Para tornar alguém admin, veja o README.
       papel: { type: "string", required: false, input: false },
+      // Aceite dos Termos: gravado pelo servidor (databaseHooks), nunca vindo do formulário.
+      termosVersaoAceita: { type: "string", required: false, input: false },
+      termosAceitosEm: { type: "date", required: false, input: false },
     },
   },
 
@@ -185,6 +189,20 @@ export const auth = betterAuth({
     },
     user: {
       create: {
+        // Cadastro com e-mail e senha exige o aceite dos Termos (a caixa do
+        // formulário), e o servidor grava a versão e a data. Quem entra pelo
+        // Google aceita na primeira tela depois do login (/aceitar-termos).
+        before: async (usuario, ctx) => {
+          if (ctx?.path !== "/sign-up/email") return;
+          const corpo = ctx.body as { aceiteTermos?: unknown } | undefined;
+          if (corpo?.aceiteTermos !== true) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Para criar a conta, aceite os Termos de uso.",
+              code: "TERMOS_NAO_ACEITOS",
+            });
+          }
+          return { data: { ...usuario, termosVersaoAceita: VERSAO_TERMOS, termosAceitosEm: new Date() } };
+        },
         // Aqui (e não no hook da rota) porque o cadastro com e-mail repetido
         // responde igual ao de sucesso, de propósito: só conta conta criada de verdade.
         after: async (usuario, ctx) => {

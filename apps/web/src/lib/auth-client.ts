@@ -21,6 +21,8 @@ export function mensagemDeErro(erro: { code?: string; status?: number; message?:
       return "A senha está longa demais.";
     case "INVALID_PASSWORD":
       return "A senha atual está incorreta.";
+    case "TERMOS_NAO_ACEITOS":
+      return "Para criar a conta, aceite os Termos de uso.";
     case "INVALID_TOKEN":
       return "Este link expirou ou já foi usado. Peça um novo.";
     default:

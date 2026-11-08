@@ -3,15 +3,22 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "./auth";
+import { VERSAO_TERMOS } from "./termos";
 
-export type UsuarioAtual = { id: string; nome: string; email: string; papel: string };
+export type UsuarioAtual = { id: string; nome: string; email: string; papel: string; termosEmDia: boolean };
 
 // Uma leitura de sessão por requisição, mesmo que várias partes da tela peçam.
 const lerSessao = cache(async () => auth.api.getSession({ headers: await headers() }));
 
 function paraUsuario(sessao: NonNullable<Awaited<ReturnType<typeof lerSessao>>>): UsuarioAtual {
   const { user } = sessao;
-  return { id: user.id, nome: user.name, email: user.email, papel: String(user.papel ?? "ALUNO") };
+  return {
+    id: user.id,
+    nome: user.name,
+    email: user.email,
+    papel: String(user.papel ?? "ALUNO"),
+    termosEmDia: user.termosVersaoAceita === VERSAO_TERMOS,
+  };
 }
 
 /**
@@ -23,7 +30,10 @@ function paraUsuario(sessao: NonNullable<Awaited<ReturnType<typeof lerSessao>>>)
 export async function exigirUsuario(): Promise<UsuarioAtual> {
   const sessao = await lerSessao();
   if (!sessao) redirect("/entrar");
-  return paraUsuario(sessao);
+  const usuario = paraUsuario(sessao);
+  // Termos novos (ou conta criada pelo Google): confirma antes de seguir.
+  if (!usuario.termosEmDia) redirect("/aceitar-termos");
+  return usuario;
 }
 
 /** Usuário logado ou null, sem redirecionar. */

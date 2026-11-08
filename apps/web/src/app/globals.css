@@ -135,3 +135,46 @@ body {
   height: 0;
   pointer-events: none;
 }
+
+/* Termos, Privacidade e Cookies: texto corrido legível. */
+.documento h1 {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.documento h2 {
+  margin-top: 2rem;
+  font-size: 19px;
+  font-weight: 600;
+}
+.documento p,
+.documento ul,
+.documento table {
+  margin-top: 0.75rem;
+  line-height: 1.65;
+}
+.documento ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.documento li + li {
+  margin-top: 0.35rem;
+}
+.documento table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.documento th,
+.documento td {
+  border-bottom: 1px solid var(--color-borda);
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+.documento a {
+  color: var(--color-foco);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

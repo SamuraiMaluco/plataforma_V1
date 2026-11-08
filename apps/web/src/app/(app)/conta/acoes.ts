@@ -77,7 +77,8 @@ export async function trocarSenha(dados: {
 /** Encerra uma sessão da própria pessoa (a conferência de dono é o where). */
 export async function encerrarSessao(id: string): Promise<RespostaConta> {
   const usuario = await exigirUsuarioNaAcao();
-  if (typeof id !== "string" || id.length > 100) return { ok: false, mensagem: "Sessão inválida." };
+  // Id de sessão do Better Auth: texto simples. Nada de objeto (operador do Prisma) nem texto gigante.
+  if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) return { ok: false, mensagem: "Sessão inválida." };
   const atual = await idDaSessaoAtual();
   const { count } = await prisma.session.deleteMany({ where: { id, userId: usuario.id } });
   if (count === 0) return { ok: false, mensagem: "Essa sessão já tinha sido encerrada." };

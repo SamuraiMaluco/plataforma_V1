@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CartaoCurso } from "@/components/cartao-curso";
+import { RodapeLegal } from "@/components/rodape-legal";
 import { BotaoLink, Cartao, Marca } from "@/components/ui";
 import { cursosAVenda } from "@/lib/vitrine";
 
@@ -70,6 +71,7 @@ export default async function Catalogo() {
           </Link>
         </p>
       </main>
+      <RodapeLegal sobreClaro />
     </div>
   );
 }
