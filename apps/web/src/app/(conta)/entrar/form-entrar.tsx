@@ -2,14 +2,22 @@
 
 import { entrarSchema, errosPorCampo } from "@app/validators";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
 
+// Mensagens de quem chega aqui depois de uma mudança na conta (?aviso=).
+const AVISOS: Record<string, string> = {
+  senha: "Senha alterada. Por segurança, todas as sessões foram encerradas: entre com a nova senha.",
+  email: "E-mail alterado. Por segurança, todas as sessões foram encerradas: entre com o novo e-mail.",
+  sessoes: "Todas as sessões foram encerradas.",
+};
+
 export function FormEntrar() {
   const router = useRouter();
+  const aviso = useSearchParams().get("aviso");
   const pronto = usePronto();
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -30,6 +38,9 @@ export function FormEntrar() {
       const { error } = await authClient.signIn.email({
         email: validacao.data.email,
         password: validacao.data.senha,
+        // Desmarcado: o cookie some ao fechar o navegador (no servidor, até 7 dias).
+        // Marcado: 30 dias sem uso, no máximo 90 desde o login.
+        rememberMe: new FormData(evento.currentTarget).get("manter") === "on",
       });
       if (error) {
         setErroGeral(mensagemDeErro(error));
@@ -48,6 +59,7 @@ export function FormEntrar() {
   return (
     <form onSubmit={enviar} method="post" noValidate className="flex flex-col gap-5">
       {erroGeral ? <Aviso tipo="erro">{erroGeral}</Aviso> : null}
+      {!erroGeral && aviso && AVISOS[aviso] ? <Aviso tipo="sucesso">{AVISOS[aviso]}</Aviso> : null}
       <Campo id="email" name="email" type="email" rotulo="E-mail" autoComplete="email" erro={erros.email} />
       <div className="flex flex-col gap-2">
         <Campo
@@ -62,6 +74,13 @@ export function FormEntrar() {
           Esqueci minha senha
         </Link>
       </div>
+      <label className="flex items-start gap-2.5 text-sm">
+        <input type="checkbox" name="manter" className="mt-0.5 size-4 accent-foco" />
+        <span>
+          Manter conectado neste aparelho
+          <span className="block text-secundario">Não marque em computador compartilhado.</span>
+        </span>
+      </label>
       <Botao type="submit" disabled={!pronto || enviando}>
         {enviando ? "Entrando…" : "Entrar"}
       </Botao>

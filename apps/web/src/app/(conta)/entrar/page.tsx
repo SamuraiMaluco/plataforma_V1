@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { FormEntrar } from "./form-entrar";
 
 export const metadata: Metadata = { title: "Entrar" };
@@ -10,7 +11,10 @@ export default function PaginaEntrar() {
       <h1 className="text-2xl font-semibold tracking-[-0.02em]">Entrar</h1>
       <p className="mt-1 text-secundario">Continue de onde parou.</p>
       <div className="mt-7">
-        <FormEntrar />
+        {/* O formulário lê ?aviso= da URL, por isso fica dentro do Suspense. */}
+        <Suspense fallback={<p className="text-secundario">Carregando…</p>}>
+          <FormEntrar />
+        </Suspense>
       </div>
       <p className="mt-7 text-sm text-secundario">
         Ainda não tem conta?{" "}

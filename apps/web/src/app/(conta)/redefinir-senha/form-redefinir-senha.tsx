@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
-import { authClient, mensagemDeErro } from "@/lib/auth-client";
+import { definirNovaSenha } from "./acoes";
 
 export function FormRedefinirSenha() {
   const parametros = useSearchParams();
@@ -18,8 +18,9 @@ export function FormRedefinirSenha() {
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [concluido, setConcluido] = useState(false);
+  const [linkInvalido, setLinkInvalido] = useState(false);
 
-  if (!token || erroNaUrl) {
+  if (!token || erroNaUrl || linkInvalido) {
     return (
       <div className="mt-6 flex flex-col gap-4">
         <Aviso tipo="erro">Este link expirou ou já foi usado.</Aviso>
@@ -33,7 +34,9 @@ export function FormRedefinirSenha() {
   if (concluido) {
     return (
       <div className="mt-6 flex flex-col gap-4">
-        <Aviso tipo="sucesso">Senha alterada. Por segurança, encerramos as sessões abertas em outros aparelhos.</Aviso>
+        <Aviso tipo="sucesso">
+          Senha alterada. Por segurança, encerramos todas as sessões abertas, inclusive em outros aparelhos.
+        </Aviso>
         <Link href="/entrar" className="font-medium text-foco hover:text-foco-escuro">
           Entrar com a nova senha
         </Link>
@@ -53,9 +56,11 @@ export function FormRedefinirSenha() {
     setErros({});
     setEnviando(true);
     try {
-      const { error } = await authClient.resetPassword({ newPassword: validacao.data.senha, token });
-      if (error) {
-        setErroGeral(mensagemDeErro(error));
+      const r = await definirNovaSenha(token, validacao.data.senha, validacao.data.confirmacao);
+      if (!r.ok) {
+        if (r.linkInvalido) setLinkInvalido(true);
+        else if (r.erros) setErros(r.erros);
+        else setErroGeral(r.mensagem);
         return;
       }
       setConcluido(true);

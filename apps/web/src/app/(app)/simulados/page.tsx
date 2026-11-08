@@ -36,6 +36,8 @@ export default async function PaginaSimulados() {
           tentativas: {
             where: { usuarioId: usuario.id },
             orderBy: { iniciadaEm: "desc" },
+            // As mais recentes bastam para o resumo (a em andamento é sempre a mais nova).
+            take: 20,
             select: { finalizadaEm: true, acertos: true, total: true },
           },
         },

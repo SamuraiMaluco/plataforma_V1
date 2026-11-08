@@ -112,7 +112,7 @@ test("desempenho começa vazio e conta a resposta dada", async ({ page }) => {
   await expect(page.getByText("1 de 1")).toBeVisible();
 });
 
-test("minha conta: troca nome e senha", async ({ page }) => {
+test("minha conta: troca o nome", async ({ page }) => {
   await cadastrarEConfirmar(page, "Gabi Torres", emailUnico("conta"), "segura123");
   await page.getByRole("link", { name: "Minha conta" }).click();
   await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
@@ -122,15 +122,7 @@ test("minha conta: troca nome e senha", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "Nome atualizado." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Gabriela Torres" })).toBeVisible();
 
-  await page.getByLabel("Senha atual").fill("errada123");
-  await page.getByLabel("Nova senha", { exact: true }).fill("novasenha1");
-  await page.getByLabel("Repita a nova senha").fill("novasenha1");
-  await page.getByRole("button", { name: "Alterar senha" }).click();
-  await expect(aviso(page, "A senha atual está incorreta.")).toBeVisible();
-
-  await page.getByLabel("Senha atual").fill("segura123");
-  await page.getByRole("button", { name: "Alterar senha" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Senha alterada." })).toBeVisible();
+  // Senha, e-mail e sessões: e2e/seguranca.spec.ts.
 });
 
 test("cabeçalhos de segurança vão em toda página", async ({ request }) => {

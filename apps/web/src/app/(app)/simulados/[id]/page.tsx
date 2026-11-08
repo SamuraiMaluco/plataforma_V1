@@ -25,6 +25,8 @@ async function buscar(id: string, usuarioId: string) {
       tentativas: {
         where: { usuarioId },
         orderBy: { iniciadaEm: "desc" },
+        // Lista limitada: refazer o simulado sem fim não faz a página crescer sem fim.
+        take: 30,
         select: { id: true, iniciadaEm: true, finalizadaEm: true, acertos: true, total: true },
       },
     },

@@ -11,6 +11,7 @@ const email = z
   .string()
   .trim()
   .min(1, "Informe seu e-mail.")
+  .max(254, "E-mail longo demais.")
   .pipe(z.email("E-mail inválido."))
   .transform((valor) => valor.toLowerCase());
 
@@ -30,7 +31,7 @@ export const cadastroSchema = z.object({
 export const entrarSchema = z.object({
   email,
   // No login não repetimos as regras de senha forte: só exigimos que exista.
-  senha: z.string().min(1, "Informe sua senha."),
+  senha: z.string().min(1, "Informe sua senha.").max(SENHA_MAX, "Senha longa demais."),
 });
 
 export const esqueciSenhaSchema = z.object({ email });
@@ -58,6 +59,11 @@ export const trocarSenhaSchema = z
     message: "A nova senha precisa ser diferente da atual.",
     path: ["senha"],
   });
+
+export const trocarEmailSchema = z.object({
+  novoEmail: email,
+  senhaAtual: z.string().min(1, "Informe a senha atual.").max(SENHA_MAX),
+});
 
 export type Cadastro = z.infer<typeof cadastroSchema>;
 export type Entrar = z.infer<typeof entrarSchema>;

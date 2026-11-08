@@ -1,0 +1,258 @@
+import { createHash } from "node:crypto";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { aceitarConfirmacao, aviso, cadastrarEConfirmar, emailUnico, linkDoEmail, sql } from "./util";
+
+// Segurança da conta: token da sessão só em hash, cookie, "manter conectado",
+// sessões em Minha conta (inclusive tentar encerrar a sessão de outra pessoa),
+// troca de senha, redefinição de uso único e troca de e-mail.
+test.skip(({ isMobile }) => isMobile, "fluxos de conta testados no computador");
+
+const sha256 = (v: string) => createHash("sha256").update(v).digest("base64url");
+
+async function entrar(page: Page, email: string, senha: string, manter = false) {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha", { exact: true }).fill(senha);
+  if (manter) await page.getByLabel(/Manter conectado/).check();
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/painel$/);
+}
+
+async function cookieSessao(contexto: BrowserContext) {
+  const c = (await contexto.cookies()).find((x) => x.name === "sessao");
+  if (!c) throw new Error("sem cookie de sessão");
+  return c;
+}
+
+test("token da sessão só em hash no banco; cookie HttpOnly, Lax, Priority=High; manter conectado", async ({
+  page,
+  context,
+}) => {
+  const email = emailUnico("cookie");
+  await cadastrarEConfirmar(page, "Cookie", email, "segura123");
+  await context.clearCookies();
+
+  // Sem "manter conectado": cookie de sessão do navegador e validade curta no servidor.
+  const resposta = page.waitForResponse((r) => r.url().includes("/api/auth/sign-in/email"));
+  await entrar(page, email, "segura123");
+  const setCookie = (await (await resposta).headersArray()).filter((h) => h.name.toLowerCase() === "set-cookie");
+  expect(setCookie.find((h) => h.value.startsWith("sessao="))?.value).toMatch(/Priority=High/);
+  const normal = await cookieSessao(context);
+  expect(normal.httpOnly).toBe(true);
+  expect(normal.sameSite).toBe("Lax");
+  expect(normal.expires).toBe(-1);
+
+  const token = decodeURIComponent(normal.value).split(".")[0] as string;
+  expect(Buffer.from(token, "base64url")).toHaveLength(32);
+  const [usuario] = await sql("SELECT id FROM usuarios WHERE email = $1", [email]);
+  const linhas = await sql(
+    `SELECT token, EXTRACT(EPOCH FROM ("expiresAt" - "createdAt")) / 86400 AS dias, "ipAddress", "userAgent" FROM sessoes WHERE "userId" = $1`,
+    [usuario.id],
+  );
+  // O banco não tem o token, só o SHA-256 dele; nem IP, nem User-Agent inteiro.
+  expect(linhas.map((l) => l.token)).not.toContain(token);
+  const atual = linhas.find((l) => l.token === sha256(token));
+  expect(atual).toBeTruthy();
+  expect(atual.ipAddress).toBeNull();
+  expect(atual.userAgent).toMatch(/^[\w ]+ · \w+$/);
+  expect(Number(atual.dias)).toBeCloseTo(7, 1);
+
+  // Com "manter conectado": cookie persistente.
+  await context.clearCookies();
+  await entrar(page, email, "segura123", true);
+  const mantido = await cookieSessao(context);
+  expect((mantido.expires * 1000 - Date.now()) / 86_400_000).toBeGreaterThan(80);
+});
+
+test("sessões em Minha conta: encerra outra, não encerra a de outra pessoa, sai das outras", async ({ browser }) => {
+  const emailA = emailUnico("sessoes-a");
+  const emailB = emailUnico("sessoes-b");
+  const a = await browser.newPage();
+  await cadastrarEConfirmar(a, "Alice", emailA, "segura123");
+  const b1 = await browser.newPage();
+  await cadastrarEConfirmar(b1, "Bruno", emailB, "segura123");
+  const b2 = await browser.newPage();
+  await entrar(b2, emailB, "segura123");
+
+  await b1.goto("/conta");
+  const lista = b1.getByRole("list", { name: "Sessões abertas" });
+  await expect(lista.getByRole("listitem")).toHaveCount(2);
+  await expect(lista.getByRole("listitem").first()).toContainText("Esta sessão");
+
+  // IDOR: troca o id da sessão no pedido pelo id de uma sessão da Alice.
+  const [sessaoAlice] = await sql(
+    `SELECT s.id FROM sessoes s JOIN usuarios u ON u.id = s."userId" WHERE u.email = $1`,
+    [emailA],
+  );
+  const [outraDoBruno] = await sql(
+    `SELECT s.id FROM sessoes s JOIN usuarios u ON u.id = s."userId" WHERE u.email = $1 ORDER BY s."createdAt" DESC LIMIT 1`,
+    [emailB],
+  );
+  await b1.route("**/conta", async (rota) => {
+    const corpo = rota.request().postData();
+    if (rota.request().method() === "POST" && corpo?.includes(outraDoBruno.id)) {
+      await rota.continue({ postData: corpo.replaceAll(outraDoBruno.id, sessaoAlice.id) });
+    } else {
+      await rota.continue();
+    }
+  });
+  await lista.getByRole("listitem").nth(1).getByRole("button", { name: "Encerrar" }).click();
+  await expect(aviso(b1, "Essa sessão já tinha sido encerrada.")).toBeVisible();
+  expect(await sql("SELECT id FROM sessoes WHERE id = $1", [sessaoAlice.id])).toHaveLength(1);
+  await a.goto("/painel");
+  await expect(a).toHaveURL(/\/painel$/);
+  await b1.unroute("**/conta");
+
+  // Sem a troca, encerra de verdade a outra sessão do Bruno.
+  await b1.reload();
+  await b1
+    .getByRole("list", { name: "Sessões abertas" })
+    .getByRole("listitem")
+    .nth(1)
+    .getByRole("button", { name: "Encerrar" })
+    .click();
+  await expect(b1.getByRole("status").filter({ hasText: "Sessão encerrada." })).toBeVisible();
+  await b2.goto("/painel");
+  await expect(b2).toHaveURL(/\/entrar$/);
+
+  // "Encerrar as outras": a de agora continua.
+  await entrar(b2, emailB, "segura123");
+  await b1.reload();
+  await b1.getByRole("button", { name: "Encerrar as outras sessões" }).click();
+  await expect(b1.getByRole("status").filter({ hasText: "1 sessão encerrada." })).toBeVisible();
+  await b2.goto("/painel");
+  await expect(b2).toHaveURL(/\/entrar$/);
+  await b1.goto("/painel");
+  await expect(b1).toHaveURL(/\/painel$/);
+
+  // Sair de todos: esta também cai.
+  await b1.goto("/conta");
+  aceitarConfirmacao(b1);
+  await b1.getByRole("button", { name: "Sair de todos os aparelhos" }).click();
+  await expect(b1).toHaveURL(/\/entrar\?aviso=sessoes$/);
+  await b1.goto("/painel");
+  await expect(b1).toHaveURL(/\/entrar$/);
+  for (const p of [a, b1, b2]) await p.close();
+});
+
+test("troca de senha: confere a atual, recusa a mesma, derruba tudo e pede login", async ({ page, browser }) => {
+  const email = emailUnico("troca-senha");
+  await cadastrarEConfirmar(page, "Carla", email, "segura123");
+  const outro = await browser.newPage();
+  await entrar(outro, email, "segura123");
+
+  await page.goto("/conta");
+  const form = page.locator("form").filter({ has: page.getByLabel("Repita a nova senha") });
+  await form.getByLabel("Senha atual").fill("errada123");
+  await form.getByLabel("Nova senha", { exact: true }).fill("outra12345");
+  await form.getByLabel("Repita a nova senha").fill("outra12345");
+  await form.getByRole("button", { name: "Alterar senha" }).click();
+  await expect(form.getByText("A senha atual está incorreta.")).toBeVisible();
+
+  await form.getByLabel("Senha atual").fill("segura123");
+  await form.getByLabel("Nova senha", { exact: true }).fill("segura123");
+  await form.getByLabel("Repita a nova senha").fill("segura123");
+  await form.getByRole("button", { name: "Alterar senha" }).click();
+  await expect(form.getByText("A nova senha precisa ser diferente da atual.")).toBeVisible();
+
+  await form.getByLabel("Nova senha", { exact: true }).fill("outra12345");
+  await form.getByLabel("Repita a nova senha").fill("outra12345");
+  await form.getByRole("button", { name: "Alterar senha" }).click();
+  await expect(page).toHaveURL(/\/entrar\?aviso=senha$/);
+  await expect(page.getByRole("status").filter({ hasText: "Senha alterada" })).toBeVisible();
+
+  // As duas sessões caíram.
+  await outro.goto("/painel");
+  await expect(outro).toHaveURL(/\/entrar$/);
+  await page.goto("/painel");
+  await expect(page).toHaveURL(/\/entrar$/);
+
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha", { exact: true }).fill("segura123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(aviso(page, "E-mail ou senha incorretos.")).toBeVisible();
+  await entrar(page, email, "outra12345");
+  await outro.close();
+});
+
+test("redefinição: resposta neutra, link novo mata o antigo, uso único", async ({ page }) => {
+  const email = emailUnico("reset");
+  await cadastrarEConfirmar(page, "Davi", email, "segura123");
+  await page.context().clearCookies();
+
+  const pedir = async (para: string) => {
+    await page.goto("/esqueci-senha");
+    await page.getByLabel("E-mail").fill(para);
+    await page.getByRole("button", { name: "Enviar link" }).click();
+    await expect(page.getByText("Se existir uma conta com esse e-mail, enviaremos instruções")).toBeVisible();
+  };
+  // Mesma resposta para e-mail que não existe.
+  await pedir(emailUnico("ninguem"));
+
+  await pedir(email);
+  const primeiro = await linkDoEmail(email, "/redefinir-senha");
+  await pedir(email);
+  let segundo = primeiro;
+  for (let i = 0; i < 50 && segundo === primeiro; i++) {
+    segundo = await linkDoEmail(email, "/redefinir-senha");
+    await page.waitForTimeout(100);
+  }
+  expect(segundo).not.toBe(primeiro);
+  // O token não está no banco, só o hash.
+  const token = new URL(segundo).searchParams.get("token") ?? "";
+  expect(await sql("SELECT 1 FROM tokens_conta WHERE hash = $1", [token])).toHaveLength(0);
+  expect(await sql("SELECT 1 FROM tokens_conta WHERE hash = $1", [sha256(token)])).toHaveLength(1);
+
+  const tentar = async (link: string) => {
+    await page.goto(link);
+    await page.getByLabel("Nova senha", { exact: true }).fill("nova12345");
+    await page.getByLabel("Repita a nova senha").fill("nova12345");
+    await page.getByRole("button", { name: "Salvar nova senha" }).click();
+  };
+  // O primeiro link morreu quando o segundo foi pedido.
+  await tentar(primeiro);
+  await expect(aviso(page, "Este link expirou ou já foi usado.")).toBeVisible();
+  await tentar(segundo);
+  await expect(page.getByRole("status").filter({ hasText: "Senha alterada" })).toBeVisible();
+  // Reusar o mesmo link não funciona.
+  await tentar(segundo);
+  await expect(aviso(page, "Este link expirou ou já foi usado.")).toBeVisible();
+  await entrar(page, email, "nova12345");
+});
+
+test("troca de e-mail: exige a senha, confirma pelo endereço novo e derruba as sessões", async ({ page }) => {
+  const email = emailUnico("troca-email");
+  const novo = emailUnico("email-novo");
+  await cadastrarEConfirmar(page, "Eva", email, "segura123");
+
+  await page.goto("/conta");
+  const form = page.locator("form").filter({ has: page.getByLabel("Novo e-mail") });
+  await form.getByLabel("Novo e-mail").fill(novo);
+  await form.getByLabel("Senha atual").fill("errada123");
+  await form.getByRole("button", { name: "Trocar e-mail" }).click();
+  await expect(form.getByText("A senha atual está incorreta.")).toBeVisible();
+
+  await form.getByLabel("Senha atual").fill("segura123");
+  await form.getByRole("button", { name: "Trocar e-mail" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Enviamos um link de confirmação" })).toBeVisible();
+  // Nada muda antes da confirmação.
+  expect(await sql("SELECT 1 FROM usuarios WHERE email = $1", [email])).toHaveLength(1);
+
+  await page.goto(await linkDoEmail(novo));
+  await page.getByRole("button", { name: "Confirmar novo e-mail" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "E-mail alterado" })).toBeVisible();
+  await page.goto("/painel");
+  await expect(page).toHaveURL(/\/entrar$/);
+  await entrar(page, novo, "segura123");
+  const [evento] = await sql(
+    `SELECT e.tipo FROM eventos_seguranca e JOIN usuarios u ON u.id = e."usuarioId" WHERE u.email = $1 AND e.tipo = 'EMAIL_ALTERADO'`,
+    [novo],
+  );
+  expect(evento?.tipo).toBe("EMAIL_ALTERADO");
+});
+
+test("área de segurança do admin é 404 para aluno", async ({ page }) => {
+  await cadastrarEConfirmar(page, "Fábio", emailUnico("nao-admin"), "segura123");
+  const r = await page.goto("/admin/seguranca");
+  expect(r?.status()).toBe(404);
+});

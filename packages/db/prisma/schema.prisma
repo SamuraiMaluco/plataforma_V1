@@ -43,6 +43,7 @@ model User {
   pedidos       Pedido[]
   matriculas    Matricula[]
   eventosSeguranca EventoSeguranca[]
+  tokensConta   TokenConta[]
 
   @@map("usuarios")
 }
@@ -628,4 +629,29 @@ model EventoSeguranca {
   @@index([usuarioId, criadoEm])
   @@index([tipo, criadoEm])
   @@map("eventos_seguranca")
+}
+
+enum TipoTokenConta {
+  REDEFINIR_SENHA
+  TROCAR_EMAIL
+}
+
+// Links enviados por e-mail (redefinir senha, confirmar e-mail novo). O banco
+// guarda só o SHA-256 do token; o token puro existe só no link. Uso único:
+// usadoEm preenchido = inutilizável (inclusive os anteriores ao mais novo).
+model TokenConta {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  usuarioId String
+  usuario   User           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tipo      TipoTokenConta
+  hash      String         @unique
+  // Só na troca de e-mail: o endereço que vai valer depois de confirmado.
+  novoEmail String?
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  criadoEm  DateTime       @default(now())
+
+  @@index([usuarioId, tipo])
+  @@index([expiraEm])
+  @@map("tokens_conta")
 }

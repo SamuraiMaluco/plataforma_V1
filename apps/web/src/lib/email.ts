@@ -2,12 +2,19 @@ import "server-only";
 import { Resend } from "resend";
 import { NOME_APP } from "./marca";
 
-type Mensagem = { para: string; assunto: string; texto: string; html: string };
+type Mensagem = {
+  para: string;
+  assunto: string;
+  texto: string;
+  html: string;
+  /** Mesmo envio repetido (clique duplo, nova tentativa) não sai duas vezes. */
+  idempotencia?: string;
+};
 
 // Sem RESEND_API_KEY em desenvolvimento, o e-mail aparece no terminal do
 // `pnpm dev` (com o link clicável). Em produção, a falta da chave é erro:
 // melhor o cadastro falhar visivelmente do que o aluno nunca receber o link.
-export async function enviarEmail({ para, assunto, texto, html }: Mensagem) {
+export async function enviarEmail({ para, assunto, texto, html, idempotencia }: Mensagem) {
   // Testes de ponta a ponta: grava o e-mail num arquivo para o teste pegar o link.
   // Nunca em produção, mesmo que a variável exista por engano.
   const pastaTeste = process.env.E2E_EMAIL_DIR;
@@ -24,18 +31,27 @@ export async function enviarEmail({ para, assunto, texto, html }: Mensagem) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("RESEND_API_KEY não configurada em produção.");
     }
+    // Só em desenvolvimento (em produção a falta da chave já parou acima).
     console.info(`\n[e-mail] Para: ${para}\n[e-mail] Assunto: ${assunto}\n${texto}\n`);
     return;
   }
   const resend = new Resend(chave);
-  const { error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM ?? `${NOME_APP} <nao-responda@example.com>`,
-    to: para,
-    subject: assunto,
-    text: texto,
-    html,
-  });
-  if (error) throw new Error(`Falha ao enviar e-mail: ${error.message}`);
+  const { data, error } = await resend.emails.send(
+    {
+      from: process.env.EMAIL_FROM ?? `${NOME_APP} <nao-responda@example.com>`,
+      to: para,
+      subject: assunto,
+      text: texto,
+      html,
+    },
+    idempotencia ? { idempotencyKey: idempotencia } : undefined,
+  );
+  // No log só o id do envio e o status: nunca o destinatário, o texto nem o link.
+  if (error) {
+    console.error(JSON.stringify({ email: "falhou", assunto, motivo: error.name }));
+    throw new Error("Falha ao enviar e-mail.");
+  }
+  console.info(JSON.stringify({ email: "enviado", assunto, id: data?.id }));
 }
 
 function escapar(texto: string) {

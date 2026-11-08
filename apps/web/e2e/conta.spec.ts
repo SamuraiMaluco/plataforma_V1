@@ -9,7 +9,7 @@ test("área logada exige login", async ({ page }) => {
 });
 
 test("cookie de sessão falso não abre o painel", async ({ page, context }) => {
-  await context.addCookies([{ name: "better-auth.session_token", value: "falso.falso", url: "http://localhost:3000" }]);
+  await context.addCookies([{ name: "sessao", value: "falso.falso", url: "http://localhost:3000" }]);
   await page.goto("/painel");
   await expect(page).toHaveURL(/\/entrar$/);
 });
@@ -73,7 +73,7 @@ test("recuperar senha troca a senha e derruba a sessão antiga", async ({ page, 
   await outro.getByRole("button", { name: "Enviar link" }).click();
   await expect(outro.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
 
-  await outro.goto(await linkDoEmail(email));
+  await outro.goto(await linkDoEmail(email, "/redefinir-senha"));
   await expect(outro).toHaveURL(/\/redefinir-senha\?token=/);
   await outro.getByLabel("Nova senha", { exact: true }).fill("nova12345");
   await outro.getByLabel("Repita a nova senha").fill("nova12345");
@@ -108,5 +108,6 @@ test("link de redefinição inválido mostra o caminho de volta", async ({ page 
   await page.getByLabel("Nova senha", { exact: true }).fill("nova12345");
   await page.getByLabel("Repita a nova senha").fill("nova12345");
   await page.getByRole("button", { name: "Salvar nova senha" }).click();
-  await expect(aviso(page, "Este link expirou ou já foi usado. Peça um novo.")).toBeVisible();
+  await expect(aviso(page, "Este link expirou ou já foi usado.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pedir um novo link" })).toBeVisible();
 });

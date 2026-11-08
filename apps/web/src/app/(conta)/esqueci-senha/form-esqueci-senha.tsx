@@ -4,7 +4,7 @@ import { errosPorCampo, esqueciSenhaSchema } from "@app/validators";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
-import { authClient, mensagemDeErro } from "@/lib/auth-client";
+import { pedirRedefinicao } from "./acoes";
 
 export function FormEsqueciSenha() {
   const pronto = usePronto();
@@ -24,12 +24,9 @@ export function FormEsqueciSenha() {
     setErros({});
     setEnviando(true);
     try {
-      const { error } = await authClient.requestPasswordReset({
-        email: validacao.data.email,
-        redirectTo: "/redefinir-senha",
-      });
-      if (error) {
-        setErroGeral(mensagemDeErro(error));
+      const r = await pedirRedefinicao(validacao.data.email);
+      if (!r.ok) {
+        setErroGeral(r.mensagem);
         return;
       }
       setEnviado(true);
@@ -46,7 +43,8 @@ export function FormEsqueciSenha() {
       <div role="status">
         <h1 className="text-2xl font-semibold tracking-[-0.02em]">Confira seu e-mail</h1>
         <p className="mt-3 text-secundario">
-          Se houver uma conta com esse e-mail, enviamos um link para escolher uma nova senha. Ele vale por 1 hora.
+          Se existir uma conta com esse e-mail, enviaremos instruções para redefinição de senha. O link vale por 30
+          minutos e funciona uma vez só.
         </p>
       </div>
     );

@@ -1,11 +1,19 @@
 "use client";
 
-import { errosPorCampo, nomeSchema, SENHA_MIN, trocarSenhaSchema } from "@app/validators";
+import { errosPorCampo, nomeSchema, SENHA_MIN, trocarEmailSchema, trocarSenhaSchema } from "@app/validators";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
+import {
+  encerrarOutrasSessoes,
+  encerrarSessao,
+  encerrarTodasSessoes,
+  pedirTrocaEmail,
+  type RespostaConta,
+  trocarSenha,
+} from "./acoes";
 
 type Mensagem = { tipo: "erro" | "sucesso"; texto: string } | null;
 
@@ -55,6 +63,7 @@ export function FormNome({ nomeAtual }: { nomeAtual: string }) {
 }
 
 export function FormSenha() {
+  const router = useRouter();
   const pronto = usePronto();
   const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagem, setMensagem] = useState<Mensagem>(null);
@@ -72,18 +81,15 @@ export function FormSenha() {
     setErros({});
     setEnviando(true);
     try {
-      const { error } = await authClient.changePassword({
-        currentPassword: v.data.senhaAtual,
-        newPassword: v.data.senha,
-        // Senha nova derruba as sessões de outros aparelhos (este continua).
-        revokeOtherSessions: true,
-      });
-      if (error) {
-        setMensagem({ tipo: "erro", texto: mensagemDeErro(error) });
+      const r = await trocarSenha(v.data);
+      if (!r.ok) {
+        setErros(r.erros ?? {});
+        if (!r.erros) setMensagem({ tipo: "erro", texto: r.mensagem });
         return;
       }
-      formulario.reset();
-      setMensagem({ tipo: "sucesso", texto: "Senha alterada. As sessões em outros aparelhos foram encerradas." });
+      // Todas as sessões caíram, inclusive esta: entra de novo com a senha nova.
+      router.replace("/entrar?aviso=senha");
+      router.refresh();
     } catch {
       setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
     } finally {
@@ -109,7 +115,7 @@ export function FormSenha() {
         rotulo="Nova senha"
         autoComplete="new-password"
         erro={erros.senha}
-        dica={`Pelo menos ${SENHA_MIN} caracteres, com letras e números.`}
+        dica={`Pelo menos ${SENHA_MIN} caracteres, com letras e números. Diferente da atual.`}
       />
       <Campo
         id="senha-confirmacao"
@@ -119,6 +125,7 @@ export function FormSenha() {
         autoComplete="new-password"
         erro={erros.confirmacao}
       />
+      <p className="text-sm text-secundario">Ao alterar, todas as sessões são encerradas e você entra de novo.</p>
       <div>
         <Botao type="submit" variante="secundario" disabled={!pronto || enviando}>
           {enviando ? "Alterando…" : "Alterar senha"}
@@ -128,19 +135,32 @@ export function FormSenha() {
   );
 }
 
-export function SairDeTodos() {
-  const router = useRouter();
-  const [enviando, setEnviando] = useState(false);
+export function FormEmail() {
+  const pronto = usePronto();
+  const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagem, setMensagem] = useState<Mensagem>(null);
+  const [enviando, setEnviando] = useState(false);
 
-  async function sair() {
-    if (!window.confirm("Encerrar a sessão em todos os aparelhos, inclusive neste?")) return;
-    setEnviando(true);
+  async function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     setMensagem(null);
+    const formulario = e.currentTarget;
+    const v = trocarEmailSchema.safeParse(Object.fromEntries(new FormData(formulario)));
+    if (!v.success) {
+      setErros(errosPorCampo(v.error));
+      return;
+    }
+    setErros({});
+    setEnviando(true);
     try {
-      await authClient.revokeSessions();
-      router.replace("/entrar");
-      router.refresh();
+      const r = await pedirTrocaEmail(v.data);
+      if (!r.ok) {
+        setErros(r.erros ?? {});
+        if (!r.erros) setMensagem({ tipo: "erro", texto: r.mensagem });
+        return;
+      }
+      formulario.reset();
+      setMensagem({ tipo: "sucesso", texto: r.mensagem ?? "Pedido enviado." });
     } catch {
       setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
     } finally {
@@ -149,11 +169,131 @@ export function SairDeTodos() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <form onSubmit={enviar} method="post" noValidate className="flex flex-col gap-4">
       {mensagem ? <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso> : null}
+      <Campo
+        id="novo-email"
+        name="novoEmail"
+        type="email"
+        rotulo="Novo e-mail"
+        autoComplete="email"
+        erro={erros.novoEmail}
+      />
+      <Campo
+        id="email-senha-atual"
+        name="senhaAtual"
+        type="password"
+        rotulo="Senha atual"
+        autoComplete="current-password"
+        erro={erros.senhaAtual}
+      />
+      <p className="text-sm text-secundario">
+        Enviamos um link ao novo endereço. Depois da confirmação, todas as sessões são encerradas.
+      </p>
       <div>
-        <Botao type="button" variante="secundario" onClick={sair} disabled={enviando}>
-          {enviando ? "Encerrando…" : "Sair de todos os aparelhos"}
+        <Botao type="submit" variante="secundario" disabled={!pronto || enviando}>
+          {enviando ? "Enviando…" : "Trocar e-mail"}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+export type SessaoNaTela = {
+  id: string;
+  aparelho: string;
+  criadaEm: string;
+  usoEm: string;
+  atual: boolean;
+  manterConectado: boolean;
+};
+
+/** Sessões abertas: encerrar uma, as outras ou todas. O servidor confere o dono. */
+export function ListaSessoes({ sessoes }: { sessoes: SessaoNaTela[] }) {
+  const router = useRouter();
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [mensagem, setMensagem] = useState<Mensagem>(null);
+  const outras = sessoes.filter((s) => !s.atual).length;
+
+  async function executar(chave: string, acao: () => Promise<RespostaConta>, confirmar?: string) {
+    if (confirmar && !window.confirm(confirmar)) return;
+    setOcupado(chave);
+    setMensagem(null);
+    try {
+      const r = await acao();
+      if (!r.ok) {
+        setMensagem({ tipo: "erro", texto: r.mensagem });
+        return;
+      }
+      if (r.sair) {
+        router.replace("/entrar?aviso=sessoes");
+        router.refresh();
+        return;
+      }
+      if (r.mensagem) setMensagem({ tipo: "sucesso", texto: r.mensagem });
+      router.refresh();
+    } catch {
+      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div aria-live="polite">{mensagem ? <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso> : null}</div>
+      <ul aria-label="Sessões abertas" className="divide-y divide-borda rounded-[10px] border border-borda">
+        {sessoes.map((s) => (
+          <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div className="min-w-0">
+              <p className="font-medium">
+                {s.aparelho}
+                {s.atual ? (
+                  <span className="ml-2 rounded-full bg-foco-claro px-2 py-0.5 text-[12px] font-medium text-foco">
+                    Esta sessão
+                  </span>
+                ) : null}
+              </p>
+              <p className="text-[13px] text-secundario">
+                Entrou em {s.criadaEm} · último uso {s.usoEm}
+                {s.manterConectado ? " · mantida conectada" : ""}
+              </p>
+            </div>
+            <Botao
+              type="button"
+              variante="secundario"
+              disabled={ocupado !== null}
+              onClick={() =>
+                executar(
+                  s.id,
+                  () => encerrarSessao(s.id),
+                  s.atual ? "Encerrar esta sessão? Você vai sair da conta neste aparelho." : undefined,
+                )
+              }
+            >
+              {ocupado === s.id ? "Encerrando…" : s.atual ? "Sair" : "Encerrar"}
+            </Botao>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-3">
+        <Botao
+          type="button"
+          variante="secundario"
+          disabled={ocupado !== null || outras === 0}
+          onClick={() => executar("outras", encerrarOutrasSessoes)}
+        >
+          {ocupado === "outras" ? "Encerrando…" : "Encerrar as outras sessões"}
+        </Botao>
+        <Botao
+          type="button"
+          variante="secundario"
+          disabled={ocupado !== null}
+          onClick={() =>
+            executar("todas", encerrarTodasSessoes, "Encerrar a sessão em todos os aparelhos, inclusive neste?")
+          }
+        >
+          {ocupado === "todas" ? "Encerrando…" : "Sair de todos os aparelhos"}
         </Botao>
       </div>
     </div>

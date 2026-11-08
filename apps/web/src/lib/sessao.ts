@@ -32,6 +32,11 @@ export async function usuarioOpcional(): Promise<UsuarioAtual | null> {
   return sessao ? paraUsuario(sessao) : null;
 }
 
+/** Id (não o token) da sessão deste navegador, para marcar "esta sessão" na lista. */
+export async function idDaSessaoAtual(): Promise<string | null> {
+  return (await lerSessao())?.session.id ?? null;
+}
+
 /**
  * Área administrativa. Quem não é admin (ou nem está logado) recebe 404:
  * um 403 confirmaria que a página existe.

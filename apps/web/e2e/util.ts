@@ -8,13 +8,14 @@ export function emailUnico(prefixo: string) {
   return `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@teste.local`;
 }
 
-export async function linkDoEmail(para: string): Promise<string> {
+/** Link do último e-mail para o endereço (com `contem`, espera um link que tenha esse trecho). */
+export async function linkDoEmail(para: string, contem?: string): Promise<string> {
   // O servidor grava o e-mail de forma assíncrona: espera ele aparecer.
   for (let tentativa = 0; tentativa < 50; tentativa++) {
     try {
       const { texto } = JSON.parse(await readFile(path.join(PASTA_EMAILS, `${para}.json`), "utf8"));
       const link = texto.match(/https?:\/\/\S+/)?.[0];
-      if (link) return link;
+      if (link && (!contem || link.includes(contem))) return link;
     } catch {
       // ainda não chegou
     }

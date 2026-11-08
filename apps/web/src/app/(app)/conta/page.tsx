@@ -1,21 +1,54 @@
 import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import { Cartao } from "@/components/ui";
-import { exigirUsuario } from "@/lib/sessao";
-import { FormNome, FormSenha, SairDeTodos } from "./formularios";
+import { exigirUsuario, idDaSessaoAtual } from "@/lib/sessao";
+import { FormEmail, FormNome, FormSenha, ListaSessoes, type SessaoNaTela } from "./formularios";
 
 export const instant = false;
 
 export const metadata: Metadata = { title: "Minha conta" };
 
+const quando = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
+const NOVENTA_DIAS = 90 * 24 * 60 * 60 * 1000;
+
 const desde = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
 
 export default async function MinhaConta() {
   const usuario = await exigirUsuario();
-  const conta = await prisma.user.findUniqueOrThrow({
-    where: { id: usuario.id },
-    select: { name: true, email: true, createdAt: true },
-  });
+  const agora = new Date();
+  const [conta, sessoes, atual] = await Promise.all([
+    prisma.user.findUniqueOrThrow({
+      where: { id: usuario.id },
+      select: { name: true, email: true, createdAt: true },
+    }),
+    // Só as que ainda valem (nem vencidas, nem além do teto de 90 dias).
+    prisma.session.findMany({
+      where: {
+        userId: usuario.id,
+        expiresAt: { gt: agora },
+        createdAt: { gt: new Date(agora.getTime() - NOVENTA_DIAS) },
+      },
+      select: { id: true, userAgent: true, createdAt: true, updatedAt: true, expiresAt: true },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+    }),
+    idDaSessaoAtual(),
+  ]);
+  const naTela: SessaoNaTela[] = sessoes
+    .map((s) => ({
+      id: s.id,
+      aparelho: s.userAgent || "Navegador desconhecido",
+      criadaEm: quando.format(s.createdAt),
+      usoEm: quando.format(s.updatedAt),
+      atual: s.id === atual,
+      // Sessão normal vence em até 7 dias; a mantida conectada, em 30.
+      manterConectado: s.expiresAt.getTime() - s.updatedAt.getTime() > 8 * 24 * 60 * 60 * 1000,
+    }))
+    .sort((a, b) => Number(b.atual) - Number(a.atual));
 
   return (
     <div className="flex flex-col gap-6">
@@ -27,28 +60,24 @@ export default async function MinhaConta() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Secao titulo="Seus dados">
           <FormNome nomeAtual={conta.name} />
-          <dl className="mt-5 border-t border-borda pt-4">
-            <dt className="text-sm font-medium">E-mail</dt>
-            <dd className="mt-1 text-secundario">{conta.email}</dd>
-          </dl>
         </Secao>
 
-        <Secao titulo="Assinatura">
-          {/* Fase 4 (PagBank). Até lá, nada de plano inventado na tela. */}
-          <p className="text-secundario">
-            Os planos de acesso chegam em breve. Por enquanto, tudo o que está publicado está liberado para você.
+        <Secao titulo="E-mail de acesso">
+          <p className="mb-4">
+            <span className="text-secundario">Hoje:</span> <span className="font-medium">{conta.email}</span>
           </p>
+          <FormEmail />
         </Secao>
 
         <Secao titulo="Senha">
           <FormSenha />
         </Secao>
 
-        <Secao titulo="Sessões">
+        <Secao titulo="Sessões abertas">
           <p className="mb-4 text-secundario">
-            Esqueceu a conta aberta em outro computador? Encerre a sessão em todos os aparelhos de uma vez.
+            Onde sua conta está aberta agora. Não reconhece algum aparelho? Encerre a sessão e troque a senha.
           </p>
-          <SairDeTodos />
+          <ListaSessoes sessoes={naTela} />
         </Secao>
       </div>
     </div>

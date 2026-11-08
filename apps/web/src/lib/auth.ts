@@ -1,10 +1,12 @@
 import "server-only";
-import { prisma } from "@app/db";
+import { prisma, resumirNavegador } from "@app/db";
 import { SENHA_MAX, SENHA_MIN } from "@app/validators";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { adapterSeguro } from "./adapter-seguro";
+import { COOKIE_SEGURO, NOME_COOKIE_SESSAO } from "./cookies-sessao";
 import { emailComBotao, enviarEmail } from "./email";
 import {
   MENSAGEM_LIMITE_SEGURANCA,
@@ -30,11 +32,42 @@ const emailDoCorpo = (corpo: unknown) =>
 
 const urlBase = process.env.BETTER_AUTH_URL;
 
+const HORA = 60 * 60;
+const DIA = 24 * HORA;
+/** Sessão sem "manter conectado": cookie some ao fechar o navegador; no servidor vale até 7 dias. */
+export const DURACAO_SESSAO_NORMAL = 7 * DIA;
+
+// Rotas do Better Auth que este projeto não usa ou substitui por ações próprias
+// (troca de senha e de e-mail, redefinição, sessões, vínculo de contas). Fora do
+// ar, ninguém consegue chamá-las direto para pular as regras daqui.
+const ROTAS_DESLIGADAS = [
+  "/change-password",
+  "/change-email",
+  "/request-password-reset",
+  "/reset-password",
+  "/reset-password/:token",
+  "/list-sessions",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+  "/update-session",
+  "/delete-user",
+  "/delete-user/callback",
+  "/verify-password",
+  "/list-accounts",
+  "/unlink-account",
+  "/account-info",
+  "/get-access-token",
+  "/refresh-token",
+];
+
 export const auth = betterAuth({
   baseURL: urlBase,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins: urlBase ? [urlBase] : [],
-  database: prismaAdapter(prisma, { provider: "postgresql" }),
+  // Tokens de sessão só em SHA-256 no banco e teto absoluto de 90 dias (lib/adapter-seguro.ts).
+  database: adapterSeguro(prismaAdapter(prisma, { provider: "postgresql" })),
+  disabledPaths: ROTAS_DESLIGADAS,
 
   user: {
     additionalFields: {
@@ -49,16 +82,8 @@ export const auth = betterAuth({
     requireEmailVerification: true,
     minPasswordLength: SENHA_MIN,
     maxPasswordLength: SENHA_MAX,
-    revokeSessionsOnPasswordReset: true,
-    sendResetPassword: async ({ user, url }) => {
-      const { texto, html } = emailComBotao({
-        titulo: "Redefinir sua senha",
-        paragrafo: "Recebemos um pedido para trocar a senha da sua conta. O link vale por 1 hora.",
-        botao: "Escolher nova senha",
-        url,
-      });
-      await enviarEmail({ para: user.email, assunto: "Redefinir sua senha", texto, html });
-    },
+    // Redefinição de senha é nossa (lib/conta.ts): token de 32 bytes em hash,
+    // 30 minutos, uso único, tudo numa transação.
   },
 
   emailVerification: {
@@ -78,9 +103,22 @@ export const auth = betterAuth({
   },
 
   session: {
-    // Sessão de 30 dias, renovada a cada dia de uso.
-    expiresIn: 60 * 60 * 24 * 30,
-    updateAge: 60 * 60 * 24,
+    // "Manter conectado": vence depois de 30 dias SEM USO (a validade anda a
+    // cada uso, gravando no banco no máximo a cada 6 horas). Teto absoluto de
+    // 90 dias desde o login, mesmo com uso (adapter-seguro.ts). Sessão normal:
+    // ver databaseHooks.session.
+    expiresIn: 30 * DIA,
+    updateAge: 6 * HORA,
+  },
+
+  // Tokens de verificação (ex.: estado do login com Google) também só em hash.
+  verification: { storeIdentifier: "hashed" },
+
+  advanced: {
+    // O prefixo __Secure- automático é trocado pelo __Host- (mais forte), no nome abaixo.
+    useSecureCookies: false,
+    defaultCookieAttributes: { secure: COOKIE_SEGURO, httpOnly: true, sameSite: "lax", path: "/" },
+    cookies: { session_token: { name: NOME_COOKIE_SESSAO } },
   },
 
   // O limite embutido do Better Auth fica desligado: ele guardava o IP cru e,
@@ -127,6 +165,24 @@ export const auth = betterAuth({
   },
 
   databaseHooks: {
+    session: {
+      create: {
+        before: async (sessao, ctx) => {
+          const corpo = ctx?.body as { rememberMe?: unknown } | undefined;
+          const normal = corpo?.rememberMe === false;
+          return {
+            data: {
+              ...sessao,
+              // Nada de IP nem User-Agent inteiro: só "Chrome · Windows", para a
+              // pessoa reconhecer o aparelho na lista de sessões.
+              ipAddress: null,
+              userAgent: resumirNavegador(sessao.userAgent),
+              ...(normal ? { expiresAt: new Date(Date.now() + DURACAO_SESSAO_NORMAL * 1000) } : {}),
+            },
+          };
+        },
+      },
+    },
     user: {
       create: {
         // Aqui (e não no hook da rota) porque o cadastro com e-mail repetido

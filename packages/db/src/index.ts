@@ -1,6 +1,16 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client";
 
+export {
+  conferirTokenConta,
+  confirmarTrocaDeEmail,
+  criarTokenConta,
+  type FalhaToken,
+  redefinirSenhaComToken,
+  trocarSenhaDaConta,
+  VALIDADE_REDEFINICAO_MS,
+  VALIDADE_TROCA_EMAIL_MS,
+} from "./conta";
 export * from "./generated/prisma/client";
 export { codigoAutomatico, importarQuestoes, type RelatorioImportacao, type ResultadoItem } from "./importar";
 export { registrarAcao } from "./limite";

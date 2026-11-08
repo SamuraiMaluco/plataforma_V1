@@ -1,6 +1,6 @@
-import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { NOME_COOKIE_SESSAO } from "@/lib/cookies-sessao";
 
 // Roda antes de qualquer renderização.
 //
@@ -16,7 +16,9 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    const sessao = getSessionCookie(request) ? await auth.api.getSession({ headers: request.headers }) : null;
+    const sessao = request.cookies.has(NOME_COOKIE_SESSAO)
+      ? await auth.api.getSession({ headers: request.headers })
+      : null;
     if (sessao?.user.papel !== "ADMIN") {
       // Reescreve para uma rota que não existe: o Next mostra a página 404 com status 404.
       return NextResponse.rewrite(new URL("/_nao-encontrado", request.url), { status: 404 });
@@ -24,7 +26,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (!getSessionCookie(request)) {
+  if (!request.cookies.has(NOME_COOKIE_SESSAO)) {
     return NextResponse.redirect(new URL("/entrar", request.url));
   }
   return NextResponse.next();
