@@ -15,33 +15,35 @@ export const metadata: Metadata = { title: "Cursos" };
 export default async function PaginaConcursos() {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
   await exigirAdmin();
-  const [concursos, disciplinas] = await Promise.all([
-    prisma.concurso.findMany({
-      orderBy: { nome: "asc" },
-      select: {
-        id: true,
-        nome: true,
-        status: true,
-        disciplinas: { orderBy: { ordem: "asc" }, select: { disciplina: { select: { nome: true } } } },
-        precoCentavos: true,
-        acessoMeses: true,
-        simulados: { select: { status: true } },
-        _count: { select: { aulas: true, materiais: true, matriculas: true } },
-      },
-    }),
-    prisma.disciplina.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
-  ]);
+  const concursos = await prisma.concurso.findMany({
+    orderBy: { nome: "asc" },
+    select: {
+      id: true,
+      nome: true,
+      status: true,
+      disciplinas: { orderBy: { ordem: "asc" }, select: { disciplina: { select: { nome: true } } } },
+      precoCentavos: true,
+      acessoMeses: true,
+      simulados: { select: { status: true } },
+      _count: { select: { modulos: true, aulas: true, materiais: true, matriculas: true } },
+    },
+  });
 
   return (
     <div className="flex flex-col gap-6">
       <CabecalhoSecao
         titulo="Cursos"
-        descricao="O curso é o que o aluno compra: matérias do edital (e as questões delas), aulas, materiais em PDF e simulados. Com preço, aparece no catálogo."
+        descricao="O curso é o que o aluno compra: módulos com aulas, materiais em PDF, simulados e as questões das matérias. Com preço, aparece no catálogo."
       />
 
       <Cartao>
+        <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">Criar curso</h2>
+        <FormConcurso disciplinas={[]} />
+      </Cartao>
+
+      <Cartao>
         {concursos.length === 0 ? (
-          <EstadoVazio titulo="Nenhum curso ainda">Crie o primeiro no formulário abaixo.</EstadoVazio>
+          <EstadoVazio titulo="Nenhum curso ainda">Dê um nome ao primeiro curso acima e comece a montar.</EstadoVazio>
         ) : (
           <ul className="divide-y divide-borda">
             {concursos.map((c) => {
@@ -59,12 +61,13 @@ export default async function PaginaConcursos() {
                       </span>
                     </div>
                     <p className="mt-1 text-[13px] text-secundario">
-                      {c._count.matriculas} {c._count.matriculas === 1 ? "aluno" : "alunos"} · {c._count.aulas}{" "}
+                      {c._count.matriculas} {c._count.matriculas === 1 ? "aluno" : "alunos"} · {c._count.modulos}{" "}
+                      {c._count.modulos === 1 ? "módulo" : "módulos"} · {c._count.aulas}{" "}
                       {c._count.aulas === 1 ? "aula" : "aulas"} · {c._count.materiais}{" "}
                       {c._count.materiais === 1 ? "material" : "materiais"} · {c.simulados.length}{" "}
                       {c.simulados.length === 1 ? "simulado" : "simulados"}
-                      {c.simulados.length > 0 ? ` (${publicados} publicado${publicados === 1 ? "" : "s"})` : ""} ·{" "}
-                      {c.disciplinas.map((d) => d.disciplina.nome).join(", ")}
+                      {c.simulados.length > 0 ? ` (${publicados} publicado${publicados === 1 ? "" : "s"})` : ""}
+                      {c.disciplinas.length ? ` · ${c.disciplinas.map((d) => d.disciplina.nome).join(", ")}` : ""}
                     </p>
                   </Link>
                 </li>
@@ -72,11 +75,6 @@ export default async function PaginaConcursos() {
             })}
           </ul>
         )}
-      </Cartao>
-
-      <Cartao>
-        <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">Novo curso</h2>
-        <FormConcurso disciplinas={disciplinas} />
       </Cartao>
     </div>
   );

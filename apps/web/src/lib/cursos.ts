@@ -6,8 +6,9 @@ import { ETIQUETA_CATALOGO } from "./catalogo";
 // Estrutura dos cursos (igual para todos os alunos): fica em cache no servidor.
 // Toda gravação do admin passa por gravar() e limpa a etiqueta "catalogo".
 //
-// O aluno só vê: concurso publicado, aula publicada, de disciplina do edital.
-// Ordem: disciplinas na ordem do edital; dentro de cada uma, a ordem do curso.
+// O aluno só vê: concurso publicado, aula publicada (com vídeo).
+// Ordem: módulos na ordem do curso; dentro de cada um, a ordem das aulas.
+// Aulas antigas sem módulo vêm no fim ("Outras aulas").
 
 export type AulaDoCurso = {
   id: string;
@@ -18,22 +19,29 @@ export type AulaDoCurso = {
   disciplina: string;
   assuntoId: string | null;
   assunto: string | null;
+  moduloId: string | null;
+  /** Nome do módulo (null = "Outras aulas"). */
+  modulo: string | null;
 };
 
 export type Curso = { id: string; nome: string; aulas: AulaDoCurso[] };
 
-async function montar(concursoId?: string): Promise<Curso[]> {
+async function montar(concursoId?: string, previa = false): Promise<Curso[]> {
   const concursos = await prisma.concurso.findMany({
-    where: { status: "PUBLICADO", ...(concursoId ? { id: concursoId } : {}), aulas: { some: {} } },
+    where: {
+      ...(previa ? {} : { status: "PUBLICADO" as const }),
+      ...(concursoId ? { id: concursoId } : {}),
+      aulas: { some: {} },
+    },
     orderBy: { nome: "asc" },
     select: {
       id: true,
       nome: true,
-      disciplinas: { orderBy: { ordem: "asc" }, select: { disciplinaId: true } },
       aulas: {
-        where: { aula: { status: "PUBLICADO" } },
+        where: { aula: { status: "PUBLICADO", videoId: { not: "" } } },
         orderBy: { ordem: "asc" },
         select: {
+          modulo: { select: { id: true, titulo: true, ordem: true } },
           aula: {
             select: {
               id: true,
@@ -50,15 +58,13 @@ async function montar(concursoId?: string): Promise<Curso[]> {
       },
     },
   });
+  const SEM_MODULO = Number.MAX_SAFE_INTEGER;
   return concursos
     .map((c) => {
-      const posicao = new Map(c.disciplinas.map((d, i) => [d.disciplinaId, i]));
-      const aulas = c.aulas
-        .map(({ aula }) => aula)
-        .filter((a) => posicao.has(a.disciplinaId))
-        // sort é estável: dentro da disciplina fica a ordem do curso.
-        .sort((a, b) => (posicao.get(a.disciplinaId) ?? 0) - (posicao.get(b.disciplinaId) ?? 0))
-        .map((a) => ({
+      const aulas = [...c.aulas]
+        // sort é estável: dentro do módulo fica a ordem do curso.
+        .sort((a, b) => (a.modulo?.ordem ?? SEM_MODULO) - (b.modulo?.ordem ?? SEM_MODULO))
+        .map(({ aula: a, modulo }) => ({
           id: a.id,
           titulo: a.titulo,
           videoId: a.videoId,
@@ -67,6 +73,8 @@ async function montar(concursoId?: string): Promise<Curso[]> {
           disciplina: a.disciplina.nome,
           assuntoId: a.assuntoId,
           assunto: a.assunto?.nome ?? null,
+          moduloId: modulo?.id ?? null,
+          modulo: modulo?.titulo ?? null,
         }));
       return { id: c.id, nome: c.nome, aulas };
     })
@@ -87,6 +95,26 @@ export async function cursoPublicado(concursoId: string): Promise<Curso | null> 
   cacheLife("minutes");
   cacheTag(ETIQUETA_CATALOGO);
   return (await montar(concursoId))[0] ?? null;
+}
+
+/**
+ * Prévia para a administração ("Ver como aluno") de um curso ainda em
+ * rascunho: as mesmas regras de aula, sem cache e sem exigir o curso publicado.
+ */
+export async function cursoParaPrevia(concursoId: string): Promise<Curso | null> {
+  return (await montar(concursoId, true))[0] ?? null;
+}
+
+/** Agrupa as aulas (já em ordem) pelo módulo, para mostrar como pastas. */
+export function aulasPorModulo(aulas: AulaDoCurso[]): { id: string; titulo: string; aulas: AulaDoCurso[] }[] {
+  const grupos: { id: string; titulo: string; aulas: AulaDoCurso[] }[] = [];
+  for (const a of aulas) {
+    const id = a.moduloId ?? "outras";
+    const ultimo = grupos.at(-1);
+    if (ultimo?.id === id) ultimo.aulas.push(a);
+    else grupos.push({ id, titulo: a.modulo ?? "Outras aulas", aulas: [a] });
+  }
+  return grupos;
 }
 
 /** Aulas assistidas pelo aluno (dado dele: sempre fresco, nunca em cache). */

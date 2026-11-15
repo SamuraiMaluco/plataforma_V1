@@ -69,7 +69,8 @@ Nunca mostre os valores reais.
 | `RESEND_API_KEY`, `EMAIL_FROM` | Envio de e-mails |
 | `ARQUIVOS_DIR` | PDFs (Volume do Railway) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Login com Google (opcional; as duas juntas) |
-| `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Mercado Pago (as duas juntas; sem elas, pedidos pagos esperam o admin) |
+| `MP_CLIENT_ID`, `MP_CLIENT_SECRET` | Aplicação do Mercado Pago (botão "Conectar"; as duas juntas) |
+| `MP_WEBHOOK_SECRET` | Chave secreta dos avisos do Mercado Pago (obrigatória com pagamento on-line) |
 | `IP_CABECALHO`, `IP_PROXIES_CONFIAVEIS` | Só se o IP não for identificado com o padrão |
 
 ## Migrações criadas

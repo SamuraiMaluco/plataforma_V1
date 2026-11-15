@@ -4,7 +4,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { CartaoCurso } from "@/components/cartao-curso";
 import { Cartao } from "@/components/ui";
-import { mercadoPagoLigado as pagamentoOnline } from "@/lib/mercadopago";
+import { mercadoPagoAtivo } from "@/lib/mercadopago";
 import { exigirUsuario } from "@/lib/sessao";
 import { cursosAVenda } from "@/lib/vitrine";
 import { BotaoPagarPedido, BotaoPedir } from "../botoes";
@@ -17,6 +17,7 @@ const dia = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "Am
 
 export default async function CatalogoDoAluno({ searchParams }: PageProps<"/cursos/catalogo">) {
   const usuario = await exigirUsuario();
+  const pagamentoOnline = await mercadoPagoAtivo();
   const busca = await searchParams;
   // Curso escolhido no cadastro (ou "Renovar"): vem primeiro, em destaque.
   const quero = z.uuid().safeParse(busca.quero).success ? (busca.quero as string) : null;

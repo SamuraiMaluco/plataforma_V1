@@ -45,7 +45,8 @@ export async function salvarConcurso(_: Resultado | null, fd: FormData): Promise
     nome,
     slug: slugificar(nome),
     descricao: descricao || null,
-    status,
+    // O editor publica por um botão próprio: sem o campo na tela, o status não muda.
+    ...(valores.status || !id ? { status } : {}),
     // Mudar o preço não mexe em pedido já feito (o pedido guarda o valor dele).
     precoCentavos: preco ?? null,
     acessoMeses: acessoMeses ?? null,

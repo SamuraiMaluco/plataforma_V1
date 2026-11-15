@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { URL_MP } from "./mercadopago-simulado";
 import {
   cadastrarEConfirmar,
   emailUnico,
@@ -149,4 +150,67 @@ test("admin: com o Mercado Pago ligado não existe confirmação manual", async 
   const linha = page.getByRole("listitem").filter({ hasText: curso.nome });
   await expect(linha.getByRole("button", { name: "Cancelar" })).toBeVisible();
   await expect(linha.getByRole("button", { name: "Confirmar pagamento" })).toHaveCount(0);
+});
+
+test("admin conecta o Mercado Pago pelo botão: senha, autorização, tokens cifrados, e desconecta", async ({
+  page,
+  browser,
+}) => {
+  const email = await novoAluno(page, "Eli");
+  await tornarAdmin(email);
+  await page.goto("/admin/financeiro/mercado-pago");
+  await expect(page.getByText("Os pagamentos usam a chave configurada no servidor")).toBeVisible();
+  await expect(page.getByText("configurada", { exact: true })).toBeVisible();
+
+  // Senha errada: não sai do site.
+  await page.getByLabel("Sua senha").fill("errada123");
+  await page.getByRole("button", { name: "Conectar Mercado Pago" }).click();
+  await expect(page.getByText("Senha incorreta.")).toBeVisible();
+
+  // Senha certa: vai ao Mercado Pago (simulado), autoriza e volta conectado.
+  await page.getByLabel("Sua senha").fill("segura123");
+  await page.getByRole("button", { name: "Conectar Mercado Pago" }).click();
+  await expect(page).toHaveURL(/\/admin\/financeiro\/mercado-pago\?conectado=1$/);
+  await expect(page.getByRole("status").filter({ hasText: "Mercado Pago conectado" })).toBeVisible();
+  await expect(page.getByText("nº 987654321")).toBeVisible();
+  // No banco, os tokens estão cifrados.
+  const [conexao] = await sql(`SELECT "accessToken", "refreshToken", "modoTeste" FROM conexoes_pagamento`);
+  expect(conexao.accessToken).toMatch(/^v1\./);
+  expect(conexao.accessToken).not.toContain("APP_USR");
+  expect(conexao.refreshToken).not.toContain("TG-");
+  expect(conexao.modoTeste).toBe(true);
+  expect(
+    await sql(
+      `SELECT 1 FROM eventos_seguranca e JOIN usuarios u ON u.id = e."usuarioId" WHERE u.email = $1 AND tipo = 'PAGAMENTO_CONECTADO'`,
+      [email],
+    ),
+  ).toHaveLength(1);
+
+  // Um checkout novo já usa a conta conectada (o token dela), não a chave do servidor.
+  const curso = await cursoPago();
+  const aluno = await browser.newPage();
+  const emailAluno = await novoAluno(aluno, "Fabi");
+  const pedido = await pedidoAberto(emailAluno, curso.id);
+  await aluno.goto(`/cursos/pedido/${pedido.id}`);
+  await aluno.getByRole("button", { name: "Pagar agora" }).click();
+  await expect(aluno.getByRole("heading", { name: "Checkout simulado" })).toBeVisible();
+  const { token } = await (await fetch(`${URL_MP}/__simulado/ultimo-token`)).json();
+  expect(token).toMatch(/^APP_USR-oauth-/);
+  await aluno.close();
+
+  // Volta forjada (sem o cookie desta sessão / state errado): não conecta outra conta.
+  await page.goto("/api/admin/mercadopago/retorno?code=TG-falso&state=qualquer");
+  await expect(page.getByRole("alert").filter({ hasText: "Comece de novo" })).toBeVisible();
+  // Quem não é admin nem enxerga a rota.
+  const intruso = await browser.newPage();
+  await novoAluno(intruso, "Gil");
+  expect((await intruso.goto("/api/admin/mercadopago/retorno?code=x&state=y"))?.status()).toBe(404);
+  await intruso.close();
+
+  // Desconecta: volta a valer a chave do servidor.
+  await page.goto("/admin/financeiro/mercado-pago");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Desconectar conta" }).click();
+  await expect(page.getByText("Conta do Mercado Pago desconectada.")).toBeVisible();
+  expect(await sql(`SELECT 1 FROM conexoes_pagamento`)).toHaveLength(0);
 });

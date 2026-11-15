@@ -147,9 +147,8 @@ describe("origem da questão", () => {
 });
 
 describe("concursoSchema", () => {
-  it("exige ao menos uma disciplina, sem repetir", () => {
-    const vazio = concursoSchema.safeParse({ nome: "PF Agente", disciplinaIds: [] });
-    expect(vazio.success ? {} : errosPorCampo(vazio.error).disciplinaIds).toBe("Escolha pelo menos uma disciplina.");
+  it("matérias podem ficar para depois, mas sem repetir", () => {
+    expect(concursoSchema.safeParse({ nome: "PF Agente", disciplinaIds: [] }).success).toBe(true);
     expect(concursoSchema.safeParse({ nome: "PF Agente", disciplinaIds: [uuid(1), uuid(1)] }).success).toBe(false);
     expect(concursoSchema.parse({ nome: "PF Agente", disciplinaIds: [uuid(1)] }).status).toBe("RASCUNHO");
   });

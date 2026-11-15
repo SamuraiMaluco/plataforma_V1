@@ -68,12 +68,18 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
   await expect(page.getByText('"Apostila Crase.pdf" enviado.')).toBeVisible();
   await expect(page.getByRole("link", { name: "Apostila Crase.pdf" })).toBeVisible();
 
-  // Monta o curso do concurso com a aula.
+  // Monta o curso: um módulo e, dentro dele, a aula que já existe no banco.
   await page.goto(`/admin/concursos/${concurso.id}`);
-  await page.getByRole("link", { name: "Montar curso" }).click();
-  const banco = page.locator("#banco");
-  await banco.getByRole("listitem").filter({ hasText: titulo }).getByRole("button", { name: "Adicionar" }).click();
-  await expect(page.getByRole("heading", { name: "Aulas do curso (1)" })).toBeVisible();
+  await page.getByLabel("Nome do módulo").fill("Módulo 1 — Crase");
+  await page.getByRole("button", { name: "Adicionar módulo" }).click();
+  await page.getByRole("button", { name: "+ Adicionar aula" }).click();
+  const painel = page.getByRole("dialog");
+  await painel.getByRole("tab", { name: "Usar aula que já existe" }).click();
+  await painel.getByLabel("Buscar pelo título").fill(titulo);
+  await painel.getByRole("listitem").filter({ hasText: titulo }).getByRole("button", { name: "Adicionar" }).click();
+  await expect(painel.getByText(`"${titulo}" entrou no módulo.`)).toBeVisible();
+  await painel.getByRole("button", { name: "Fechar painel" }).click();
+  await expect(page.getByRole("listitem", { name: `Aula 1: ${titulo}` })).toBeVisible();
   // Aula num curso não pode ser apagada: o botão some da página da aula.
   await page.goto(`/admin/aulas/${aulaId}`);
   await expect(page.getByRole("link", { name: concurso.nome })).toBeVisible();

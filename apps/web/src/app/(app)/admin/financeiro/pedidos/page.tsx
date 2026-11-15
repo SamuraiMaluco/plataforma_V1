@@ -5,7 +5,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
-import { mercadoPagoLigado } from "@/lib/mercadopago";
+import { mercadoPagoAtivo } from "@/lib/mercadopago";
 import { exigirAdmin } from "@/lib/sessao";
 import { SubabasFinanceiro } from "../../abas-admin";
 import { AcoesPedido, FormConceder } from "./controles";
@@ -37,6 +37,7 @@ const quando = new Intl.DateTimeFormat("pt-BR", {
 export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/financeiro/pedidos">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
   await exigirAdmin();
+  const mercadoPagoLigado = await mercadoPagoAtivo();
   const brutos = await searchParams;
   const f = filtrosSchema.parse({ status: brutos.status, curso: brutos.curso, busca: brutos.busca || undefined });
   const onde: Prisma.PedidoWhereInput = {

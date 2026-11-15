@@ -44,10 +44,18 @@ export async function moverMaterial(id: string, direcao: -1 | 1): Promise<Result
   }
   return gravar(async () => {
     await prisma.$transaction(async (tx) => {
-      const atual = await tx.material.findUnique({ where: { id }, select: { ordem: true, concursoId: true } });
+      const atual = await tx.material.findUnique({
+        where: { id },
+        select: { ordem: true, concursoId: true, moduloId: true },
+      });
       if (!atual) return;
+      // Troca com o vizinho do mesmo lugar (curso inteiro ou o mesmo módulo).
       const vizinho = await tx.material.findFirst({
-        where: { concursoId: atual.concursoId, ordem: direcao === -1 ? { lt: atual.ordem } : { gt: atual.ordem } },
+        where: {
+          concursoId: atual.concursoId,
+          moduloId: atual.moduloId,
+          ordem: direcao === -1 ? { lt: atual.ordem } : { gt: atual.ordem },
+        },
         orderBy: { ordem: direcao === -1 ? "desc" : "asc" },
         select: { id: true, ordem: true },
       });

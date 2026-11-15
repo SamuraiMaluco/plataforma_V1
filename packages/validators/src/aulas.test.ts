@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { aulaSchema, idDoYoutube, nomeDeArquivo, pareceUmPdf } from "./index";
+import {
+  aulaDoEditorSchema,
+  aulaSchema,
+  conferirEstrutura,
+  idDoYoutube,
+  nomeDeArquivo,
+  pareceUmPdf,
+  situacaoDaAula,
+  tituloModuloSchema,
+} from "./index";
 
 const ID = "dQw4w9WgXcQ";
 
@@ -61,5 +70,92 @@ describe("aulas", () => {
     expect(nomeDeArquivo("C:\\Users\\x\\Apostila Crase.pdf")).toBe("Apostila Crase.pdf");
     expect(nomeDeArquivo('../../etc/"pass"\u0000wd')).toBe("passwd.pdf");
     expect(nomeDeArquivo("")).toBe("material.pdf");
+  });
+});
+
+describe("editor do curso", () => {
+  const u = (n: number) => `0190f0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
+
+  it("aula do editor: vídeo pode faltar, mas pronta exige vídeo", () => {
+    const base = { titulo: "Crase", disciplinaId: u(1) };
+    expect(aulaDoEditorSchema.parse({ ...base }).video).toBe("");
+    expect(aulaDoEditorSchema.parse({ ...base, video: "https://youtu.be/dQw4w9WgXcQ", pronta: "on" })).toMatchObject({
+      video: "dQw4w9WgXcQ",
+      pronta: true,
+    });
+    const r = aulaDoEditorSchema.safeParse({ ...base, pronta: "on" });
+    expect(r.success).toBe(false);
+    expect(aulaDoEditorSchema.safeParse({ ...base, video: "https://exemplo.com/video" }).success).toBe(false);
+  });
+
+  it("situação da aula: pronta só com vídeo e publicada", () => {
+    expect(situacaoDaAula({ status: "PUBLICADO", videoId: "abc" })).toEqual({ pronta: true, falta: null });
+    expect(situacaoDaAula({ status: "PUBLICADO", videoId: "" }).falta).toBe("falta o vídeo");
+    expect(situacaoDaAula({ status: "RASCUNHO", videoId: "abc" }).pronta).toBe(false);
+  });
+
+  it("estrutura: aceita só reordenar o que já existe", () => {
+    const banco = { modulos: [u(1), u(2)], aulas: [u(10), u(11), u(12)] };
+    const nova = [
+      { moduloId: u(2), aulaIds: [u(12), u(10)] },
+      { moduloId: u(1), aulaIds: [u(11)] },
+    ];
+    expect(conferirEstrutura(nova, banco)).toEqual({ ok: true, estrutura: nova });
+    // Aula faltando, repetida ou de fora; módulo de fora.
+    expect(
+      conferirEstrutura(
+        [
+          { moduloId: u(1), aulaIds: [u(10), u(11)] },
+          { moduloId: u(2), aulaIds: [] },
+        ],
+        banco,
+      ).ok,
+    ).toBe(false);
+    expect(
+      conferirEstrutura(
+        [
+          { moduloId: u(1), aulaIds: [u(10), u(10), u(11), u(12)] },
+          { moduloId: u(2), aulaIds: [] },
+        ],
+        banco,
+      ).ok,
+    ).toBe(false);
+    expect(
+      conferirEstrutura(
+        [
+          { moduloId: u(1), aulaIds: [u(10), u(11), u(12), u(13)] },
+          { moduloId: u(2), aulaIds: [] },
+        ],
+        banco,
+      ).ok,
+    ).toBe(false);
+    expect(
+      conferirEstrutura(
+        [
+          { moduloId: u(3), aulaIds: [u(10), u(11), u(12)] },
+          { moduloId: u(2), aulaIds: [] },
+        ],
+        banco,
+      ).ok,
+    ).toBe(false);
+    expect(conferirEstrutura("lixo", banco).ok).toBe(false);
+    // Aula antiga sem módulo pode entrar num módulo (mas não é obrigatória).
+    const comSolta = { ...banco, soltas: [u(13)] };
+    expect(
+      conferirEstrutura(
+        [
+          { moduloId: u(1), aulaIds: [u(10), u(11), u(12), u(13)] },
+          { moduloId: u(2), aulaIds: [] },
+        ],
+        comSolta,
+      ).ok,
+    ).toBe(true);
+    expect(conferirEstrutura(nova, comSolta).ok).toBe(true);
+  });
+
+  it("título do módulo", () => {
+    expect(tituloModuloSchema.safeParse("  ").success).toBe(false);
+    expect(tituloModuloSchema.parse("  Introdução ")).toBe("Introdução");
+    expect(tituloModuloSchema.safeParse("x".repeat(121)).success).toBe(false);
   });
 });

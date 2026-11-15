@@ -28,6 +28,8 @@ const ROTULO: Record<TipoEventoSeguranca, string> = {
   SENHA_ALTERADA: "Trocou a senha",
   EMAIL_ALTERADO: "Trocou o e-mail",
   SESSAO_REVOGADA: "Sessão encerrada",
+  PAGAMENTO_CONECTADO: "Conectou a conta do Mercado Pago",
+  PAGAMENTO_DESCONECTADO: "Desconectou a conta do Mercado Pago",
 };
 
 // Códigos gravados em "detalhe" -> texto.
@@ -61,6 +63,8 @@ const FILTROS = {
       "OAUTH_VINCULADO",
       "OAUTH_DESVINCULADO",
       "SESSAO_REVOGADA",
+      "PAGAMENTO_CONECTADO",
+      "PAGAMENTO_DESCONECTADO",
     ],
   },
 } satisfies Record<string, { rotulo: string; tipos: TipoEventoSeguranca[] | null }>;

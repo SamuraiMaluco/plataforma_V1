@@ -39,6 +39,8 @@ export const REGRAS = {
   WEBHOOK_PAGAMENTO: { ip: { max: 600, janelaMs: 15 * MIN } },
   // Abrir o checkout e conferir pagamento na volta (cada um consulta a API do Mercado Pago).
   PAGAMENTO: { ip: { max: 60, janelaMs: 15 * MIN }, conta: { max: 30, janelaMs: 15 * MIN } },
+  // Conectar a conta do Mercado Pago (confere a senha do admin).
+  CONECTAR_PAGAMENTO: { ip: { max: 10, janelaMs: HORA }, conta: { max: 5, janelaMs: HORA } },
 } satisfies Record<string, Regra>;
 
 export type NomeRegra = keyof typeof REGRAS;

@@ -22,7 +22,10 @@
         "GOOGLE_CLIENT_SECRET",
         "MP_ACCESS_TOKEN",
         "MP_WEBHOOK_SECRET",
-        "MP_API_URL"
+        "MP_API_URL",
+        "MP_CLIENT_ID",
+        "MP_CLIENT_SECRET",
+        "MP_AUTH_URL"
       ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },

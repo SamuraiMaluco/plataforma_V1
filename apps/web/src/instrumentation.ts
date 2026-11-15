@@ -24,10 +24,14 @@ export function register() {
   if (Boolean(process.env.GOOGLE_CLIENT_ID) !== Boolean(process.env.GOOGLE_CLIENT_SECRET)) {
     faltando.push("GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET vão juntas (as duas ou nenhuma)");
   }
-  // Mercado Pago: token e chave secreta das notificações vão juntos (sem a
-  // chave, ninguém confere a origem das notificações de pagamento).
-  if (Boolean(process.env.MP_ACCESS_TOKEN) !== Boolean(process.env.MP_WEBHOOK_SECRET)) {
-    faltando.push("MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET vão juntas (as duas ou nenhuma)");
+  // Mercado Pago: a aplicação (botão "Conectar") precisa das duas chaves; e,
+  // com pagamento on-line de qualquer jeito, a chave secreta dos avisos
+  // (sem ela, ninguém confere a origem das notificações de pagamento).
+  if (Boolean(process.env.MP_CLIENT_ID) !== Boolean(process.env.MP_CLIENT_SECRET)) {
+    faltando.push("MP_CLIENT_ID e MP_CLIENT_SECRET vão juntas (as duas ou nenhuma)");
+  }
+  if ((process.env.MP_CLIENT_ID || process.env.MP_ACCESS_TOKEN) && !process.env.MP_WEBHOOK_SECRET) {
+    faltando.push("MP_WEBHOOK_SECRET (chave secreta dos avisos do Mercado Pago)");
   }
   if (process.env.MP_ACCESS_TOKEN?.startsWith("TEST-")) {
     faltando.push("MP_ACCESS_TOKEN de teste (TEST-...) em produção: use a credencial de produção");

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { SEGREDO_MP, TOKEN_MP, URL_MP } from "./e2e/mercadopago-simulado";
+import { CLIENT_ID_MP, CLIENT_SECRET_MP, SEGREDO_MP, TOKEN_MP, URL_MP } from "./e2e/mercadopago-simulado";
 
 // Os testes de admin promovem um usuário direto no banco: precisam da DATABASE_URL.
 const envDaRaiz = path.join(__dirname, "..", "..", ".env");
@@ -32,6 +32,14 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { E2E_EMAIL_DIR: PASTA_EMAILS, MP_ACCESS_TOKEN: TOKEN_MP, MP_WEBHOOK_SECRET: SEGREDO_MP, MP_API_URL: URL_MP },
+    env: {
+      E2E_EMAIL_DIR: PASTA_EMAILS,
+      MP_ACCESS_TOKEN: TOKEN_MP,
+      MP_WEBHOOK_SECRET: SEGREDO_MP,
+      MP_API_URL: URL_MP,
+      MP_AUTH_URL: URL_MP,
+      MP_CLIENT_ID: CLIENT_ID_MP,
+      MP_CLIENT_SECRET: CLIENT_SECRET_MP,
+    },
   },
 });

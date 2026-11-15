@@ -111,10 +111,11 @@ export const concursoSchema = z.object({
   ),
   descricao: z.string().trim().max(2000, "A descrição pode ter no máximo 2000 caracteres.").optional(),
   status: z.enum(STATUS_PUBLICACAO).default("RASCUNHO"),
-  // As disciplinas do edital, na ordem. Filtram o banco na hora de montar simulado.
+  // As matérias do curso, na ordem: definem as questões que o aluno resolve e
+  // filtram o banco na hora de montar simulado. Podem ficar para depois (as
+  // matérias das aulas entram sozinhas quando a aula é posta no curso).
   disciplinaIds: z
     .array(id)
-    .min(1, "Escolha pelo menos uma disciplina.")
     .max(40, "Use no máximo 40 disciplinas.")
     .refine((ids) => new Set(ids).size === ids.length, "Disciplina repetida."),
 });
@@ -124,6 +125,8 @@ export const materialSchema = z.object({
   titulo: texto(3, 160, "o título"),
   // Vazio = material geral do curso.
   disciplinaId: z.preprocess((v) => (v === "" ? undefined : v), id.optional()),
+  // Módulo do curso (vazio = curso inteiro).
+  moduloId: z.preprocess((v) => (v === "" ? undefined : v), id.optional()),
 });
 
 export const simuladoSchema = z.object({

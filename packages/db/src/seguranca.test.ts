@@ -1,14 +1,19 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+  assinarValor,
   assinarVinculo,
+  cifrar,
   conferirVinculo,
   configIp,
+  decifrar,
   gerarToken,
   hashToken,
   hmacSeguranca,
   ipDoCliente,
+  lerValorAssinado,
   normalizarIp,
+  parPkce,
   prisma,
   registrarTentativa,
   resumirNavegador,
@@ -92,6 +97,32 @@ describe("confirmação antes de vincular o Google", () => {
     expect(conferirVinculo(`${agora + 999_999}.${assinatura}`, "u1", "s1", agora)).toBe(false);
     expect(conferirVinculo("lixo", "u1", "s1", agora)).toBe(false);
     expect(conferirVinculo(undefined, "u1", "s1", agora)).toBe(false);
+  });
+});
+
+describe("cifragem, valor assinado e PKCE", () => {
+  it("cifra e decifra; outra finalidade ou texto alterado não abrem", () => {
+    const c = cifrar("APP_USR-segredo-123", "mercadopago");
+    expect(c).not.toContain("segredo");
+    expect(cifrar("APP_USR-segredo-123", "mercadopago")).not.toBe(c);
+    expect(decifrar(c, "mercadopago")).toBe("APP_USR-segredo-123");
+    expect(decifrar(c, "outra")).toBeNull();
+    const partes = c.split(".");
+    partes[3] = `${partes[3]?.slice(0, -2)}AA`;
+    expect(decifrar(partes.join("."), "mercadopago")).toBeNull();
+    expect(decifrar("lixo", "mercadopago")).toBeNull();
+  });
+  it("valor assinado não aceita alteração nem outra finalidade", () => {
+    const v = assinarValor("abc.def", "oauth");
+    expect(lerValorAssinado(v, "oauth")).toBe("abc.def");
+    expect(lerValorAssinado(v.replace("abc", "abd"), "oauth")).toBeNull();
+    expect(lerValorAssinado(v, "outra")).toBeNull();
+    expect(lerValorAssinado(undefined, "oauth")).toBeNull();
+  });
+  it("PKCE: desafio é o SHA-256 do verificador", () => {
+    const { verificador, desafio } = parPkce();
+    expect(verificador.length).toBeGreaterThanOrEqual(43);
+    expect(desafio).toBe(createHash("sha256").update(verificador).digest("base64url"));
   });
 });
 

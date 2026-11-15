@@ -100,3 +100,84 @@ export function nomeDeArquivo(nome: string): string {
   if (!limpo) return "material.pdf";
   return /\.pdf$/i.test(limpo) ? limpo : `${limpo}.pdf`;
 }
+
+// --- Editor do curso: módulos e estrutura ------------------------------------
+
+export const MAX_MODULOS_CURSO = 60;
+
+export const tituloModuloSchema = z
+  .string({ error: "Dê um nome ao módulo." })
+  .trim()
+  .min(1, "Dê um nome ao módulo.")
+  .max(120, "O nome pode ter no máximo 120 caracteres.");
+
+export const tituloAulaSchema = aulaSchema.shape.titulo;
+
+/**
+ * Aula criada ou editada pelo editor do curso. Diferente do banco de aulas, o
+ * vídeo pode ficar para depois: sem vídeo a aula fica "incompleta" (rascunho) e
+ * só fica pronta para o aluno com o vídeo.
+ */
+export const aulaDoEditorSchema = aulaSchema
+  .extend({
+    video: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v, ctx) => {
+        if (!v) return "";
+        const id = idDoYoutube(v);
+        if (!id) {
+          ctx.addIssue({ code: "custom", message: "Link do YouTube não reconhecido. Copie o link do vídeo." });
+          return z.NEVER;
+        }
+        return id;
+      }),
+    pronta: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
+  })
+  .omit({ status: true })
+  .refine((d) => !d.pronta || d.video !== "", {
+    path: ["video"],
+    message: "Para a aula ficar pronta para os alunos, cole o link do vídeo.",
+  });
+
+/** Uma aula do curso está pronta para o aluno ver? (E, se não, o que falta.) */
+export function situacaoDaAula(a: { status: string; videoId: string }): { pronta: boolean; falta: string | null } {
+  if (!a.videoId) return { pronta: false, falta: "falta o vídeo" };
+  if (a.status !== "PUBLICADO") return { pronta: false, falta: "não está pronta para os alunos" };
+  return { pronta: true, falta: null };
+}
+
+export type EstruturaCurso = { moduloId: string; aulaIds: string[] }[];
+
+const estruturaSchema = z
+  .array(z.object({ moduloId: z.uuid(), aulaIds: z.array(z.uuid()).max(MAX_AULAS_CURSO) }))
+  .max(MAX_MODULOS_CURSO);
+
+/**
+ * Confere a nova ordem enviada pela tela contra o que existe no banco: os
+ * mesmos módulos e as mesmas aulas, cada uma uma vez só (a tela reordena,
+ * nunca cria nem tira nada por aqui). `soltas` são aulas antigas do curso
+ * ainda sem módulo: podem entrar num módulo, mas não são obrigatórias.
+ * Devolve a estrutura limpa ou o erro.
+ */
+export function conferirEstrutura(
+  enviada: unknown,
+  noBanco: { modulos: string[]; aulas: string[]; soltas?: string[] },
+): { ok: true; estrutura: EstruturaCurso } | { ok: false; erro: string } {
+  const v = estruturaSchema.safeParse(enviada);
+  if (!v.success) return { ok: false, erro: "Estrutura inválida." };
+  const modulos = v.data.map((m) => m.moduloId);
+  const aulas = v.data.flatMap((m) => m.aulaIds);
+  const semRepetir = (a: string[]) => new Set(a).size === a.length;
+  if (
+    !semRepetir(modulos) ||
+    modulos.length !== noBanco.modulos.length ||
+    !noBanco.modulos.every((x) => modulos.includes(x))
+  )
+    return { ok: false, erro: "Os módulos mudaram enquanto você editava. Recarregue a página." };
+  const permitidas = new Set([...noBanco.aulas, ...(noBanco.soltas ?? [])]);
+  if (!semRepetir(aulas) || !noBanco.aulas.every((x) => aulas.includes(x)) || !aulas.every((x) => permitidas.has(x)))
+    return { ok: false, erro: "As aulas mudaram enquanto você editava. Recarregue a página." };
+  return { ok: true, estrutura: v.data };
+}

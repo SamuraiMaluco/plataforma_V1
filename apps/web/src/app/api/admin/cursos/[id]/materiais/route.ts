@@ -25,7 +25,11 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
   if (!z.uuid().safeParse(id).success) return nada();
   const curso = await prisma.concurso.findUnique({
     where: { id },
-    select: { disciplinas: { select: { disciplinaId: true } }, _count: { select: { materiais: true } } },
+    select: {
+      disciplinas: { select: { disciplinaId: true } },
+      modulos: { select: { id: true } },
+      _count: { select: { materiais: true } },
+    },
   });
   if (!curso) return nada();
   if (curso._count.materiais >= MAX_MATERIAIS_CURSO)
@@ -43,6 +47,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
     concursoId: id,
     titulo: dados.get("titulo") ?? "",
     disciplinaId: dados.get("disciplinaId") ?? "",
+    moduloId: dados.get("moduloId") ?? "",
   });
   if (!v.success) {
     const erros = Object.fromEntries(v.error.issues.map((i) => [String(i.path[0]), i.message]));
@@ -50,6 +55,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
   }
   if (v.data.disciplinaId && !curso.disciplinas.some((d) => d.disciplinaId === v.data.disciplinaId)) {
     return erro("Escolha uma matéria deste curso.", 400, { disciplinaId: "Escolha uma matéria deste curso." });
+  }
+  // Módulo: só um deste curso (id de outro curso é recusado).
+  if (v.data.moduloId && !curso.modulos.some((m) => m.id === v.data.moduloId)) {
+    return erro("Módulo não encontrado neste curso.", 400);
   }
   const campo = dados.get("arquivo");
   const arquivo = campo instanceof File ? campo : null;
@@ -73,6 +82,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
         data: {
           concursoId: id,
           disciplinaId: v.data.disciplinaId ?? null,
+          moduloId: v.data.moduloId ?? null,
           titulo: v.data.titulo,
           arquivoChave: chave,
           arquivoNome: nomeDeArquivo(arquivo.name),

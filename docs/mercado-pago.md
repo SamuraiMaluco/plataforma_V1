@@ -1,70 +1,75 @@
 # Mercado Pago: guia de configuração
 
-Guia para ligar o pagamento dos cursos. Sem estas variáveis o site continua funcionando no modo manual (você confirma os pedidos em Financeiro › Pedidos). Com elas, o aluno paga na página do Mercado Pago e o curso é liberado sozinho.
+Guia para ligar o pagamento dos cursos. Sem isto, o site continua funcionando no modo manual (você confirma os pedidos em Financeiro › Pedidos). Com isto, o aluno paga na página do Mercado Pago e o curso é liberado sozinho.
+
+São duas partes:
+
+1. **Uma vez só, no servidor:** cadastrar a "aplicação" do Mercado Pago e pôr 3 chaves nas variáveis do Railway. É o que faz existir o botão.
+2. **No painel do site:** Administração › Financeiro › **Mercado Pago** › **Conectar Mercado Pago**. Você entra na sua conta do Mercado Pago, autoriza e volta. Para trocar a conta que recebe, é só conectar de novo.
 
 > Os nomes dos menus do Mercado Pago mudam de vez em quando. Se algo não bater, procure pelo nome parecido no painel de desenvolvedores.
 
-## O que você vai precisar
+## Parte 1: a aplicação (uma vez)
 
-| Variável | Onde pegar | Para quê |
-| --- | --- | --- |
-| `MP_ACCESS_TOKEN` | Painel de desenvolvedores › sua aplicação › Credenciais | O site cria o link de pagamento e consulta cada pagamento |
-| `MP_WEBHOOK_SECRET` | Painel de desenvolvedores › sua aplicação › Webhooks › Assinatura secreta | Confere que a notificação veio mesmo do Mercado Pago |
+### Conta do Mercado Pago
 
-As duas vão juntas. Em produção, o site não sobe com só uma delas.
+1. Crie (ou use) a conta do Mercado Pago que vai **receber** o dinheiro. Pode ser de pessoa física ou de CNPJ.
+2. Complete a verificação de identidade que o app pedir. Sem isso, a conta não recebe pagamentos de verdade.
 
-**Nunca** cole essas chaves em chat, print, commit ou arquivo que vá para o GitHub. Elas ficam só no `.env` (seu computador) e nas variáveis do Railway.
+### Criar a aplicação
 
-## 1. Conta do Mercado Pago
-
-1. Crie (ou use) a conta do Mercado Pago que vai **receber** o dinheiro. Pode ser de pessoa física ou de CNPJ. Para receber como empresa, crie a conta com o CNPJ.
-2. Complete a verificação de identidade que o app pedir (documento e selfie). Sem isso, a conta não recebe pagamentos de verdade.
-
-## 2. Criar a aplicação
-
-1. Entre em **mercadopago.com.br/developers** com essa conta e abra **Suas integrações**.
-2. **Criar aplicação**:
+1. Entre em **mercadopago.com.br/developers** e abra **Suas integrações** › **Criar aplicação**:
    - nome: o nome da plataforma;
    - tipo de solução: **Pagamentos on-line**;
    - produto: **Checkout Pro**;
-   - se perguntar se usa plataforma de e-commerce: **não** (é integração própria).
-3. Abra a aplicação criada. Ela tem duas abas de credenciais: **teste** e **produção**.
+   - plataforma de e-commerce: **não** (integração própria).
+2. Na aplicação, em **Editar** (detalhes da aplicação):
+   - em **URLs de redirecionamento**, coloque exatamente o endereço que aparece no painel do site, em Administração › Financeiro › Mercado Pago › "Endereço de retorno da aplicação". É `https://SEU-DOMINIO/api/admin/mercadopago/retorno`;
+   - se houver a opção de **PKCE**, ative (o site já usa).
+3. Em **Credenciais de produção**, copie o **Client ID** (ou "App ID") e o **Client Secret**.
 
-## 3. Testar no seu computador (credenciais de teste)
+### Avisos de pagamento (webhook)
 
-1. Em **Credenciais de teste**, copie o **Access Token**.
-2. No seu `.env`:
-   ```
-   MP_ACCESS_TOKEN=cole-aqui-o-token-de-teste
-   MP_WEBHOOK_SECRET=qualquer-texto-longo-so-para-desenvolvimento
-   ```
-3. Em **Contas de teste**, crie uma conta de **comprador**. Use-a para pagar (abra o link de pagamento numa janela anônima e entre com ela). Os cartões de teste e os nomes que aprovam ou recusam um pagamento estão na documentação do Checkout Pro ("cartões de teste").
-4. Rode `pnpm dev`, peça um curso pago e pague com a conta de teste.
-
-No seu computador o Mercado Pago **não consegue** mandar notificações (o endereço `localhost` não existe para ele). Quem libera o curso é a página de volta (`/cursos/pedido/...`), que consulta o pagamento direto no Mercado Pago. Em produção valem as duas coisas.
-
-## 4. Notificações (webhook)
-
-1. Na aplicação, abra **Webhooks › Configurar notificações**.
-2. Escolha o modo **Produção** e coloque a URL:
-   ```
-   https://SEU-DOMINIO/api/pagamentos/mercadopago
-   ```
+1. Na aplicação, abra **Webhooks › Configurar notificações**, modo **Produção**.
+2. Cole o endereço que aparece no painel do site, em "Avisos de pagamento" (botão **Copiar**). É `https://SEU-DOMINIO/api/pagamentos/mercadopago`.
 3. Marque o evento **Pagamentos** e salve.
-4. Copie a **Assinatura secreta** que aparece: ela é o `MP_WEBHOOK_SECRET`.
-5. Teste pelo botão **Simular notificação**. O site responde 200 e registra a notificação (o pagamento simulado não existe, então nada é liberado; é o esperado).
+4. Copie a **Assinatura secreta** que aparece.
 
-Cada link de pagamento também leva essa URL. Assim a notificação chega mesmo se o painel estiver configurado diferente.
+### Variáveis no Railway
 
-## 5. Produção (dinheiro de verdade)
+No serviço do site, em **Variables**:
 
-1. Na aplicação, ative as **Credenciais de produção**. O Mercado Pago pede dados do negócio (site, ramo).
-2. Copie o **Access Token de produção**.
-3. No Railway, serviço do site, em **Variables**:
-   - `MP_ACCESS_TOKEN` = token de produção;
-   - `MP_WEBHOOK_SECRET` = assinatura secreta do passo 4.
-4. Faça o redeploy.
-5. Teste de verdade: crie um curso de R$ 1,00, compre com o seu cartão ou Pix e confira que ele foi liberado. Depois, estorne a compra pelo painel do Mercado Pago e confira que o acesso saiu.
+| Variável | Valor |
+| --- | --- |
+| `MP_CLIENT_ID` | Client ID da aplicação |
+| `MP_CLIENT_SECRET` | Client Secret da aplicação |
+| `MP_WEBHOOK_SECRET` | Assinatura secreta dos webhooks |
+
+Faça o redeploy. Em produção o site confere essas chaves ao subir: se faltar uma delas, ele para com a lista do que falta.
+
+**Nunca** cole essas chaves em chat, print, commit ou arquivo que vá para o GitHub.
+
+## Parte 2: conectar a conta (no painel)
+
+1. Entre como admin › **Financeiro** › **Mercado Pago**.
+2. Digite sua senha (trocar a conta que recebe o dinheiro é uma operação sensível) e clique em **Conectar Mercado Pago**.
+3. Na página do Mercado Pago, entre com a conta que vai receber e clique em **Autorizar**.
+4. Você volta para o painel com "Mercado Pago conectado". Os próximos pagamentos caem nessa conta.
+
+O que o site guarda: o número da conta e os tokens de acesso, **cifrados** no banco (quem lê o banco não consegue usá-los). A autorização vale 180 dias, e o site renova sozinho antes de vencer. Conectar e desconectar fica registrado em Administração › Segurança.
+
+Trocou o `SECURITY_HASH_SECRET`? Os tokens cifrados ficam ilegíveis: é só conectar de novo.
+
+## Testar antes (no seu computador)
+
+- **Mais simples:** em **Credenciais de teste**, copie o Access Token e ponha no `.env` como `MP_ACCESS_TOKEN` (junto com qualquer texto em `MP_WEBHOOK_SECRET`). O site usa essa chave enquanto não houver conta conectada pelo painel.
+- **Testar o botão:** ponha `MP_CLIENT_ID` e `MP_CLIENT_SECRET` no `.env` e cadastre `http://localhost:3000/api/admin/mercadopago/retorno` nas URLs de redirecionamento da aplicação (se o Mercado Pago aceitar `localhost`). No painel, deixe marcado **Conta de teste**.
+- Para pagar, crie uma conta de **comprador** em **Contas de teste** e use os cartões de teste da documentação do Checkout Pro.
+- No seu computador, o Mercado Pago não consegue mandar avisos (`localhost` não existe para ele). Quem libera o curso é a página de volta (`/cursos/pedido/...`), que consulta o pagamento direto no Mercado Pago.
+
+## Teste final no ar
+
+Crie um curso de R$ 1,00, compre com o seu cartão ou Pix e confira que ele foi liberado. Depois, estorne a compra pelo painel do Mercado Pago e confira que o acesso saiu.
 
 ## Como funciona, em uma linha cada
 
@@ -79,4 +84,5 @@ Cada link de pagamento também leva essa URL. Assim a notificação chega mesmo 
 ## Se algo der errado
 
 - **O curso não libera e o aluno pagou:** veja no painel do Mercado Pago, em Webhooks, se a notificação foi entregue (dá para reenviar de lá). No banco, a tabela `eventos_pagamento` mostra o resultado de cada notificação.
-- **Token vazou:** gere um novo nas Credenciais e troque no Railway (veja `docs/incidentes.md`).
+- **Desconfia que a conta conectada foi trocada sem você saber:** veja Administração › Segurança (eventos "Conectou a conta do Mercado Pago") e conecte de novo a conta certa.
+- **Client Secret vazou:** gere outro na aplicação do Mercado Pago, troque `MP_CLIENT_SECRET` no Railway e conecte a conta de novo (veja `docs/incidentes.md`).

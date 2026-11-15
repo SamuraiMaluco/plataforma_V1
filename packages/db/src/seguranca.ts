@@ -1,4 +1,12 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 import { isIP } from "node:net";
 import type { PrismaClient } from "./generated/prisma/client";
 
@@ -35,6 +43,62 @@ export function hmacSeguranca(...partes: string[]): string {
 
 export function normalizarEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+// --- Cifragem de segredos guardados no banco ---------------------------------------
+
+function chaveCifragem(finalidade: string): Buffer {
+  return Buffer.from(hkdfSync("sha256", segredoSeguranca(), "plataforma", `cifra:${finalidade}`, 32));
+}
+
+/**
+ * Cifra um segredo para guardar no banco (AES-256-GCM, chave derivada de
+ * SECURITY_HASH_SECRET por finalidade). Formato: "v1.iv.tag.texto" em base64url.
+ * Trocar SECURITY_HASH_SECRET torna o que foi cifrado ilegível (é o esperado:
+ * basta conectar de novo).
+ */
+export function cifrar(texto: string, finalidade: string): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", chaveCifragem(finalidade), iv);
+  const cifrado = Buffer.concat([c.update(texto, "utf8"), c.final()]);
+  return ["v1", iv.toString("base64url"), c.getAuthTag().toString("base64url"), cifrado.toString("base64url")].join(
+    ".",
+  );
+}
+
+/** Decifra; null se o texto foi alterado, é de outra finalidade ou a chave mudou. */
+export function decifrar(valor: string, finalidade: string): string | null {
+  const [versao, iv, tag, dados] = valor.split(".");
+  if (versao !== "v1" || !iv || !tag || dados === undefined) return null;
+  try {
+    const d = createDecipheriv("aes-256-gcm", chaveCifragem(finalidade), Buffer.from(iv, "base64url"));
+    d.setAuthTag(Buffer.from(tag, "base64url"));
+    return Buffer.concat([d.update(Buffer.from(dados, "base64url")), d.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** Valor assinado (HMAC) para guardar em cookie: "dados.assinatura". */
+export function assinarValor(dados: string, finalidade: string): string {
+  return `${dados}.${hmacSeguranca("assinado", finalidade, dados)}`;
+}
+
+/** Devolve os dados se a assinatura confere; senão null. */
+export function lerValorAssinado(valor: string | null | undefined, finalidade: string): string | null {
+  if (!valor) return null;
+  const i = valor.lastIndexOf(".");
+  if (i <= 0) return null;
+  const dados = valor.slice(0, i);
+  const esperado = Buffer.from(hmacSeguranca("assinado", finalidade, dados));
+  const recebido = Buffer.from(valor.slice(i + 1));
+  return esperado.length === recebido.length && timingSafeEqual(esperado, recebido) ? dados : null;
+}
+
+/** Par PKCE: verificador aleatório e o desafio S256 dele. */
+export function parPkce(): { verificador: string; desafio: string } {
+  const verificador = randomBytes(48).toString("base64url");
+  return { verificador, desafio: createHash("sha256").update(verificador).digest("base64url") };
 }
 
 // --- Tokens ------------------------------------------------------------------

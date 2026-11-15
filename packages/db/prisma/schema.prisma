@@ -259,6 +259,7 @@ model Concurso {
   disciplinas  ConcursoDisciplina[]
   simulados    Simulado[]
   aulas        CursoAula[]
+  modulos      Modulo[]
   materiais    Material[]
   pedidos      Pedido[]
   matriculas   Matricula[]
@@ -473,11 +474,32 @@ model CursoAula {
   aulaId     String   @db.Uuid
   // Aula em uso num curso não pode ser apagada.
   aula       Aula     @relation(fields: [aulaId], references: [id], onDelete: Restrict)
+  // Módulo do curso onde a aula fica (vazio = "Outras aulas", no fim).
+  moduloId   String?  @db.Uuid
+  modulo     Modulo?  @relation(fields: [moduloId], references: [id], onDelete: SetNull)
+  // Ordem no curso: módulos na ordem deles; dentro do módulo, esta.
   ordem      Int      @db.SmallInt
 
   @@id([concursoId, aulaId])
   @@index([aulaId])
+  @@index([moduloId])
   @@map("cursos_aulas")
+}
+
+// Divisão livre do curso (por assunto, etapa ou nível), com nome e ordem.
+// A matéria continua na aula (é ela que liga às questões); o módulo só organiza.
+model Modulo {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  concursoId String      @db.Uuid
+  concurso   Concurso    @relation(fields: [concursoId], references: [id], onDelete: Cascade)
+  titulo     String
+  ordem      Int         @db.SmallInt
+  criadoEm   DateTime    @default(now())
+  aulas      CursoAula[]
+  materiais  Material[]
+
+  @@index([concursoId, ordem])
+  @@map("modulos")
 }
 
 // Aula que o aluno marcou como assistida (progresso do curso).
@@ -502,9 +524,12 @@ model Material {
   concursoId   String      @db.Uuid
   // Curso com materiais não é apagado sem antes tratar os arquivos (ficariam órfãos no disco).
   concurso     Concurso    @relation(fields: [concursoId], references: [id], onDelete: Restrict)
-  // Matéria opcional: agrupa o material na tela do aluno.
+  // Matéria opcional (materiais antigos eram agrupados por ela).
   disciplinaId String?     @db.Uuid
   disciplina   Disciplina? @relation(fields: [disciplinaId], references: [id], onDelete: SetNull)
+  // Módulo do curso (vazio = material do curso inteiro).
+  moduloId     String?     @db.Uuid
+  modulo       Modulo?     @relation(fields: [moduloId], references: [id], onDelete: SetNull)
   titulo       String
   // Nome do arquivo no armazenamento, gerado pelo servidor.
   arquivoChave String      @unique
@@ -515,6 +540,7 @@ model Material {
 
   @@index([concursoId, ordem])
   @@index([disciplinaId])
+  @@index([moduloId])
   @@map("materiais")
 }
 
@@ -628,6 +654,8 @@ enum TipoEventoSeguranca {
   SENHA_ALTERADA
   EMAIL_ALTERADO
   SESSAO_REVOGADA
+  PAGAMENTO_CONECTADO
+  PAGAMENTO_DESCONECTADO
 }
 
 model EventoSeguranca {
@@ -692,4 +720,22 @@ model EventoPagamento {
   @@unique([provedor, eventoId])
   @@index([recebidoEm])
   @@map("eventos_pagamento")
+}
+
+// Conta do Mercado Pago que recebe os pagamentos, conectada pelo admin com o
+// botão "Conectar Mercado Pago" (OAuth). Uma linha só (id = provedor). Os
+// tokens ficam cifrados (AES-256-GCM, chave derivada de SECURITY_HASH_SECRET):
+// quem lê o banco não consegue usá-los.
+model ConexaoPagamento {
+  provedor        String   @id
+  contaId         String
+  accessToken     String
+  refreshToken    String?
+  expiraEm        DateTime
+  modoTeste       Boolean  @default(false)
+  conectadoPorId  String?
+  conectadoEm     DateTime @default(now())
+  atualizadoEm    DateTime @updatedAt
+
+  @@map("conexoes_pagamento")
 }

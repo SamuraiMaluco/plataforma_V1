@@ -2,16 +2,22 @@ import "server-only";
 import { confirmarPedido, decidirPagamento, estornarPedido, type PagamentoMercadoPago, prisma } from "@app/db";
 import { z } from "zod";
 import { NOME_APP } from "./marca";
+import { tokenMercadoPago } from "./mercadopago-conexao";
 
 // Mercado Pago (Checkout Pro). O aluno paga na página do Mercado Pago; quem
 // libera o curso é a notificação (webhook) com assinatura conferida, e mesmo
 // assim o pedido só é confirmado depois de consultar o pagamento na API do
 // Mercado Pago com o nosso token: nada que chega de fora é aceito como verdade.
-// Sem MP_ACCESS_TOKEN, a venda paga volta ao modo manual (admin confirma).
+// O token vem da conta conectada em Administração (lib/mercadopago-conexao.ts)
+// ou, sem ela, de MP_ACCESS_TOKEN. Sem nenhum dos dois, a venda paga volta ao
+// modo manual (admin confirma).
 
 const API = (process.env.MP_API_URL || "https://api.mercadopago.com").replace(/\/$/, "");
-const TOKEN = process.env.MP_ACCESS_TOKEN ?? "";
-export const mercadoPagoLigado = Boolean(TOKEN);
+
+/** Há uma conta do Mercado Pago para receber (o pagamento on-line está ligado). */
+export async function mercadoPagoAtivo(): Promise<boolean> {
+  return Boolean(await tokenMercadoPago());
+}
 
 /** O link do checkout vale 24 h; reaproveitado enquanto faltar mais de 10 min. */
 const VALIDADE_CHECKOUT_MS = 24 * 60 * 60 * 1000;
@@ -23,12 +29,14 @@ function urlDoSite(caminho: string) {
 
 async function chamar(caminho: string, init: RequestInit & { idempotencia?: string } = {}) {
   const { idempotencia, ...resto } = init;
+  const token = await tokenMercadoPago();
+  if (!token) throw new Error("Mercado Pago sem conta conectada");
   return fetch(`${API}${caminho}`, {
     ...resto,
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
     headers: {
-      Authorization: `Bearer ${TOKEN}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       ...(idempotencia ? { "X-Idempotency-Key": idempotencia } : {}),
     },
@@ -47,7 +55,7 @@ export type Checkout = { ok: true; url: string } | { ok: false; mensagem: string
  * a que ainda vale). Preço, curso e e-mail vêm do banco, nunca da tela.
  */
 export async function abrirCheckout(pedidoId: string, usuarioId: string): Promise<Checkout> {
-  if (!mercadoPagoLigado) return { ok: false, mensagem: "O pagamento on-line ainda não está disponível." };
+  if (!(await mercadoPagoAtivo())) return { ok: false, mensagem: "O pagamento on-line ainda não está disponível." };
   const pedido = await prisma.pedido.findFirst({
     where: { id: pedidoId, usuarioId },
     select: {

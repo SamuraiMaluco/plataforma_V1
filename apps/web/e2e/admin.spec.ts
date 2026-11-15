@@ -168,11 +168,12 @@ test("admin monta disciplina e assuntos, cria questões e monta um simulado", as
   const concurso = `Concurso TJ ${s}`;
   await page.goto("/admin/concursos");
   await page.getByLabel("Nome do curso").filter({ visible: true }).fill(concurso);
-  await page.getByRole("button", { name: "Criar curso" }).click();
-  await expect(page.getByText("Escolha pelo menos uma disciplina.")).toBeVisible();
-  await page.getByRole("checkbox", { name: disciplina }).check();
-  await page.getByRole("button", { name: "Criar curso" }).click();
+  await page.getByRole("button", { name: "Criar curso e abrir o editor" }).click();
+  // Criar leva direto ao editor; as matérias ficam nas informações do curso.
   await expect(page.getByRole("heading", { name: concurso })).toBeVisible();
+  await page.getByRole("checkbox", { name: disciplina }).check();
+  await page.getByRole("button", { name: "Salvar informações" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Curso atualizado." })).toBeVisible();
 
   // Simulado: sorteio por disciplina (só entram publicadas, então vem 1 das 2).
   await page.locator("#novo-simulado-titulo").fill("Simulado 1");

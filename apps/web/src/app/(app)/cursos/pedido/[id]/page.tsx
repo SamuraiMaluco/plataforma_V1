@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Aviso, BotaoLink, Cartao } from "@/components/ui";
-import { mercadoPagoLigado } from "@/lib/mercadopago";
+import { mercadoPagoAtivo } from "@/lib/mercadopago";
 import { exigirUsuario } from "@/lib/sessao";
 import { BotaoCancelarPedido, BotaoPagarPedido } from "../../botoes";
 import { AcompanharPedido } from "./acompanhar";
@@ -68,7 +68,7 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
             ) : null}
             <AcompanharPedido pedidoId={pedido.id} pagamentoId={pagamentoId} />
             <div className="flex flex-wrap items-center gap-2">
-              {mercadoPagoLigado ? <BotaoPagarPedido pedidoId={pedido.id} rotulo="Pagar agora" /> : null}
+              {(await mercadoPagoAtivo()) ? <BotaoPagarPedido pedidoId={pedido.id} rotulo="Pagar agora" /> : null}
               <BotaoCancelarPedido pedidoId={pedido.id} numero={pedido.numero} />
             </div>
           </>

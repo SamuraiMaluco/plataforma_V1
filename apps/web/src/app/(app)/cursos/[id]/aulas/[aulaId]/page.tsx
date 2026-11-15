@@ -7,7 +7,7 @@ import { Cartao } from "@/components/ui";
 import { acessoDoAluno, podeVerCurso } from "@/lib/acesso";
 import { achatar, montarArvore } from "@/lib/arvore";
 import { assuntosDaDisciplina } from "@/lib/catalogo";
-import { cursoPublicado } from "@/lib/cursos";
+import { cursoParaPrevia, cursoPublicado } from "@/lib/cursos";
 import { exigirUsuario } from "@/lib/sessao";
 import { EditorNota } from "../../../../anotacoes/[disciplinaId]/editor-nota";
 import { BotaoAssistida, NovaAnotacaoDaAula } from "./controles";
@@ -18,10 +18,13 @@ export const instant = false;
 const tamanho = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
-/** A aula só existe para o aluno dentro de um curso publicado que a contém. */
-async function localizar(concursoId: string, aulaId: string) {
+/**
+ * A aula só existe para o aluno dentro de um curso publicado que a contém.
+ * A administração também vê a de curso em rascunho (prévia "Ver como aluno").
+ */
+async function localizar(concursoId: string, aulaId: string, previa = false) {
   if (!z.uuid().safeParse(concursoId).success || !z.uuid().safeParse(aulaId).success) return null;
-  const curso = await cursoPublicado(concursoId);
+  const curso = (await cursoPublicado(concursoId)) ?? (previa ? await cursoParaPrevia(concursoId) : null);
   const indice = curso?.aulas.findIndex((a) => a.id === aulaId) ?? -1;
   if (!curso || indice < 0) return null;
   return { curso, indice, aula: curso.aulas[indice] as (typeof curso.aulas)[number] };
@@ -41,7 +44,7 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
     searchParams,
     acessoDoAluno(usuario.id, usuario.papel),
   ]);
-  const l = await localizar(id, aulaId);
+  const l = await localizar(id, aulaId, acesso.admin);
   // Curso que o aluno não tem: a aula "não existe" para ele (o catálogo mostra o que vem no curso).
   if (!l || !podeVerCurso(acesso, l.curso.id)) notFound();
   const { curso, indice, aula } = l;

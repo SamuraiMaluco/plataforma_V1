@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { dentroDoLimite, MENSAGEM_LIMITE } from "@/lib/limite";
-import { abrirCheckout, mercadoPagoLigado, processarPagamento } from "@/lib/mercadopago";
+import { abrirCheckout, mercadoPagoAtivo, processarPagamento } from "@/lib/mercadopago";
 import { MENSAGEM_LIMITE_SEGURANCA, verificarLimite } from "@/lib/seguranca";
 import { exigirUsuarioNaAcao } from "@/lib/sessao";
 
@@ -43,7 +43,7 @@ export async function pedirCurso(concursoId: string): Promise<RespostaPedido> {
       };
     }
     const pedido = await prisma.pedido.findUniqueOrThrow({ where: { id: r.pedidoId }, select: { numero: true } });
-    if (!r.liberado && mercadoPagoLigado) {
+    if (!r.liberado && (await mercadoPagoAtivo())) {
       const checkout = await abrirCheckout(r.pedidoId, usuarioId);
       refresh();
       return checkout.ok
@@ -90,7 +90,7 @@ export async function conferirPagamento(pedidoId: string, pagamentoId: string): 
   const usuarioId = await aluno();
   if (!usuarioId) return { status: "sem-sessao" };
   if (!z.uuid().safeParse(pedidoId).success || !/^\d{1,24}$/.test(pagamentoId)) return { status: "invalido" };
-  if (!mercadoPagoLigado) return { status: "desligado" };
+  if (!(await mercadoPagoAtivo())) return { status: "desligado" };
   const limite = await verificarLimite("PAGAMENTO", { cabecalhos: await headers(), usuarioId });
   if (!limite.ok) return { status: "limite" };
   const pedido = await prisma.pedido.findFirst({ where: { id: pedidoId, usuarioId }, select: { status: true } });

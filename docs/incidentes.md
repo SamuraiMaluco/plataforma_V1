@@ -44,7 +44,10 @@ Railway › Postgres › Backups: restaure para um **banco novo**, confira os da
 
 **Segredo do Google (OAuth) comprometido.** Google Cloud Console › Credenciais: crie um segredo novo, troque `GOOGLE_CLIENT_SECRET` no Railway, apague o antigo.
 
-**Segredo de webhook comprometido (PagBank, fase 4).** Gere um novo no painel do PagBank, troque a variável e confira pedidos confirmados no período contra o painel do PagBank.
+**Segredo do Mercado Pago comprometido.**
+- `MP_CLIENT_SECRET`: gere outro na aplicação do Mercado Pago, troque no Railway e conecte a conta de novo em Financeiro › Mercado Pago.
+- `MP_WEBHOOK_SECRET`: redefina a assinatura secreta em Webhooks, troque no Railway e confira os pedidos confirmados no período contra o painel do Mercado Pago (cada pedido pago mostra o número do pagamento).
+- Conta que recebe trocada sem você saber: Segurança mostra "Conectou a conta do Mercado Pago" com quem fez; desconecte, troque a senha do admin e conecte a conta certa.
 
 **Sessão roubada.** A própria pessoa pode encerrar em Minha conta › Sessões abertas e trocar a senha (isso derruba todas). Se ela não consegue entrar: derrube as sessões pelo banco e peça para usar "Esqueci minha senha".
 

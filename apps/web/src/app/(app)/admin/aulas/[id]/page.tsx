@@ -69,7 +69,7 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/a
             descricao: a.descricao ?? "",
             disciplinaId: a.disciplinaId,
             assuntoId: a.assuntoId ?? "",
-            video: `https://youtu.be/${a.videoId}`,
+            video: a.videoId ? `https://youtu.be/${a.videoId}` : "",
             duracaoMinutos: a.duracaoMinutos ? String(a.duracaoMinutos) : "",
             status: a.status,
           }}
@@ -96,14 +96,14 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/a
           </div>
           {a.cursos.length === 0 ? (
             <p className="p-5 text-sm text-secundario sm:p-6">
-              Em nenhum curso ainda. Abra um concurso e use “Montar curso” para incluir esta aula.
+              Em nenhum curso ainda. Abra um curso e, num módulo, use “Adicionar aula” › “Usar aula que já existe”.
             </p>
           ) : (
             <ul className="divide-y divide-borda">
               {a.cursos.map(({ concurso }) => (
                 <li key={concurso.id}>
                   <Link
-                    href={`/admin/concursos/${concurso.id}/aulas`}
+                    href={`/admin/concursos/${concurso.id}#conteudo`}
                     className="block px-5 py-3 font-medium hover:bg-superficie sm:px-6"
                   >
                     {concurso.nome}

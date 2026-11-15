@@ -94,6 +94,7 @@ export function SubabasFinanceiro() {
         { href: "/admin/financeiro", rotulo: "Resumo" },
         { href: "/admin/financeiro/pedidos", rotulo: "Pedidos" },
         { href: "/admin/financeiro/despesas", rotulo: "Despesas" },
+        { href: "/admin/financeiro/mercado-pago", rotulo: "Mercado Pago" },
       ]}
     />
   );

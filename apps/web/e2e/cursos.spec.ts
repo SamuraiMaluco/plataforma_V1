@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  aceitarConfirmacao,
   cadastrarEConfirmar,
   criarQuestaoPublicada,
   emailUnico,
@@ -65,24 +66,27 @@ test("catálogo → cadastro com o curso → pedido → paga no Mercado Pago →
   const nome = `Curso Vendido ${s}`;
   await page.goto("/admin/concursos");
   await page.getByLabel("Nome do curso").filter({ visible: true }).fill(nome);
+  await page.getByRole("button", { name: "Criar curso e abrir o editor" }).click();
+  await expect(page.getByRole("heading", { name: nome })).toBeVisible();
+  const cursoId = page.url().match(/concursos\/([0-9a-f-]{36})/)?.[1] as string;
+  // Informações do curso, no próprio editor.
   await page.getByLabel("Preço (R$)").filter({ visible: true }).fill("dez reais");
   await page.getByRole("checkbox", { name: disciplina.nome }).check();
-  await page.getByRole("button", { name: "Criar curso" }).click();
+  await page.getByRole("button", { name: "Salvar informações" }).click();
   await expect(page.getByText("Preço inválido. Use o formato 49,90.")).toBeVisible();
   await page.getByLabel("Preço (R$)").filter({ visible: true }).fill("49,90");
   await page.getByLabel("Meses de acesso").filter({ visible: true }).fill("12");
-  await page.getByRole("button", { name: "Criar curso" }).click();
-  await expect(page.getByRole("heading", { name: nome })).toBeVisible();
-  await expect(page.getByText("R$ 49,90 · 12 meses de acesso").filter({ visible: true }).first()).toBeVisible();
-  const cursoId = page.url().match(/concursos\/([0-9a-f-]{36})/)?.[1] as string;
-  // Publica.
-  await page.getByLabel("Status").filter({ visible: true }).selectOption("PUBLICADO");
-  await page.getByRole("button", { name: "Salvar curso" }).click();
+  await page.getByRole("button", { name: "Salvar informações" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Curso atualizado." })).toBeVisible();
+  await expect(page.getByText("R$ 49,90 · 12 meses de acesso").filter({ visible: true }).first()).toBeVisible();
+  // Publica (ainda sem descrição nem aulas: o editor avisa e pede confirmação).
+  aceitarConfirmacao(page);
+  await page.getByRole("button", { name: "Publicar curso" }).first().click();
+  await expect(page.getByRole("button", { name: "Voltar para rascunho" }).first()).toBeVisible();
 
-  // Material em PDF (arquivo que não é PDF é recusado).
+  // Material em PDF do curso inteiro (arquivo que não é PDF é recusado).
   await page.locator("#material-titulo").fill("Resumo de crase");
-  await page.getByLabel("Matéria", { exact: true }).filter({ visible: true }).selectOption({ label: disciplina.nome });
+  await expect(page.getByLabel("Onde aparece", { exact: true })).toHaveValue("");
   await page
     .getByLabel("Arquivo PDF")
     .setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("<html>") });

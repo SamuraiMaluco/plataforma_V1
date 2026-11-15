@@ -6,7 +6,7 @@ import { ListaAnotacoes } from "@/components/lista-anotacoes";
 import { Cartao } from "@/components/ui";
 import { acessoDoAluno, podeVerCurso, podeVerDisciplina } from "@/lib/acesso";
 import { anotacoesDoAluno } from "@/lib/anotacoes";
-import { assistidasDoAluno, cursoPublicado, miniatura, progresso } from "@/lib/cursos";
+import { assistidasDoAluno, aulasPorModulo, cursoParaPrevia, cursoPublicado, miniatura, progresso } from "@/lib/cursos";
 import { exigirUsuario } from "@/lib/sessao";
 
 export const instant = false;
@@ -28,8 +28,9 @@ async function buscar(id: string) {
       disciplinas: { orderBy: { ordem: "asc" }, select: { disciplina: { select: { id: true, nome: true } } } },
       materiais: {
         orderBy: { ordem: "asc" },
-        select: { id: true, titulo: true, bytes: true, disciplinaId: true },
+        select: { id: true, titulo: true, bytes: true, disciplinaId: true, moduloId: true },
       },
+      modulos: { orderBy: { ordem: "asc" }, select: { id: true, titulo: true } },
       simulados: {
         where: { status: "PUBLICADO", questoes: { some: {} } },
         orderBy: { criadoEm: "asc" },
@@ -58,7 +59,8 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
 
   const disciplinaIds = c.disciplinas.map((d) => d.disciplina.id);
   const [curso, matricula, publicadas, minhas] = await Promise.all([
-    cursoPublicado(c.id),
+    // Rascunho só chega aqui para a administração: mostra a prévia do que o aluno verá.
+    c.status === "PUBLICADO" ? cursoPublicado(c.id) : cursoParaPrevia(c.id),
     prisma.matricula.findUnique({
       where: { usuarioId_concursoId: { usuarioId: usuario.id, concursoId: c.id } },
       select: { expiraEm: true },
@@ -87,20 +89,28 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
     OR: [{ disciplinaId: { in: disciplinaIds } }, { aulaId: { in: aulas.map((a) => a.id) } }],
   });
 
-  // Aulas agrupadas por matéria (já vêm na ordem do edital).
-  const gruposAulas: { disciplina: string; aulas: typeof aulas }[] = [];
-  for (const a of aulas) {
-    const ultimo = gruposAulas.at(-1);
-    if (ultimo?.disciplina === a.disciplina) ultimo.aulas.push(a);
-    else gruposAulas.push({ disciplina: a.disciplina, aulas: [a] });
-  }
-  // Materiais: os gerais primeiro, depois por matéria na ordem do edital.
+  // Aulas agrupadas por módulo (já vêm na ordem do curso).
+  const gruposAulas = aulasPorModulo(aulas);
+  // Materiais: os do curso inteiro primeiro, depois os de cada módulo (na ordem
+  // do curso). Materiais antigos, sem módulo mas com matéria, vêm pela matéria.
+  const nomeMateria = new Map(c.disciplinas.map((d) => [d.disciplina.id, d.disciplina.nome]));
   const gruposMateriais = [
-    { disciplina: "Geral", itens: c.materiais.filter((m) => !m.disciplinaId) },
-    ...c.disciplinas.map((d) => ({
-      disciplina: d.disciplina.nome,
-      itens: c.materiais.filter((m) => m.disciplinaId === d.disciplina.id),
+    { id: "curso", titulo: "Curso inteiro", itens: c.materiais.filter((m) => !m.moduloId && !m.disciplinaId) },
+    ...c.modulos.map((mod) => ({
+      id: mod.id,
+      titulo: mod.titulo,
+      itens: c.materiais.filter((m) => m.moduloId === mod.id),
     })),
+    ...c.disciplinas.map((d) => ({
+      id: `materia-${d.disciplina.id}`,
+      titulo: d.disciplina.nome,
+      itens: c.materiais.filter((m) => !m.moduloId && m.disciplinaId === d.disciplina.id),
+    })),
+    {
+      id: "outros",
+      titulo: "Outros materiais",
+      itens: c.materiais.filter((m) => !m.moduloId && m.disciplinaId && !nomeMateria.has(m.disciplinaId)),
+    },
   ].filter((g) => g.itens.length > 0);
   const materias = c.disciplinas
     .map((d) => ({
@@ -174,10 +184,8 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
           </h2>
           <div className="mt-3 flex flex-col gap-4">
             {gruposAulas.map((g) => (
-              <div key={g.disciplina}>
-                <h3 className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">
-                  {g.disciplina}
-                </h3>
+              <div key={g.id}>
+                <h3 className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">{g.titulo}</h3>
                 <Cartao className="mt-2">
                   <ol className="divide-y divide-borda">
                     {g.aulas.map((a) => {
@@ -200,7 +208,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
                             <span className="min-w-0 flex-1">
                               <span className="block font-medium">{a.titulo}</span>
                               <span className="block text-[13px] text-secundario">
-                                {[a.assunto, a.duracaoMinutos ? `${a.duracaoMinutos} min` : null]
+                                {[a.assunto ?? a.disciplina, a.duracaoMinutos ? `${a.duracaoMinutos} min` : null]
                                   .filter(Boolean)
                                   .join(" · ") || "Aula"}
                               </span>
@@ -229,9 +237,9 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
           </h2>
           <Cartao className="mt-3">
             {gruposMateriais.map((g) => (
-              <div key={g.disciplina} className="border-b border-borda last:border-b-0">
+              <div key={g.id} className="border-b border-borda last:border-b-0">
                 <h3 className="bg-superficie px-5 py-2 text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario sm:px-6">
-                  {g.disciplina}
+                  {g.titulo}
                 </h3>
                 <ul className="divide-y divide-borda">
                   {g.itens.map((m) => (

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoLink, Cartao } from "@/components/ui";
 import { assistidasDoAluno, cursosPublicados, progresso } from "@/lib/cursos";
-import { mercadoPagoLigado as pagamentoOnline } from "@/lib/mercadopago";
+import { mercadoPagoAtivo } from "@/lib/mercadopago";
 import { exigirUsuario } from "@/lib/sessao";
 import { BotaoCancelarPedido, BotaoPagarPedido } from "./botoes";
 
@@ -16,6 +16,7 @@ const dia = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "Ame
 
 export default async function MeusCursos() {
   const usuario = await exigirUsuario();
+  const pagamentoOnline = await mercadoPagoAtivo();
   const agora = new Date();
   const [matriculas, pendentes, comAulas] = await Promise.all([
     prisma.matricula.findMany({
