@@ -4,7 +4,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Botao } from "@/components/ui";
-import { cancelarMeuPedido, pedirCurso } from "./acoes";
+import { cancelarMeuPedido, pagarPedido, pedirCurso } from "./acoes";
 
 /** "Quero este curso": grátis entra direto; pago vira pedido aguardando pagamento. */
 export function BotaoPedir({ concursoId, rotulo = "Quero este curso" }: { concursoId: string; rotulo?: string }) {
@@ -21,6 +21,9 @@ export function BotaoPedir({ concursoId, rotulo = "Quero este curso" }: { concur
           return;
         }
         if (r.liberado) router.push(`/cursos/${concursoId}` as Route);
+        // Pagamento na página do Mercado Pago (saída do site de propósito).
+        else if (r.urlPagamento) window.location.assign(r.urlPagamento);
+        else if (r.mensagem) setMensagem({ tipo: "erro", texto: `Pedido ${r.numero} registrado. ${r.mensagem}` });
         else
           setMensagem({
             tipo: "ok",
@@ -44,6 +47,39 @@ export function BotaoPedir({ concursoId, rotulo = "Quero este curso" }: { concur
           className={`max-w-72 text-right text-sm ${mensagem.tipo === "erro" ? "text-erro" : "font-medium text-acerto"}`}
         >
           {mensagem.texto}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Pagar um pedido que ficou aberto (abre de novo o checkout do Mercado Pago). */
+export function BotaoPagarPedido({ pedidoId, rotulo = "Pagar agora" }: { pedidoId: string; rotulo?: string }) {
+  const [pendente, iniciar] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <Botao
+        type="button"
+        disabled={pendente}
+        onClick={() => {
+          setErro(null);
+          iniciar(async () => {
+            try {
+              const r = await pagarPedido(pedidoId);
+              if (r.ok) window.location.assign(r.url);
+              else setErro(r.mensagem);
+            } catch {
+              setErro("Sem conexão. Tente de novo.");
+            }
+          });
+        }}
+      >
+        {pendente ? "Abrindo…" : rotulo}
+      </Botao>
+      {erro ? (
+        <span role="alert" className="max-w-72 text-right text-xs text-erro">
+          {erro}
         </span>
       ) : null}
     </span>

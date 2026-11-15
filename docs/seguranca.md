@@ -53,7 +53,7 @@ Relatório da auditoria e do endurecimento de novembro de 2026. Nenhum sistema �
 
 - ⚠️ **IP no Railway**: confirmar depois do primeiro deploy em Administração › Segurança ("Seu IP, como o servidor vê"). Se aparecer um IP interno, ajuste `IP_CABECALHO`/`IP_PROXIES_CONFIAVEIS`.
 - ⚠️ **Dados da empresa** nos Termos e na Privacidade (razão social, CNPJ, endereço, encarregado, política de reembolso, foro, prazo fiscal).
-- ⚠️ **Webhook do PagBank** (fase 4): conferir a assinatura, guardar o id do evento como único (idempotência) e não guardar o payload inteiro.
+- ✅ **Webhook do Mercado Pago** (nov/2026): assinatura `x-signature` conferida, notificação registrada só com identificadores (`eventos_pagamento`, sem o corpo), pagamento sempre consultado na API antes de liberar, valor exato exigido, estorno tira o acesso. Ver `docs/mercado-pago.md`.
 - ⚠️ **Desativar conta** ainda não existe como função. O procedimento manual está em `docs/incidentes.md`.
 
 ## Variáveis de produção necessárias
@@ -69,6 +69,7 @@ Nunca mostre os valores reais.
 | `RESEND_API_KEY`, `EMAIL_FROM` | Envio de e-mails |
 | `ARQUIVOS_DIR` | PDFs (Volume do Railway) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Login com Google (opcional; as duas juntas) |
+| `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Mercado Pago (as duas juntas; sem elas, pedidos pagos esperam o admin) |
 | `IP_CABECALHO`, `IP_PROXIES_CONFIAVEIS` | Só se o IP não for identificado com o padrão |
 
 ## Migrações criadas

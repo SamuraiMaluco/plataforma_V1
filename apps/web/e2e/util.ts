@@ -1,8 +1,10 @@
+import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { PASTA_EMAILS } from "../playwright.config";
+import { SEGREDO_MP, URL_MP } from "./mercadopago-simulado";
 
 export function emailUnico(prefixo: string) {
   return `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@teste.local`;
@@ -165,4 +167,51 @@ export async function sql(texto: string, valores: unknown[] = []) {
   } finally {
     await cliente.end();
   }
+}
+
+/** Cadastra um pagamento no Mercado Pago simulado. */
+export async function pagamentoSimulado(dados: {
+  id: string;
+  pedidoId: string;
+  valor: number;
+  status?: string;
+  moeda?: string;
+}) {
+  await fetch(`${URL_MP}/__simulado/pagamentos`, {
+    method: "POST",
+    body: JSON.stringify({
+      id: dados.id,
+      status: dados.status ?? "approved",
+      external_reference: dados.pedidoId,
+      transaction_amount: dados.valor,
+      currency_id: dados.moeda ?? "BRL",
+    }),
+  });
+}
+
+/** Envia ao site uma notificação de pagamento como o Mercado Pago (assinada, ou não). */
+export async function notificarPagamento(
+  request: APIRequestContext,
+  pagamentoId: string,
+  opcoes: { segredo?: string; notificacaoId?: string } = {},
+) {
+  const ts = String(Date.now());
+  const requestId = `req-${Math.random().toString(36).slice(2)}`;
+  const v1 = createHmac("sha256", opcoes.segredo ?? SEGREDO_MP)
+    .update(`id:${pagamentoId};request-id:${requestId};ts:${ts};`)
+    .digest("hex");
+  return request.post(`/api/pagamentos/mercadopago?data.id=${pagamentoId}&type=payment`, {
+    headers: { "x-signature": `ts=${ts},v1=${v1}`, "x-request-id": requestId },
+    data: {
+      id: opcoes.notificacaoId ?? `notif-${pagamentoId}-${ts}`,
+      type: "payment",
+      action: "payment.updated",
+      data: { id: pagamentoId },
+    },
+  });
+}
+
+/** Id numérico novo para um pagamento simulado. */
+export function idPagamento() {
+  return String(Date.now()) + String(Math.floor(Math.random() * 1000)).padStart(3, "0");
 }

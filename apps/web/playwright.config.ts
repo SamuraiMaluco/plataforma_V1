@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { SEGREDO_MP, TOKEN_MP, URL_MP } from "./e2e/mercadopago-simulado";
 
 // Os testes de admin promovem um usuário direto no banco: precisam da DATABASE_URL.
 const envDaRaiz = path.join(__dirname, "..", "..", ".env");
@@ -10,6 +11,8 @@ export const PASTA_EMAILS = path.join(__dirname, "test-results", "emails");
 
 export default defineConfig({
   testDir: "./e2e",
+  // Mercado Pago simulado (o site fala com ele no lugar da API de verdade).
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
@@ -29,6 +32,6 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { E2E_EMAIL_DIR: PASTA_EMAILS },
+    env: { E2E_EMAIL_DIR: PASTA_EMAILS, MP_ACCESS_TOKEN: TOKEN_MP, MP_WEBHOOK_SECRET: SEGREDO_MP, MP_API_URL: URL_MP },
   },
 });

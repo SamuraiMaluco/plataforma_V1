@@ -4,9 +4,10 @@ import Link from "next/link";
 import { z } from "zod";
 import { CartaoCurso } from "@/components/cartao-curso";
 import { Cartao } from "@/components/ui";
+import { mercadoPagoLigado as pagamentoOnline } from "@/lib/mercadopago";
 import { exigirUsuario } from "@/lib/sessao";
 import { cursosAVenda } from "@/lib/vitrine";
-import { BotaoPedir } from "../botoes";
+import { BotaoPagarPedido, BotaoPedir } from "../botoes";
 
 export const instant = false;
 
@@ -24,7 +25,7 @@ export default async function CatalogoDoAluno({ searchParams }: PageProps<"/curs
     prisma.matricula.findMany({ where: { usuarioId: usuario.id }, select: { concursoId: true, expiraEm: true } }),
     prisma.pedido.findMany({
       where: { usuarioId: usuario.id, status: "PENDENTE" },
-      select: { concursoId: true, numero: true },
+      select: { id: true, concursoId: true, numero: true },
     }),
   ]);
   const agora = new Date();
@@ -59,9 +60,16 @@ export default async function CatalogoDoAluno({ searchParams }: PageProps<"/curs
             const vale = m && (m.expiraEm === null || m.expiraEm > agora);
             const pedido = pendentes.find((p) => p.concursoId === c.id);
             const acao = pedido ? (
-              <Link href="/cursos" className="max-w-56 text-right text-sm font-medium text-secundario">
-                Pedido {pedido.numero} aguardando pagamento
-              </Link>
+              pagamentoOnline ? (
+                <span className="flex flex-col items-end gap-1">
+                  <span className="text-[13px] text-secundario">Pedido {pedido.numero} aguardando pagamento</span>
+                  <BotaoPagarPedido pedidoId={pedido.id} />
+                </span>
+              ) : (
+                <Link href="/cursos" className="max-w-56 text-right text-sm font-medium text-secundario">
+                  Pedido {pedido.numero} aguardando pagamento
+                </Link>
+              )
             ) : vale && m.expiraEm === null ? (
               <Link href={`/cursos/${c.id}`} className="text-sm font-semibold text-acerto">
                 ✓ Você já tem. Abrir →

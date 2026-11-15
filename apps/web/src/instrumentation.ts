@@ -24,6 +24,14 @@ export function register() {
   if (Boolean(process.env.GOOGLE_CLIENT_ID) !== Boolean(process.env.GOOGLE_CLIENT_SECRET)) {
     faltando.push("GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET vão juntas (as duas ou nenhuma)");
   }
+  // Mercado Pago: token e chave secreta das notificações vão juntos (sem a
+  // chave, ninguém confere a origem das notificações de pagamento).
+  if (Boolean(process.env.MP_ACCESS_TOKEN) !== Boolean(process.env.MP_WEBHOOK_SECRET)) {
+    faltando.push("MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET vão juntas (as duas ou nenhuma)");
+  }
+  if (process.env.MP_ACCESS_TOKEN?.startsWith("TEST-")) {
+    faltando.push("MP_ACCESS_TOKEN de teste (TEST-...) em produção: use a credencial de produção");
+  }
   if (faltando.length > 0) {
     throw new Error(`Configuração de produção incompleta:\n  - ${faltando.join("\n  - ")}`);
   }

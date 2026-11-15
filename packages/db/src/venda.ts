@@ -1,7 +1,8 @@
 import type { PrismaClient } from "./generated/prisma/client";
 
-// Regras da venda de cursos, num lugar só. Hoje quem confirma o pagamento é o
-// admin (Administração › Pedidos); na fase 4 o webhook do PagBank chama a mesma
+// Regras da venda de cursos, num lugar só. Quem confirma o pagamento é a
+// notificação verificada do Mercado Pago (lib/mercadopago.ts); sem o Mercado
+// Pago configurado, o admin em Financeiro › Pedidos. Os dois chamam a mesma
 // confirmarPedido. Só a matrícula dá acesso.
 
 export type ResultadoPedido =
@@ -103,7 +104,8 @@ export async function confirmarPedido(
   pedidoId: string,
   confirmadoPor: string,
   agora = new Date(),
-): Promise<"liberado" | "ja-estava" | "nao-encontrado"> {
+  pagamentoId?: string,
+): Promise<"liberado" | "ja-estava" | "nao-encontrado" | "estornado"> {
   return prisma.$transaction(async (tx) => {
     const pedido = await tx.pedido.findUnique({
       where: { id: pedidoId },
@@ -111,10 +113,18 @@ export async function confirmarPedido(
     });
     if (!pedido) return "nao-encontrado";
     if (pedido.status === "PAGO") return "ja-estava";
+    // Estornado não volta a valer sozinho (o dinheiro já foi devolvido).
+    if (pedido.status === "ESTORNADO") return "estornado";
     // Só passa de PENDENTE (ou CANCELADO, se o pagamento chegou depois) para PAGO uma vez.
     const r = await tx.pedido.updateMany({
-      where: { id: pedidoId, status: { not: "PAGO" } },
-      data: { status: "PAGO", pagoEm: agora, confirmadoPor, canceladoEm: null },
+      where: { id: pedidoId, status: { in: ["PENDENTE", "CANCELADO"] } },
+      data: {
+        status: "PAGO",
+        pagoEm: agora,
+        confirmadoPor,
+        canceladoEm: null,
+        ...(pagamentoId ? { mpPagamentoId: pagamentoId } : {}),
+      },
     });
     if (r.count === 0) return "ja-estava";
     await matricular(tx, pedido.usuarioId, pedido.concursoId, pedido.acessoMeses, agora);
@@ -168,5 +178,67 @@ export async function concederCurso(
     });
     await matricular(tx, usuarioId, concursoId, curso.acessoMeses, agora);
     return "concedido";
+  });
+}
+
+/**
+ * Refaz a matrícula a partir dos pedidos pagos que restaram, na ordem em que
+ * foram pagos (mesma regra de matricular). Sem nenhum, a matrícula some.
+ */
+async function recalcularMatricula(tx: Tx, usuarioId: string, concursoId: string) {
+  const pagos = await tx.pedido.findMany({
+    where: { usuarioId, concursoId, status: "PAGO", pagoEm: { not: null } },
+    orderBy: { pagoEm: "asc" },
+    select: { acessoMeses: true, pagoEm: true },
+  });
+  if (pagos.length === 0) {
+    await tx.matricula.deleteMany({ where: { usuarioId, concursoId } });
+    return;
+  }
+  let expiraEm: Date | null | undefined;
+  let inicioEm = pagos[0]?.pagoEm as Date;
+  for (const p of pagos) {
+    const pagoEm = p.pagoEm as Date;
+    if (expiraEm === null) continue;
+    if (p.acessoMeses === null) {
+      expiraEm = null;
+      continue;
+    }
+    const continua = expiraEm !== undefined && expiraEm > pagoEm;
+    if (!continua) inicioEm = pagoEm;
+    expiraEm = somarMeses(continua ? (expiraEm as Date) : pagoEm, p.acessoMeses);
+  }
+  await tx.matricula.upsert({
+    where: { usuarioId_concursoId: { usuarioId, concursoId } },
+    create: { usuarioId, concursoId, inicioEm, expiraEm: expiraEm ?? null },
+    update: { inicioEm, expiraEm: expiraEm ?? null },
+  });
+}
+
+/**
+ * Pagamento devolvido (estorno ou contestação no cartão): o pedido vira
+ * ESTORNADO e o acesso que ele deu sai (a matrícula é refeita com os outros
+ * pedidos pagos). Idempotente.
+ */
+export async function estornarPedido(
+  prisma: PrismaClient,
+  pedidoId: string,
+  agora = new Date(),
+): Promise<"estornado" | "ja-estava" | "nao-pago" | "nao-encontrado"> {
+  return prisma.$transaction(async (tx) => {
+    const pedido = await tx.pedido.findUnique({
+      where: { id: pedidoId },
+      select: { status: true, usuarioId: true, concursoId: true },
+    });
+    if (!pedido) return "nao-encontrado";
+    if (pedido.status === "ESTORNADO") return "ja-estava";
+    if (pedido.status !== "PAGO") return "nao-pago";
+    const r = await tx.pedido.updateMany({
+      where: { id: pedidoId, status: "PAGO" },
+      data: { status: "ESTORNADO", estornadoEm: agora },
+    });
+    if (r.count === 0) return "ja-estava";
+    await recalcularMatricula(tx, pedido.usuarioId, pedido.concursoId);
+    return "estornado";
   });
 }

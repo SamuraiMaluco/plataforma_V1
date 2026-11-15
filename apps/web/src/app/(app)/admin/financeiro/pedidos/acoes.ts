@@ -4,16 +4,25 @@ import { cancelarPedido, concederCurso, confirmarPedido, prisma } from "@app/db"
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { lerFormulario, type Resultado } from "@/lib/acao";
+import { mercadoPagoLigado } from "@/lib/mercadopago";
 import { exigirAdminNaAcao } from "@/lib/sessao";
 
-// Pedidos e liberação de cursos. Enquanto o PagBank não está ligado, quem
-// confirma o pagamento é o admin. A regra em si (idempotente) está em @app/db.
+// Pedidos e liberação de cursos. Sem o Mercado Pago configurado, quem confirma
+// o pagamento é o admin; com ele, só a confirmação do Mercado Pago. A regra em
+// si (idempotente) está em @app/db.
 
 const idSchema = z.uuid();
 
 export async function confirmarPagamento(id: string): Promise<Resultado> {
   const admin = await exigirAdminNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Pedido inválido." };
+  // Com o Mercado Pago ligado, quem confirma é ele (regra inegociável 1).
+  if (mercadoPagoLigado) {
+    return {
+      ok: false,
+      mensagem: "Com o Mercado Pago ligado, a confirmação é automática. Pagamento por fora: use Liberar curso.",
+    };
+  }
   try {
     const r = await confirmarPedido(prisma, id, `admin:${admin.id}`);
     refresh();

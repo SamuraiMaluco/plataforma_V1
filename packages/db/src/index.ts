@@ -15,6 +15,14 @@ export * from "./generated/prisma/client";
 export { codigoAutomatico, importarQuestoes, type RelatorioImportacao, type ResultadoItem } from "./importar";
 export { registrarAcao } from "./limite";
 export {
+  assinaturaMercadoPagoValida,
+  concluirNotificacao,
+  type Decisao,
+  decidirPagamento,
+  type PagamentoMercadoPago,
+  registrarNotificacao,
+} from "./pagamento";
+export {
   assinarVinculo,
   type ConfigIp,
   conferirVinculo,
@@ -35,6 +43,7 @@ export {
   concederCurso,
   confirmarPedido,
   criarPedido,
+  estornarPedido,
   matriculaValida,
   type ResultadoPedido,
   somarMeses,

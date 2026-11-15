@@ -9,7 +9,7 @@ import type { Resultado } from "@/lib/acao";
 import { cancelarPedidoAdmin, concederPorEmail, confirmarPagamento } from "./acoes";
 
 /** Confirmar pagamento / cancelar um pedido aberto. */
-export function AcoesPedido({ id, numero }: { id: string; numero: number }) {
+export function AcoesPedido({ id, numero, confirmarManual }: { id: string; numero: number; confirmarManual: boolean }) {
   const [pendente, iniciar] = useTransition();
   const [mensagem, setMensagem] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
   function rodar(acao: () => Promise<Resultado>) {
@@ -26,18 +26,21 @@ export function AcoesPedido({ id, numero }: { id: string; numero: number }) {
   return (
     <span className="inline-flex flex-col items-end gap-1">
       <span className="flex flex-wrap justify-end gap-1">
-        <button
-          type="button"
-          disabled={pendente}
-          onClick={() => {
-            if (window.confirm(`Confirmar o pagamento do pedido ${numero}? O curso é liberado na hora.`)) {
-              rodar(() => confirmarPagamento(id));
-            }
-          }}
-          className="min-h-9 rounded-lg bg-foco px-3 text-sm font-semibold text-white hover:bg-foco-escuro disabled:opacity-55"
-        >
-          {pendente ? "Aguarde…" : "Confirmar pagamento"}
-        </button>
+        {/* Com o Mercado Pago ligado, só a confirmação dele libera (sem botão manual). */}
+        {confirmarManual ? (
+          <button
+            type="button"
+            disabled={pendente}
+            onClick={() => {
+              if (window.confirm(`Confirmar o pagamento do pedido ${numero}? O curso é liberado na hora.`)) {
+                rodar(() => confirmarPagamento(id));
+              }
+            }}
+            className="min-h-9 rounded-lg bg-foco px-3 text-sm font-semibold text-white hover:bg-foco-escuro disabled:opacity-55"
+          >
+            {pendente ? "Aguarde…" : "Confirmar pagamento"}
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={pendente}

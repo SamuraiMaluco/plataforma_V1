@@ -4,8 +4,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoLink, Cartao } from "@/components/ui";
 import { assistidasDoAluno, cursosPublicados, progresso } from "@/lib/cursos";
+import { mercadoPagoLigado as pagamentoOnline } from "@/lib/mercadopago";
 import { exigirUsuario } from "@/lib/sessao";
-import { BotaoCancelarPedido } from "./botoes";
+import { BotaoCancelarPedido, BotaoPagarPedido } from "./botoes";
 
 export const instant = false;
 
@@ -71,7 +72,10 @@ export default async function MeusCursos() {
                       liberado assim que o pagamento for confirmado.
                     </p>
                   </div>
-                  <BotaoCancelarPedido pedidoId={p.id} numero={p.numero} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {pagamentoOnline ? <BotaoPagarPedido pedidoId={p.id} /> : null}
+                    <BotaoCancelarPedido pedidoId={p.id} numero={p.numero} />
+                  </div>
                 </li>
               ))}
             </ul>

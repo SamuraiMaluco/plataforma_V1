@@ -1,17 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
-  aceitarConfirmacao,
   cadastrarEConfirmar,
   criarQuestaoPublicada,
   emailUnico,
+  idPagamento,
   linkDoEmail,
+  notificarPagamento,
+  pagamentoSimulado,
   sql,
   tornarAdmin,
 } from "./util";
 
 // Venda de cursos: o admin cria o curso com preço e material; o visitante
-// escolhe no catálogo, cria a conta já com o curso, faz o pedido; o admin
-// confirma o pagamento e o aluno passa a ver tudo (e só o que comprou).
+// escolhe no catálogo, cria a conta já com o curso, paga pelo Mercado Pago
+// (simulado) e o aluno passa a ver tudo (e só o que comprou).
 test.skip(({ isMobile }) => isMobile, "fluxo completo testado no computador");
 
 const s = Math.random().toString(36).slice(2, 7).toUpperCase();
@@ -26,7 +28,9 @@ async function entrar(page: Page, email: string) {
   await expect(page).toHaveURL(/\/painel$/);
 }
 
-test("catálogo → cadastro com o curso → pedido → admin confirma → aluno acessa só o que comprou", async ({ page }) => {
+test("catálogo → cadastro com o curso → pedido → paga no Mercado Pago → aluno acessa só o que comprou", async ({
+  page,
+}) => {
   test.setTimeout(180_000);
 
   // --- Admin cria o curso -------------------------------------------------
@@ -121,10 +125,21 @@ test("catálogo → cadastro com o curso → pedido → admin confirma → aluno
   await expect(page).toHaveURL(new RegExp(`/cursos/catalogo\\?quero=${cursoId}$`));
   expect((await page.request.get(`/cursos/material/${material.id}`)).status()).toBe(404);
 
-  // Pedido.
+  // Pedido: vai para o checkout do Mercado Pago (simulado).
   await page.getByRole("article", { name: nome }).getByRole("button", { name: "Quero este curso" }).click();
-  // O cartão passa a mostrar o pedido aberto (e não deixa pedir de novo).
+  await expect(page.getByRole("heading", { name: "Checkout simulado" })).toBeVisible();
+  const [pedido] = await sql(
+    `SELECT p.id, p.numero FROM pedidos p JOIN usuarios u ON u.id = p."usuarioId" WHERE u.email = $1 AND p.status = 'PENDENTE'`,
+    [emailAluno],
+  );
+  // A preferência carrega o pedido certo e volta para a página do pedido.
+  await expect(page.locator("#ref")).toHaveText(pedido.id);
+  await expect(page.locator("#voltar")).toHaveText(new RegExp(`/cursos/pedido/${pedido.id}$`));
+
+  // Desistiu de pagar agora: o cartão mostra o pedido aberto (e não deixa pedir de novo).
+  await page.goto(`/cursos/catalogo?quero=${cursoId}`);
   await expect(page.getByRole("article", { name: nome }).getByText(/Pedido \d+ aguardando pagamento/)).toBeVisible();
+  await expect(page.getByRole("article", { name: nome }).getByRole("button", { name: "Pagar agora" })).toBeVisible();
   await expect(page.getByRole("article", { name: nome }).getByRole("button", { name: "Quero este curso" })).toHaveCount(
     0,
   );
@@ -133,17 +148,18 @@ test("catálogo → cadastro com o curso → pedido → admin confirma → aluno
   await page.goto("/cursos");
   await expect(page.getByText(/R\$ 49,90 · 12 meses de acesso\. O curso é liberado/)).toBeVisible();
 
-  // --- Admin confirma o pagamento -------------------------------------------
+  // --- Paga pelo Mercado Pago: a notificação assinada libera ------------------
+  const pagamento = idPagamento();
+  await pagamentoSimulado({ id: pagamento, pedidoId: pedido.id, valor: 49.9 });
+  expect((await notificarPagamento(page.request, pagamento)).status()).toBe(200);
+  await page.goto(`/cursos/pedido/${pedido.id}`);
+  await expect(page.getByRole("status").filter({ hasText: "Pagamento confirmado" })).toBeVisible();
+
+  // No admin: pago pelo Mercado Pago, sem botão de confirmação manual.
   await entrar(page, emailAdmin);
-  await page.goto("/admin/financeiro/pedidos");
-  const linha = page.getByRole("listitem").filter({ hasText: emailAluno });
-  await expect(linha).toContainText(nome);
-  aceitarConfirmacao(page);
-  await linha.getByRole("button", { name: "Confirmar pagamento" }).click();
-  await expect(page.getByText(emailAluno)).toHaveCount(0);
   await page.goto("/admin/financeiro/pedidos?status=PAGO");
   await expect(page.getByRole("listitem").filter({ hasText: emailAluno })).toContainText(
-    "pagamento confirmado pelo admin",
+    `Mercado Pago (pagamento ${pagamento})`,
   );
 
   // --- Aluno com o curso ----------------------------------------------------

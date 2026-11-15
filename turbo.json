@@ -19,7 +19,10 @@
         "IP_PROXIES_CONFIAVEIS",
         "LIMITE_TENTATIVAS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "MP_ACCESS_TOKEN",
+        "MP_WEBHOOK_SECRET",
+        "MP_API_URL"
       ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },

@@ -35,6 +35,10 @@ export const REGRAS = {
   // Operações de quem já está logado: limite por conta e por IP.
   TROCA_SENHA: { ip: { max: 20, janelaMs: 15 * MIN }, conta: { max: 5, janelaMs: 15 * MIN } },
   TROCA_EMAIL: { ip: { max: 10, janelaMs: HORA }, conta: { max: 3, janelaMs: HORA } },
+  // Notificações do Mercado Pago (vêm dos servidores deles): limite alto, só contra inundação.
+  WEBHOOK_PAGAMENTO: { ip: { max: 600, janelaMs: 15 * MIN } },
+  // Abrir o checkout e conferir pagamento na volta (cada um consulta a API do Mercado Pago).
+  PAGAMENTO: { ip: { max: 60, janelaMs: 15 * MIN }, conta: { max: 30, janelaMs: 15 * MIN } },
 } satisfies Record<string, Regra>;
 
 export type NomeRegra = keyof typeof REGRAS;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
+import { mercadoPagoLigado } from "@/lib/mercadopago";
 import { exigirAdmin } from "@/lib/sessao";
 import { SubabasFinanceiro } from "../../abas-admin";
 import { AcoesPedido, FormConceder } from "./controles";
@@ -14,8 +15,13 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Pedidos" };
 
-const STATUS = ["PENDENTE", "PAGO", "CANCELADO"] as const;
-const ROTULO = { PENDENTE: "Aguardando pagamento", PAGO: "Pagos", CANCELADO: "Cancelados" } as const;
+const STATUS = ["PENDENTE", "PAGO", "CANCELADO", "ESTORNADO"] as const;
+const ROTULO = {
+  PENDENTE: "Aguardando pagamento",
+  PAGO: "Pagos",
+  CANCELADO: "Cancelados",
+  ESTORNADO: "Estornados",
+} as const;
 const POR_PAGINA = 50;
 const filtrosSchema = z.object({
   status: z.enum(STATUS).catch("PENDENTE"),
@@ -84,8 +90,8 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
       ? "curso grátis"
       : por?.startsWith("cortesia:")
         ? "liberado pelo admin"
-        : por === "pagbank"
-          ? "PagBank"
+        : por?.startsWith("mercadopago:")
+          ? `Mercado Pago (pagamento ${por.slice("mercadopago:".length)})`
           : "pagamento confirmado pelo admin";
 
   return (
@@ -93,7 +99,11 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
       <SubabasFinanceiro />
       <CabecalhoSecao
         titulo="Pedidos"
-        descricao="O aluno pede um curso pelo catálogo. Enquanto o pagamento online não está ligado, confira o pagamento e confirme aqui: o curso é liberado na hora."
+        descricao={
+          mercadoPagoLigado
+            ? "O aluno paga pelo Mercado Pago e o curso é liberado sozinho quando o pagamento é confirmado. Estorno ou contestação no cartão tiram o acesso. Pagamento por fora: use Liberar curso, abaixo."
+            : "O Mercado Pago ainda não está configurado: confira o pagamento e confirme aqui (o curso é liberado na hora)."
+        }
       />
 
       <nav aria-label="Situação dos pedidos" className="flex flex-wrap gap-2 text-sm">
@@ -148,7 +158,9 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
         {pedidos.length === 0 ? (
           <EstadoVazio titulo={f.status === "PENDENTE" ? "Nenhum pedido aguardando" : "Nenhum pedido aqui"}>
             {f.status === "PENDENTE"
-              ? "Quando um aluno pedir um curso pago, ele aparece aqui para você confirmar."
+              ? mercadoPagoLigado
+                ? "Quando um aluno abrir um pedido e ainda não tiver pago, ele aparece aqui."
+                : "Quando um aluno pedir um curso pago, ele aparece aqui para você confirmar."
               : null}
           </EstadoVazio>
         ) : (
@@ -159,7 +171,7 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
                   <p className="flex flex-wrap items-center gap-x-3">
                     <span className="font-semibold">Pedido {p.numero}</span>
                     <span>{p.concurso.nome}</span>
-                    <Selo tom={f.status === "PAGO" ? "acerto" : f.status === "CANCELADO" ? "erro" : "neutro"}>
+                    <Selo tom={f.status === "PAGO" ? "acerto" : f.status === "PENDENTE" ? "neutro" : "erro"}>
                       {formatarPreco(p.valorCentavos)}
                     </Selo>
                   </p>
@@ -169,7 +181,9 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
                     {p.pagoEm ? ` · ${origem(p.confirmadoPor)} em ${quando.format(p.pagoEm)}` : ""}
                   </p>
                 </div>
-                {f.status === "PENDENTE" ? <AcoesPedido id={p.id} numero={p.numero} /> : null}
+                {f.status === "PENDENTE" ? (
+                  <AcoesPedido id={p.id} numero={p.numero} confirmarManual={!mercadoPagoLigado} />
+                ) : null}
               </li>
             ))}
           </ul>

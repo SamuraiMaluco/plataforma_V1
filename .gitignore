@@ -34,3 +34,11 @@ playwright/.cache/
 Thumbs.db
 .idea/
 *.pem
+
+# Configurações locais de ferramentas de IA (cada pessoa tem as suas)
+.agents/
+.windsurf/
+skills-lock.json
+packages/db/.claude/
+# Gravações de tela
+*.mp4

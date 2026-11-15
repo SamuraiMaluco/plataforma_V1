@@ -82,7 +82,8 @@ export default function Privacidade() {
         <li>Envio de e-mails: Resend (recebe seu e-mail e o conteúdo da mensagem).</li>
         <li>Vídeos das aulas: YouTube (recebe o acesso ao vídeo quando você dá play).</li>
         <li>
-          Pagamentos: <Lacuna>meio de pagamento</Lacuna>.
+          Pagamentos: Mercado Pago (recebe seu e-mail e o valor do pedido; os dados do cartão ou do Pix você informa
+          direto na página do Mercado Pago, e eles não passam por aqui).
         </li>
       </ul>
 

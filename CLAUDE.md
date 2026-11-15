@@ -45,7 +45,9 @@ Desenvolvido no Windows com PowerShell e VS Code. Código e comentários em **po
   - **Google** (`lib/google.ts`, só com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`): ID token conferido no servidor (assinatura, emissor, audiência, `email_verified`), conta pelo `sub`, sem tokens guardados. **Sem vínculo automático** com conta existente do mesmo e-mail (`disableImplicitLinking`): vincular só em Minha conta, depois de digitar a senha (cookie assinado `vinculo_google` conferido no hook `/link-social`). Não desconecta o último jeito de entrar.
   - Configuração de produção conferida ao subir (`src/instrumentation.ts`). Resposta a incidentes: `docs/incidentes.md`.
 
-Próxima: **PagBank (fase 4)**: o webhook verificado chama `confirmarPedido(prisma, pedidoId, "pagbank")`. Depois, deploy no Railway. Uma fase só começa quando a anterior passa no critério de pronto.
+- **Mercado Pago (fase 4, feita nov/2026; substituiu o PagBank)**: Checkout Pro por pedido (`lib/mercadopago.ts`: `abrirCheckout` cria ou reaproveita a preferência de 24 h, `external_reference` = id do pedido). Quem libera é `POST /api/pagamentos/mercadopago`: limite por IP → assinatura `x-signature` (HMAC de `id:...;request-id:...;ts:...;` com `MP_WEBHOOK_SECRET`) → notificação repetida? (`eventos_pagamento`) → **consulta o pagamento na API** → `decidirPagamento` (aprovado, BRL, referência e **valor exato** do pedido) → `confirmarPedido(..., "mercadopago:<id>", agora, id)`. `refunded`/`charged_back` → `estornarPedido` (pedido `ESTORNADO`, matrícula refeita pelos pedidos pagos restantes). A volta do checkout (`/cursos/pedido/[id]`) só mostra o estado; ela chama `conferirPagamento` (POST, consulta a API) para não depender só da notificação. Com `MP_ACCESS_TOKEN`, o admin **não** confirma pedido à mão (só "Liberar curso" para pagamento por fora). Sem as variáveis, volta o modo manual. Guia: `docs/mercado-pago.md`. Nos e2e o Mercado Pago é simulado (`e2e/mercadopago-simulado.ts`, porta 4010).
+
+Próximas (decididas com o Thiago em nov/2026): **professores** (papel novo; o admin também é professor; biblioteca compartilhada em que todo professor usa, cria, edita e apaga tudo, com lixeira e histórico; publica sem aprovação; comissão configurável pelo admin, gravada em cada venda; todo dinheiro cai na conta da plataforma e o acerto com professores é por fora, rateio talvez depois) → **desconto por período** aplicado pelo professor no curso (em vez de cupom) → **assinatura** mensal/anual de todo o catálogo (acesso só enquanto assina) → **telefone opcional** no perfil (não é login) → verificação em duas etapas para professor e admin. Depois, deploy no Railway.
 
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
@@ -55,7 +57,7 @@ Próxima: **PagBank (fase 4)**: o webhook verificado chama `confirmarPedido(pris
 - **Curso (no banco, concurso) → matérias, aulas, materiais, simulados.** Roteiros de estudo ficam para depois.
 - **O aluno compra curso a curso** (decisão do Thiago, out/2026; substitui a "assinatura da plataforma"). Cada curso define preço e se o acesso é vitalício ou por X meses. Não existe troca de curso: para ter outro, ele adiciona (novo pedido). O aluno **só vê o conteúdo dos cursos que tem** (questões das matérias do curso, aulas, materiais, simulados); admin vê tudo.
 - Só questão **publicada** entra em simulado; simulado publicado não fica vazio e suas questões não voltam a rascunho (anular pode).
-- Pagamento: **PagBank, API de Checkout**, por curso (Pix ou cartão), sem renovação automática na V1. Até lá, o admin confirma os pedidos à mão.
+- Pagamento: **Mercado Pago, Checkout Pro**, por curso (cartão, Pix, boleto), numa conta só (a da plataforma). Substituiu o PagBank (decisão do Thiago, nov/2026). Assinatura do catálogo vem depois.
 - Visual: uma cor de foco (`#1F5FA8`), fundo oceano só na moldura e no menu, cartões brancos com raio de 10 px, Schibsted Grotesk na interface e Source Serif 4 no texto de questão. **Ícones só no menu.** Tokens em `apps/web/src/app/globals.css`.
 - Nome da plataforma ainda não escolhido: fica em `apps/web/src/lib/marca.ts`.
 - **Banco e hospedagem:** em desenvolvimento, Postgres local administrado pelo **pgAdmin**. Produção no **Railway** (site e Postgres no mesmo projeto; migrações no Pre-Deploy com `pnpm db:deploy`). Não usamos Neon nem Vercel.
@@ -79,7 +81,7 @@ packages/validators/ schemas Zod compartilhados + testes
 
 ## Regras inegociáveis
 
-1. **Só pagamento confirmado libera acesso**: hoje o admin em Financeiro › Pedidos; na fase 4, **só o webhook verificado do PagBank**. A página de retorno só mostra "confirmando". Confere o `x-authenticity-token` e consulta o pedido na API antes de liberar. Webhook idempotente.
+1. **Só pagamento confirmado libera acesso**: com o Mercado Pago ligado, **só o pagamento consultado na API do Mercado Pago** (via notificação com assinatura conferida, ou pela volta do checkout), aprovado e com o valor exato do pedido. A página de retorno só mostra o estado; parâmetros da URL nunca liberam nada. Notificação idempotente. Sem o Mercado Pago configurado, o admin confirma em Financeiro › Pedidos.
 2. **Gabarito nunca vai ao navegador antes da resposta.** Correção no servidor.
 3. **Limite do plano grátis conferido no servidor**, em `America/Sao_Paulo`.
 4. **Isolamento entre alunos**: recurso de outro aluno responde 404, não 403. Conteúdo de curso que o aluno não tem também é 404 (ou leva ao catálogo).

@@ -528,6 +528,8 @@ enum StatusPedido {
   PENDENTE
   PAGO
   CANCELADO
+  // Pago e depois devolvido (estorno ou contestação no cartão): o acesso sai.
+  ESTORNADO
 }
 
 model Pedido {
@@ -547,8 +549,15 @@ model Pedido {
   criadoEm      DateTime     @default(now())
   pagoEm        DateTime?
   canceladoEm   DateTime?
-  // Quem confirmou (id do admin) ou "pagbank"/"gratis".
+  estornadoEm   DateTime?
+  // Quem confirmou: "mercadopago:<id do pagamento>", "admin:<id>", "gratis" ou "cortesia:<id>".
   confirmadoPor String?
+  // Mercado Pago: a preferência (o checkout aberto para este pedido) e o link
+  // dele, reaproveitado enquanto vale; e o pagamento que confirmou o pedido.
+  mpPreferenciaId String?
+  mpLinkPagamento String?
+  mpPreferenciaExpiraEm DateTime?
+  mpPagamentoId String? @unique
 
   // Um pedido aberto por aluno e curso: clicar duas vezes não duplica.
   @@unique([usuarioId, concursoId], where: { status: "PENDENTE" }, map: "pedidos_um_pendente_key")
@@ -664,4 +673,23 @@ model TokenConta {
   @@index([usuarioId, tipo])
   @@index([expiraEm])
   @@map("tokens_conta")
+}
+
+// Notificações recebidas do provedor de pagamento: uma linha por notificação
+// (a repetida não é processada de novo). Guarda só identificadores e o
+// resultado, nunca o corpo inteiro nem dados do pagador.
+model EventoPagamento {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  provedor    String
+  // Id da notificação no provedor (o Mercado Pago repete o mesmo nas novas tentativas).
+  eventoId    String
+  tipo        String
+  recursoId   String
+  resultado   String?
+  recebidoEm  DateTime @default(now())
+  processadoEm DateTime?
+
+  @@unique([provedor, eventoId])
+  @@index([recebidoEm])
+  @@map("eventos_pagamento")
 }
