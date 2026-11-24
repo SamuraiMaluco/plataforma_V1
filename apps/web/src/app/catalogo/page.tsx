@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { CartaoCurso } from "@/components/cartao-curso";
 import { RodapeLegal } from "@/components/rodape-legal";
 import { BotaoLink, Cartao, Marca } from "@/components/ui";
@@ -10,9 +12,9 @@ export const metadata: Metadata = {
   description: "Cursos para concursos com aulas, materiais em PDF, simulados e questões comentadas.",
 };
 
-// Vitrine pública: não lê sessão (fica em cache e abre rápido para qualquer visitante).
-export default async function Catalogo() {
-  const cursos = await cursosAVenda();
+// Vitrine pública: não lê sessão. A moldura é estática; a lista vem do banco na
+// execução (nunca no build) e fica em cache por cursosAVenda() ("use cache").
+export default function Catalogo() {
   return (
     <div className="min-h-screen bg-superficie">
       <div className="fundo-oceano text-white">
@@ -38,32 +40,9 @@ export default async function Catalogo() {
       </div>
 
       <main className="relative z-10 mx-auto -mt-6 max-w-6xl px-5 pb-20">
-        {cursos.length === 0 ? (
-          <Cartao className="px-6 py-10 text-center">
-            <h2 className="text-[17px] font-semibold">Os cursos abrem em breve</h2>
-            <p className="mx-auto mt-2 max-w-md text-secundario">
-              Crie sua conta agora e avisamos quando as matrículas abrirem.
-            </p>
-            <BotaoLink href="/cadastro" className="mt-5">
-              Criar conta
-            </BotaoLink>
-          </Cartao>
-        ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
-            {cursos.map((c) => (
-              <li key={c.id}>
-                <CartaoCurso
-                  curso={c}
-                  acao={
-                    <BotaoLink href={`/cadastro?curso=${c.id}`}>
-                      {c.precoCentavos === 0 ? "Começar grátis" : "Quero este curso"}
-                    </BotaoLink>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+        <Suspense fallback={<CarregandoCursos />}>
+          <ListaDeCursos />
+        </Suspense>
         <p className="mt-8 text-center text-sm text-secundario">
           Já tem conta?{" "}
           <Link href="/cursos/catalogo" className="font-medium text-foco">
@@ -73,5 +52,54 @@ export default async function Catalogo() {
       </main>
       <RodapeLegal sobreClaro />
     </div>
+  );
+}
+
+async function ListaDeCursos() {
+  await connection();
+  const cursos = await cursosAVenda();
+  return (
+    <>
+      {cursos.length === 0 ? (
+        <Cartao className="px-6 py-10 text-center">
+          <h2 className="text-[17px] font-semibold">Os cursos abrem em breve</h2>
+          <p className="mx-auto mt-2 max-w-md text-secundario">
+            Crie sua conta agora e avisamos quando as matrículas abrirem.
+          </p>
+          <BotaoLink href="/cadastro" className="mt-5">
+            Criar conta
+          </BotaoLink>
+        </Cartao>
+      ) : (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
+          {cursos.map((c) => (
+            <li key={c.id}>
+              <CartaoCurso
+                curso={c}
+                acao={
+                  <BotaoLink href={`/cadastro?curso=${c.id}`}>
+                    {c.precoCentavos === 0 ? "Começar grátis" : "Quero este curso"}
+                  </BotaoLink>
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function CarregandoCursos() {
+  return (
+    <ul
+      aria-busy="true"
+      aria-label="Carregando cursos"
+      className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5"
+    >
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="h-72 rounded-cartao bg-cartao shadow-cartao" />
+      ))}
+    </ul>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { BotaoGoogle, SeparadorOu } from "@/components/botao-google";
 import { googleLigado } from "@/lib/google";
@@ -8,14 +9,13 @@ import { FormCadastro } from "./form-cadastro";
 
 export const metadata: Metadata = { title: "Criar conta" };
 
-export default async function PaginaCadastro() {
-  // Lista de cursos à venda (em cache): o aluno já escolhe o curso aqui.
-  const cursos = (await cursosAVenda()).map((c) => ({ id: c.id, nome: c.nome, precoCentavos: c.precoCentavos }));
+// A moldura é estática; a lista de cursos vem do banco na hora do pedido (nunca no
+// build: no Railway a rede privada do Postgres não existe durante o build).
+export default function PaginaCadastro() {
   return (
     <>
-      {/* O curso vindo do catálogo (?curso=) é lido no navegador: a página continua estática. */}
-      <Suspense fallback={<FormCadastro cursos={cursos} cursoInicial="" />}>
-        <FormCadastro cursos={cursos} />
+      <Suspense fallback={<CarregandoCadastro />}>
+        <CadastroComCursos />
       </Suspense>
       {googleLigado ? (
         <>
@@ -30,5 +30,37 @@ export default async function PaginaCadastro() {
         </Link>
       </p>
     </>
+  );
+}
+
+async function CadastroComCursos() {
+  // Marca este trecho como "só na execução". cursosAVenda() continua em cache
+  // ("use cache" + etiqueta catalogo): só a primeira visita depois de expirar vai ao banco.
+  await connection();
+  const cursos = (await cursosAVenda()).map((c) => ({ id: c.id, nome: c.nome, precoCentavos: c.precoCentavos }));
+  return (
+    // O curso vindo do catálogo (?curso=) é lido no navegador.
+    <Suspense fallback={<FormCadastro cursos={cursos} cursoInicial="" />}>
+      <FormCadastro cursos={cursos} />
+    </Suspense>
+  );
+}
+
+/** Enquanto os cursos chegam: o título já aparece; os campos, só quando der para usar. */
+function CarregandoCadastro() {
+  return (
+    <div aria-busy="true">
+      <h1 className="text-2xl font-semibold tracking-[-0.02em]">Criar conta</h1>
+      <p className="mt-1 text-secundario">Escolha seu curso; o pagamento vem depois de confirmar o e-mail.</p>
+      <div className="mt-7 flex flex-col gap-5" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <span className="h-4 w-20 rounded bg-trilho" />
+            <span className="h-11 rounded-xl bg-trilho" />
+          </div>
+        ))}
+        <span className="h-11 rounded-full bg-trilho" />
+      </div>
+    </div>
   );
 }
