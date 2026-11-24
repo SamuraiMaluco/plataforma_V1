@@ -1,6 +1,7 @@
 import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SetaVoltar } from "@/components/seta-voltar";
 import { Cartao, Selo } from "@/components/ui";
 import { acessoDoAluno } from "@/lib/acesso";
 import { exigirUsuario } from "@/lib/sessao";
@@ -48,8 +49,12 @@ export default async function PaginaSimulados() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <Link href="/cursos" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Cursos
+        <Link
+          href="/cursos"
+          className="inline-flex items-center gap-1 text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          <SetaVoltar />
+          Cursos
         </Link>
         <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.025em]">Simulados</h1>
         <p className="mt-1 text-secundario">Provas montadas para cada curso, com tempo e resultado por disciplina.</p>

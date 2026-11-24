@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CabecalhoSecao } from "@/components/admin";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { EditorQuestao, type ValoresQuestao } from "../editor-questao";
 import { carregarOpcoes } from "../opcoes";
 
@@ -31,14 +31,14 @@ async function buscar(id: string) {
 }
 
 export async function generateMetadata({ params }: PageProps<"/admin/questoes/[id]">) {
-  await exigirAdmin();
+  await exigirEquipe();
   const q = await buscar((await params).id);
   return { title: q ? `Q ${q.numero}` : "Questão" };
 }
 
 export default async function EditarQuestao({ params, searchParams }: PageProps<"/admin/questoes/[id]">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const [{ id }, busca] = await Promise.all([params, searchParams]);
   const [q, opcoes] = await Promise.all([buscar(id), carregarOpcoes()]);
   if (!q) notFound();

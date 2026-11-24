@@ -5,7 +5,10 @@ import Link from "next/link";
 import { z } from "zod";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { BotaoLink, Cartao, Selo } from "@/components/ui";
-import { exigirAdmin } from "@/lib/sessao";
+import { autoresDaEquipe, compiladosDosItens, compiladosDoTipo, filtrosComuns } from "@/lib/compilados";
+import { exigirEquipe } from "@/lib/sessao";
+import { BarraCompilados, BotaoCompilado } from "../compilados/componentes";
+import { FiltrosAutorOrdem } from "../compilados/filtros";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
@@ -22,7 +25,7 @@ const filtrosSchema = z.object({
 
 export default async function PaginaAulas({ searchParams }: PageProps<"/admin/aulas">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const brutos = await searchParams;
   const f = filtrosSchema.parse({
     status: brutos.status,
@@ -30,15 +33,22 @@ export default async function PaginaAulas({ searchParams }: PageProps<"/admin/au
     busca: brutos.busca || undefined,
     pagina: brutos.pagina ?? 1,
   });
+  const fc = filtrosComuns.parse({
+    compilado: brutos.compilado,
+    autor: brutos.autor || undefined,
+    ordem: brutos.ordem,
+  });
   const onde: Prisma.AulaWhereInput = {
+    ...(fc.compilado ? { compilados: { some: { compiladoId: fc.compilado } } } : {}),
+    ...(fc.autor ? { autorId: fc.autor } : {}),
     ...(f.status ? { status: f.status } : {}),
     ...(f.disciplina ? { disciplinaId: f.disciplina } : {}),
     ...(f.busca ? { titulo: { contains: f.busca, mode: "insensitive" as const } } : {}),
   };
-  const [aulas, total, disciplinas] = await Promise.all([
+  const [aulas, total, disciplinas, compilados, autores] = await Promise.all([
     prisma.aula.findMany({
       where: onde,
-      orderBy: { criadaEm: "desc" },
+      orderBy: fc.ordem === "titulo" ? { titulo: "asc" } : { criadaEm: fc.ordem === "antigas" ? "asc" : "desc" },
       skip: (f.pagina - 1) * POR_PAGINA,
       take: POR_PAGINA,
       select: {
@@ -49,19 +59,29 @@ export default async function PaginaAulas({ searchParams }: PageProps<"/admin/au
         materialNome: true,
         disciplina: { select: { nome: true } },
         assunto: { select: { nome: true } },
+        autor: { select: { name: true } },
         _count: { select: { cursos: true } },
       },
     }),
     prisma.aula.count({ where: onde }),
     prisma.disciplina.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    compiladosDoTipo("AULAS"),
+    autoresDaEquipe(),
   ]);
+  const marcados = await compiladosDosItens(
+    "AULAS",
+    aulas.map((a) => a.id),
+  );
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-  const temFiltro = Boolean(f.status || f.disciplina || f.busca);
+  const temFiltro = Boolean(f.status || f.disciplina || f.busca || fc.autor || fc.compilado);
   const linkPagina = (pagina: number) => {
     const p = new URLSearchParams();
     if (f.status) p.set("status", f.status);
     if (f.disciplina) p.set("disciplina", f.disciplina);
     if (f.busca) p.set("busca", f.busca);
+    if (fc.compilado) p.set("compilado", fc.compilado);
+    if (fc.autor) p.set("autor", fc.autor);
+    if (fc.ordem !== "recentes") p.set("ordem", fc.ordem);
     p.set("pagina", String(pagina));
     return `/admin/aulas?${p.toString()}` as const;
   };
@@ -75,6 +95,13 @@ export default async function PaginaAulas({ searchParams }: PageProps<"/admin/au
       />
 
       <Cartao>
+        <BarraCompilados
+          tipo="AULAS"
+          base="/admin/aulas"
+          compilados={compilados}
+          ativo={fc.compilado}
+          manter={{ disciplina: f.disciplina, status: f.status, busca: f.busca, autor: fc.autor }}
+        />
         <search className="border-b border-borda px-5 py-4 sm:px-6">
           <form action="/admin/aulas" className="flex flex-wrap items-end gap-3">
             <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium">
@@ -116,6 +143,7 @@ export default async function PaginaAulas({ searchParams }: PageProps<"/admin/au
                 ))}
               </select>
             </label>
+            <FiltrosAutorOrdem autores={autores} autor={fc.autor} ordem={fc.ordem} compilado={fc.compilado} />
             <button
               type="submit"
               className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
@@ -134,8 +162,14 @@ export default async function PaginaAulas({ searchParams }: PageProps<"/admin/au
         </search>
 
         {aulas.length === 0 ? (
-          <EstadoVazio titulo={temFiltro ? "Nenhuma aula com estes filtros" : "Nenhuma aula ainda"}>
-            {temFiltro ? (
+          <EstadoVazio
+            titulo={
+              fc.compilado ? "Compilado vazio" : temFiltro ? "Nenhuma aula com estes filtros" : "Nenhuma aula ainda"
+            }
+          >
+            {fc.compilado ? (
+              "Volte para todas as aulas e use “+ Compilado” nas que quiser juntar aqui."
+            ) : temFiltro ? (
               "Tente outros filtros."
             ) : (
               <>
@@ -155,10 +189,10 @@ export default async function PaginaAulas({ searchParams }: PageProps<"/admin/au
             </p>
             <ul className="mt-2 divide-y divide-borda border-t border-borda">
               {aulas.map((a) => (
-                <li key={a.id}>
+                <li key={a.id} className="flex items-center gap-2 pr-3 hover:bg-superficie sm:pr-4">
                   <Link
                     href={`/admin/aulas/${a.id}`}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 hover:bg-superficie sm:px-6"
+                    className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-3.5 pl-5 sm:pl-6"
                   >
                     <span className="font-semibold">{a.titulo}</span>
                     <Selo tom={a.status === "PUBLICADO" ? "acerto" : "neutro"}>{ROTULO_PUBLICACAO[a.status]}</Selo>
@@ -171,11 +205,19 @@ export default async function PaginaAulas({ searchParams }: PageProps<"/admin/au
                         a._count.cursos > 0
                           ? `em ${a._count.cursos} ${a._count.cursos === 1 ? "curso" : "cursos"}`
                           : null,
+                        a.autor ? `por ${a.autor.name}` : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
                   </Link>
+                  <BotaoCompilado
+                    tipo="AULAS"
+                    itemId={a.id}
+                    itemTitulo={a.titulo}
+                    compilados={compilados}
+                    marcados={marcados[a.id] ?? []}
+                  />
                 </li>
               ))}
             </ul>

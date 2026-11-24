@@ -4,6 +4,7 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { apagarArquivo, guardarPdf } from "@/lib/arquivos";
 import { ETIQUETA_CATALOGO } from "@/lib/catalogo";
+import { ehEquipe } from "@/lib/papeis";
 import { usuarioOpcional } from "@/lib/sessao";
 
 // Envio de um material (PDF) do curso. Fora de /admin pelo mesmo motivo do PDF
@@ -17,7 +18,7 @@ const erro = (mensagem: string, status = 400, erros?: Record<string, string>) =>
 
 export async function POST(request: Request, { params }: RouteContext<"/api/admin/cursos/[id]/materiais">) {
   const usuario = await usuarioOpcional();
-  if (usuario?.papel !== "ADMIN") return nada();
+  if (!ehEquipe(usuario?.papel)) return nada();
   const origem = request.headers.get("origin");
   if (!origem || new URL(origem).host !== new URL(request.url).host) return erro("Origem não permitida.", 403);
 

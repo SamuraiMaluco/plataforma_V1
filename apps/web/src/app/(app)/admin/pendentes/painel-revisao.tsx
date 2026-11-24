@@ -4,6 +4,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Aviso, Botao, BotaoLink } from "@/components/ui";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { apagarQuestao } from "../questoes/acoes";
 import { publicarPendentes } from "./acoes";
 
@@ -38,8 +39,8 @@ export function AcoesRevisao({
         const r = await publicarPendentes([id]);
         if (!r.ok) setErro(r.mensagem);
         else irPara(proximaId);
-      } catch {
-        setErro("Sem conexão com o servidor. Tente de novo.");
+      } catch (falha) {
+        setErro(mensagemDeErro(falha));
       }
     });
   }
@@ -52,8 +53,8 @@ export function AcoesRevisao({
         const r = await apagarQuestao(id);
         if (!r.ok) setErro(r.mensagem ?? "Não foi possível apagar.");
         else irPara(proximaId);
-      } catch {
-        setErro("Sem conexão com o servidor. Tente de novo.");
+      } catch (falha) {
+        setErro(mensagemDeErro(falha));
       }
     });
   }
@@ -110,8 +111,8 @@ export function PublicarLimpas({ ids }: { ids: string[] }) {
                 setMensagem({ tipo: "sucesso", texto: `${r.publicadas} publicadas.` });
                 router.replace("/admin/pendentes");
               }
-            } catch {
-              setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+            } catch (falha) {
+              setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
             }
           });
         }}

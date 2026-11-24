@@ -4,6 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { SetaVoltar } from "@/components/seta-voltar";
 import { BotaoLink, Cartao } from "@/components/ui";
 import { exigirUsuario } from "@/lib/sessao";
 import { expirou, finalizar, tentativaDoAluno } from "../../tentativa";
@@ -77,7 +78,7 @@ async function EmAndamento({ tentativa: t }: { tentativa: Tentativa }) {
   });
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[13px] font-medium uppercase tracking-[0.04em] text-secundario">{t.simulado.concurso.nome}</p>
+      <p className="text-[15px] font-semibold text-apoio">{t.simulado.concurso.nome}</p>
       <Prova
         tentativaId={t.id}
         titulo={t.simulado.titulo}
@@ -145,12 +146,14 @@ async function Resultado({ tentativa: t }: { tentativa: Tentativa }) {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href={`/simulados/${t.simulado.id}`} className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← {t.simulado.titulo}
+        <Link
+          href={`/simulados/${t.simulado.id}`}
+          className="inline-flex items-center gap-1 text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          <SetaVoltar />
+          {t.simulado.titulo}
         </Link>
-        <p className="mt-3 text-[13px] font-medium uppercase tracking-[0.04em] text-secundario">
-          {t.simulado.concurso.nome}
-        </p>
+        <p className="mt-3 text-[15px] font-semibold text-apoio">{t.simulado.concurso.nome}</p>
         <h1 className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.025em]">Resultado</h1>
       </div>
 
@@ -173,7 +176,7 @@ async function Resultado({ tentativa: t }: { tentativa: Tentativa }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase tracking-[0.05em] text-secundario">
+              <tr className="text-left text-[13px] font-semibold text-secundario">
                 <th className="px-6 py-3 font-medium">Disciplina</th>
                 <th className="px-4 py-3 text-right font-medium">Acertos</th>
                 <th className="px-4 py-3 text-right font-medium">Em branco</th>
@@ -264,7 +267,7 @@ async function Resultado({ tentativa: t }: { tentativa: Tentativa }) {
                   })}
                 </ul>
                 <div className="mt-5 rounded-[10px] border border-borda bg-superficie px-5 py-4">
-                  <p className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">Comentário</p>
+                  <p className="text-[15px] font-semibold text-apoio">Comentário</p>
                   <p className="mt-2 whitespace-pre-line font-serif text-base leading-relaxed">
                     {q.comentario || "Esta questão ainda não tem comentário."}
                   </p>

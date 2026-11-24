@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "./auth";
+import { ehEquipe } from "./papeis";
 import { VERSAO_TERMOS } from "./termos";
 
 export type UsuarioAtual = { id: string; nome: string; email: string; papel: string; termosEmDia: boolean };
@@ -65,6 +66,23 @@ export async function exigirAdminNaAcao(): Promise<UsuarioAtual> {
   const usuario = await usuarioOpcional();
   if (usuario?.papel !== "ADMIN") throw new Error("Acesso negado.");
   return usuario;
+}
+
+/**
+ * Área de conteúdo do painel (cursos, aulas, simulados, questões, matérias):
+ * admin e professor. Os demais recebem 404, como no resto do painel.
+ */
+export async function exigirEquipe(): Promise<UsuarioAtual> {
+  const usuario = await usuarioOpcional();
+  if (!ehEquipe(usuario?.papel)) notFound();
+  return usuario as UsuarioAtual;
+}
+
+/** Versão para Server Actions de conteúdo (admin ou professor). */
+export async function exigirEquipeNaAcao(): Promise<UsuarioAtual> {
+  const usuario = await usuarioOpcional();
+  if (!ehEquipe(usuario?.papel)) throw new Error("Acesso negado.");
+  return usuario as UsuarioAtual;
 }
 
 /** Versão para Server Actions da área do aluno: sem sessão, lança erro (a tela mostra a mensagem). */

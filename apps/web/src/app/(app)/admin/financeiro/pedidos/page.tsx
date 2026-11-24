@@ -8,7 +8,7 @@ import { Cartao, Selo } from "@/components/ui";
 import { mercadoPagoAtivo } from "@/lib/mercadopago";
 import { exigirAdmin } from "@/lib/sessao";
 import { SubabasFinanceiro } from "../../abas-admin";
-import { AcoesPedido, FormConceder } from "./controles";
+import { AcoesPedido, BotaoConferir, FormConceder } from "./controles";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
@@ -106,6 +106,15 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
             : "O Mercado Pago ainda não está configurado: confira o pagamento e confirme aqui (o curso é liberado na hora)."
         }
       />
+      {mercadoPagoLigado ? (
+        <div className="flex flex-col gap-1">
+          <BotaoConferir />
+          <p className="text-[13px] text-secundario">
+            O site também confere sozinho de hora em hora (pedidos pendentes dos últimos 10 dias e estornos dos pagos
+            nos últimos 45), mesmo que o aviso do Mercado Pago não chegue.
+          </p>
+        </div>
+      ) : null}
 
       <nav aria-label="Situação dos pedidos" className="flex flex-wrap gap-2 text-sm">
         {STATUS.map((s) => (

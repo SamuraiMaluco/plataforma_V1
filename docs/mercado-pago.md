@@ -44,10 +44,28 @@ No serviço do site, em **Variables**:
 | `MP_CLIENT_ID` | Client ID da aplicação |
 | `MP_CLIENT_SECRET` | Client Secret da aplicação |
 | `MP_WEBHOOK_SECRET` | Assinatura secreta dos webhooks |
+| `TAREFAS_SEGREDO` | Segredo do agendador (gere um valor novo, 32+ caracteres; veja abaixo) |
 
 Faça o redeploy. Em produção o site confere essas chaves ao subir: se faltar uma delas, ele para com a lista do que falta.
 
 **Nunca** cole essas chaves em chat, print, commit ou arquivo que vá para o GitHub.
+
+### Conferência de hora em hora (agendador)
+
+Se a notificação do Mercado Pago se perder e o aluno não voltar à página do pedido, quem acha o pagamento é a **conferência automática**. Ela procura no Mercado Pago os pagamentos dos pedidos pendentes dos últimos 10 dias e confere de novo os pagos dos últimos 45 dias, para pegar estornos e contestações. Pode rodar quantas vezes for preciso: nada é liberado em dobro.
+
+1. Gere o segredo: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` e coloque em `TAREFAS_SEGREDO` no serviço do site.
+2. No projeto do Railway, crie um serviço novo do tipo **Cron**, com a agenda `0 * * * *` (de hora em hora), a mesma variável `TAREFAS_SEGREDO` (use uma referência à do site) e este comando:
+
+   ```sh
+   curl -fsS -X POST -H "Authorization: Bearer $TAREFAS_SEGREDO" https://SEU-SITE/api/tarefas/reconciliar
+   ```
+
+3. A resposta traz só contagens (`pendentesConferidos`, `liberados`, `estornados`, `falhas`). Uma `falha` é um pedido que não deu para conferir naquela hora (Mercado Pago fora do ar, rede): ele fica para a próxima rodada.
+
+Sem o segredo, a rota responde "não encontrado". Em produção com pagamento on-line, o site não sobe sem `TAREFAS_SEGREDO`.
+
+Também dá para conferir na hora: Financeiro › Pedidos › **Conferir com o Mercado Pago**.
 
 ## Parte 2: conectar a conta (no painel)
 
@@ -83,6 +101,6 @@ Crie um curso de R$ 1,00, compre com o seu cartão ou Pix e confira que ele foi 
 
 ## Se algo der errado
 
-- **O curso não libera e o aluno pagou:** veja no painel do Mercado Pago, em Webhooks, se a notificação foi entregue (dá para reenviar de lá). No banco, a tabela `eventos_pagamento` mostra o resultado de cada notificação.
+- **O curso não libera e o aluno pagou:** clique em Financeiro › Pedidos › **Conferir com o Mercado Pago**. Se continuar pendente, veja no painel do Mercado Pago, em Webhooks, se a notificação foi entregue (dá para reenviar de lá). No banco, a tabela `eventos_pagamento` mostra o resultado de cada notificação.
 - **Desconfia que a conta conectada foi trocada sem você saber:** veja Administração › Segurança (eventos "Conectou a conta do Mercado Pago") e conecte de novo a conta certa.
 - **Client Secret vazou:** gere outro na aplicação do Mercado Pago, troque `MP_CLIENT_SECRET` no Railway e conecte a conta de novo (veja `docs/incidentes.md`).

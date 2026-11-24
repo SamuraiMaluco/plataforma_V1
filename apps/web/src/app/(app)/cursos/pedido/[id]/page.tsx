@@ -4,6 +4,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { SetaVoltar } from "@/components/seta-voltar";
 import { Aviso, BotaoLink, Cartao } from "@/components/ui";
 import { mercadoPagoAtivo } from "@/lib/mercadopago";
 import { exigirUsuario } from "@/lib/sessao";
@@ -44,8 +45,12 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <div>
-        <Link href="/cursos" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Cursos
+        <Link
+          href="/cursos"
+          className="inline-flex items-center gap-1 text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          <SetaVoltar />
+          Cursos
         </Link>
         <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em]">Pedido {pedido.numero}</h1>
         <p className="mt-1 text-secundario">

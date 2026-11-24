@@ -4,7 +4,7 @@ import { importarQuestoes, prisma, type RelatorioImportacao } from "@app/db";
 import { analisarArquivo, type ErroDeItem, MAX_BYTES_IMPORTACAO, opcoesImportacaoSchema } from "@app/validators";
 import { refresh, updateTag } from "next/cache";
 import { ETIQUETA_CATALOGO } from "@/lib/catalogo";
-import { exigirAdminNaAcao } from "@/lib/sessao";
+import { exigirEquipeNaAcao } from "@/lib/sessao";
 
 export type RespostaImportacao =
   | { ok: true; gravado: boolean; total: number; errosArquivo: ErroDeItem[]; relatorio: RelatorioImportacao }
@@ -20,7 +20,7 @@ export async function processarImportacao(
   opcoesBrutas: unknown,
   gravar: boolean,
 ): Promise<RespostaImportacao> {
-  const admin = await exigirAdminNaAcao();
+  const admin = await exigirEquipeNaAcao();
   if (typeof texto !== "string" || texto.length === 0) return { ok: false, mensagem: "Escolha um arquivo .json." };
   if (texto.length > MAX_BYTES_IMPORTACAO) return { ok: false, mensagem: "Arquivo maior que 5 MB. Divida em partes." };
 

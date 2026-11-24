@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { FormConcurso } from "./form-concurso";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Cursos" };
 
 export default async function PaginaConcursos() {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const concursos = await prisma.concurso.findMany({
     orderBy: { nome: "asc" },
     select: {

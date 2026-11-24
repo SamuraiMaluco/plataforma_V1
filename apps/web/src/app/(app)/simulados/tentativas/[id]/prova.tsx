@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Aviso, Botao, Cartao } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { finalizarTentativa, salvarRespostaSimulado } from "../../acoes";
 
 export type QuestaoDaProva = {
@@ -55,12 +56,12 @@ export function Prova({
           router.refresh();
           // O resultado começa pelo resumo: volta ao topo.
           window.scrollTo({ top: 0 });
-        } catch {
+        } catch (falha) {
           finalizouRef.current = false;
           setErro(
             automatico
               ? "O tempo acabou, mas não conseguimos falar com o servidor. Suas respostas salvas estão garantidas; recarregue a página."
-              : "Sem conexão com o servidor. Tente de novo.",
+              : mensagemDeErro(falha),
           );
         }
       });
@@ -91,14 +92,14 @@ export function Prova({
         setErro(r.mensagem);
         if (r.encerrada) router.refresh();
       }
-    } catch {
+    } catch (falha) {
       setRespostas((atual) => {
         const novo = { ...atual };
         if (anterior) novo[questaoId] = anterior;
         else delete novo[questaoId];
         return novo;
       });
-      setErro("Sem conexão: a última marcação não foi salva. Marque de novo quando a conexão voltar.");
+      setErro(mensagemDeErro(falha, "A última marcação não foi salva: marque de novo."));
     } finally {
       setSalvando((s) => ({ ...s, [questaoId]: false }));
     }

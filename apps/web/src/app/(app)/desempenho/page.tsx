@@ -139,7 +139,7 @@ export default async function PaginaDesempenho() {
             Resolva algumas questões ou faça um simulado: o progresso por matéria e os assuntos para revisar vêm daí.
           </p>
           <Link href="/questoes" className="mt-4 inline-block font-semibold text-foco hover:text-foco-escuro">
-            Ir para Praticar →
+            Ir para Praticar
           </Link>
         </Cartao>
       ) : (

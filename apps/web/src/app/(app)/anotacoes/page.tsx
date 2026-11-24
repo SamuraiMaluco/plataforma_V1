@@ -74,7 +74,7 @@ export default async function Anotacoes() {
 
       {recentes.length > 0 ? (
         <section aria-labelledby="recentes">
-          <h2 id="recentes" className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">
+          <h2 id="recentes" className="text-[15px] font-semibold text-apoio">
             Continuar de onde parou
           </h2>
           <Cartao className="mt-2">
@@ -94,10 +94,7 @@ export default async function Anotacoes() {
         <div className="flex flex-col gap-6">
           {grupos.map((g) => (
             <section key={g.id} aria-labelledby={`curso-${g.id}`}>
-              <h2
-                id={`curso-${g.id}`}
-                className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario"
-              >
+              <h2 id={`curso-${g.id}`} className="text-[15px] font-semibold text-apoio">
                 {g.nome}
               </h2>
               <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">

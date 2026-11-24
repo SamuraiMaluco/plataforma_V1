@@ -7,12 +7,14 @@ import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
+import { mensagemDeErro as mensagemDeFalha } from "@/lib/erro-cliente";
 
 // Mensagens de quem chega aqui depois de uma mudança na conta (?aviso=).
 const AVISOS: Record<string, string> = {
   senha: "Senha alterada. Por segurança, todas as sessões foram encerradas: entre com a nova senha.",
   email: "E-mail alterado. Por segurança, todas as sessões foram encerradas: entre com o novo e-mail.",
   sessoes: "Todas as sessões foram encerradas.",
+  professor: "Conta de professor criada. Entre com seu e-mail e a senha que você escolheu.",
 };
 
 // Erros que o login com Google devolve em ?error=.
@@ -58,8 +60,8 @@ export function FormEntrar() {
       }
       router.replace("/painel");
       router.refresh();
-    } catch {
-      setErroGeral("Sem conexão com o servidor. Confira sua internet e tente de novo.");
+    } catch (falha) {
+      setErroGeral(mensagemDeFalha(falha));
     } finally {
       // Sem isto o botão fica girando para sempre quando a API recusa.
       setEnviando(false);

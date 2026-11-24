@@ -13,7 +13,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { falhaDeValidacao, gravar, lerFormulario, type Resultado } from "@/lib/acao";
 import { apagarArquivo } from "@/lib/arquivos";
-import { exigirAdminNaAcao } from "@/lib/sessao";
+import { exigirEquipeNaAcao } from "@/lib/sessao";
 
 // Editor do curso: módulos (divisões livres do curso) e as aulas dentro deles.
 // Toda ação confere o admin de novo (Server Actions aceitam POST direto) e que
@@ -104,7 +104,7 @@ async function garantirMateria(tx: Transacao, concursoId: string, disciplinaId: 
 // --- Módulos -----------------------------------------------------------------
 
 export async function criarModulo(concursoId: string, titulo: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId)) return { ok: false, mensagem: "Curso inválido." };
   const t = tituloModuloSchema.safeParse(titulo);
   if (!t.success) return { ok: false, erros: { titulo: t.error.issues[0]?.message ?? "Nome inválido." } };
@@ -130,7 +130,7 @@ export async function criarModulo(concursoId: string, titulo: string): Promise<R
 }
 
 export async function renomearModulo(concursoId: string, moduloId: string, titulo: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId, moduloId)) return { ok: false, mensagem: "Módulo inválido." };
   const t = tituloModuloSchema.safeParse(titulo);
   if (!t.success) return { ok: false, mensagem: t.error.issues[0]?.message ?? "Nome inválido." };
@@ -147,7 +147,7 @@ export async function renomearModulo(concursoId: string, moduloId: string, titul
  * os materiais dele passam a ser do curso inteiro (nenhum arquivo é apagado).
  */
 export async function apagarModulo(concursoId: string, moduloId: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId, moduloId)) return { ok: false, mensagem: "Módulo inválido." };
   const m = await prisma.modulo.findUnique({
     where: { id: moduloId, concursoId },
@@ -172,7 +172,7 @@ export async function apagarModulo(concursoId: string, moduloId: string): Promis
 
 /** Nova ordem de módulos e aulas, como ficou na tela depois de arrastar. */
 export async function salvarEstrutura(concursoId: string, estrutura: unknown): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId)) return { ok: false, mensagem: "Curso inválido." };
   const [modulos, aulas] = await Promise.all([
     prisma.modulo.findMany({ where: { concursoId }, select: { id: true } }),
@@ -213,7 +213,7 @@ export async function salvarEstrutura(concursoId: string, estrutura: unknown): P
  * aluno não vê.
  */
 export async function salvarAulaDoCurso(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  const usuario = await exigirEquipeNaAcao();
   const valores = lerFormulario(fd);
   const concursoId = valores.concursoId ?? "";
   const moduloId = valores.moduloId ?? "";
@@ -284,7 +284,7 @@ export async function salvarAulaDoCurso(_: Resultado | null, fd: FormData): Prom
   return gravar(
     async () => {
       const r = await prisma.$transaction(async (tx) => {
-        const aula = await tx.aula.create({ data: dados, select: { id: true } });
+        const aula = await tx.aula.create({ data: { ...dados, autorId: usuario.id }, select: { id: true } });
         const ordem = await abrirEspaco(tx, concursoId, await fimDoModulo(tx, concursoId, moduloId));
         await tx.cursoAula.create({ data: { concursoId, aulaId: aula.id, moduloId, ordem } });
         return { id: aula.id, nova: await garantirMateria(tx, concursoId, disciplinaId) };
@@ -298,7 +298,7 @@ export async function salvarAulaDoCurso(_: Resultado | null, fd: FormData): Prom
 }
 
 export async function renomearAula(concursoId: string, aulaId: string, titulo: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId, aulaId)) return { ok: false, mensagem: "Aula inválida." };
   const t = tituloAulaSchema.safeParse(titulo);
   if (!t.success) return { ok: false, mensagem: t.error.issues[0]?.message ?? "Título inválido." };
@@ -316,7 +316,7 @@ export async function renomearAula(concursoId: string, aulaId: string, titulo: s
 
 /** Cópia da aula logo abaixo dela, como rascunho (mesmo vídeo e matéria; o PDF não vem junto). */
 export async function duplicarAula(concursoId: string, aulaId: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  const usuario = await exigirEquipeNaAcao();
   if (!ids(concursoId, aulaId)) return { ok: false, mensagem: "Aula inválida." };
   const [item, total] = await Promise.all([
     prisma.cursoAula.findUnique({
@@ -345,7 +345,7 @@ export async function duplicarAula(concursoId: string, aulaId: string): Promise<
   return gravar(async () => {
     const nova = await prisma.$transaction(async (tx) => {
       const aula = await tx.aula.create({
-        data: { ...item.aula, titulo, status: "RASCUNHO" },
+        data: { ...item.aula, titulo, status: "RASCUNHO", autorId: usuario.id },
         select: { id: true },
       });
       const ordem = await abrirEspaco(tx, concursoId, item.ordem);
@@ -362,7 +362,7 @@ export async function duplicarAula(concursoId: string, aulaId: string): Promise<
  * assistida, é apagada de vez (com o PDF); senão continua no banco de aulas.
  */
 export async function excluirAulaDoCurso(concursoId: string, aulaId: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId, aulaId)) return { ok: false, mensagem: "Aula inválida." };
   const item = await prisma.cursoAula.findUnique({
     where: { concursoId_aulaId: { concursoId, aulaId } },
@@ -394,7 +394,7 @@ export async function buscarAulasDoBanco(
   concursoId: string,
   termo: string,
 ): Promise<{ id: string; titulo: string; disciplina: string; pronta: boolean }[]> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId)) return [];
   const busca = String(termo ?? "")
     .trim()
@@ -417,7 +417,7 @@ export async function buscarAulasDoBanco(
 }
 
 export async function adicionarAulaExistente(concursoId: string, moduloId: string, aulaId: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId, moduloId, aulaId)) return { ok: false, mensagem: "Aula inválida." };
   const [modulo, aula, total] = await Promise.all([
     prisma.modulo.findUnique({ where: { id: moduloId, concursoId }, select: { id: true } }),
@@ -452,7 +452,7 @@ export async function mudarLugarDoMaterial(
   materialId: string,
   moduloId: string | null,
 ): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId, materialId) || (moduloId !== null && !ids(moduloId))) {
     return { ok: false, mensagem: "Material inválido." };
   }
@@ -467,7 +467,7 @@ export async function mudarLugarDoMaterial(
 }
 
 export async function publicarCurso(concursoId: string, publicar: boolean): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!ids(concursoId) || typeof publicar !== "boolean") return { ok: false, mensagem: "Curso inválido." };
   return gravar(async () => {
     await prisma.concurso.update({

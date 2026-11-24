@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
+import { mensagemDeErro as mensagemDeFalha } from "@/lib/erro-cliente";
 import {
   desconectarGoogle,
   encerrarOutrasSessoes,
@@ -44,8 +45,8 @@ export function FormNome({ nomeAtual }: { nomeAtual: string }) {
       }
       setMensagem({ tipo: "sucesso", texto: "Nome atualizado." });
       router.refresh();
-    } catch {
-      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } catch (falha) {
+      setMensagem({ tipo: "erro", texto: mensagemDeFalha(falha) });
     } finally {
       setEnviando(false);
     }
@@ -92,8 +93,8 @@ export function FormSenha() {
       // Todas as sessões caíram, inclusive esta: entra de novo com a senha nova.
       router.replace("/entrar?aviso=senha");
       router.refresh();
-    } catch {
-      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } catch (falha) {
+      setMensagem({ tipo: "erro", texto: mensagemDeFalha(falha) });
     } finally {
       setEnviando(false);
     }
@@ -163,8 +164,8 @@ export function FormEmail() {
       }
       formulario.reset();
       setMensagem({ tipo: "sucesso", texto: r.mensagem ?? "Pedido enviado." });
-    } catch {
-      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } catch (falha) {
+      setMensagem({ tipo: "erro", texto: mensagemDeFalha(falha) });
     } finally {
       setEnviando(false);
     }
@@ -234,8 +235,8 @@ export function ListaSessoes({ sessoes }: { sessoes: SessaoNaTela[] }) {
       }
       if (r.mensagem) setMensagem({ tipo: "sucesso", texto: r.mensagem });
       router.refresh();
-    } catch {
-      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } catch (falha) {
+      setMensagem({ tipo: "erro", texto: mensagemDeFalha(falha) });
     } finally {
       setOcupado(null);
     }
@@ -348,8 +349,8 @@ export function SecaoGoogle({
         errorCallbackURL: "/conta?google=erro",
       });
       if (error) setMensagem({ tipo: "erro", texto: "Não foi possível abrir o Google. Tente de novo." });
-    } catch {
-      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } catch (falha) {
+      setMensagem({ tipo: "erro", texto: mensagemDeFalha(falha) });
     } finally {
       setEnviando(false);
     }
@@ -363,8 +364,8 @@ export function SecaoGoogle({
       const r = await desconectarGoogle();
       setMensagem({ tipo: r.ok ? "sucesso" : "erro", texto: r.mensagem ?? "" });
       if (r.ok) router.refresh();
-    } catch {
-      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } catch (falha) {
+      setMensagem({ tipo: "erro", texto: mensagemDeFalha(falha) });
     } finally {
       setEnviando(false);
     }

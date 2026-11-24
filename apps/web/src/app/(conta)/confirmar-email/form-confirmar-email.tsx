@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Aviso, Botao } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { confirmarEmailNovo } from "./acoes";
 
 export function FormConfirmarEmail() {
@@ -46,8 +47,8 @@ export function FormConfirmarEmail() {
         return;
       }
       setFeito(true);
-    } catch {
-      setErro("Sem conexão com o servidor. Tente de novo.");
+    } catch (falha) {
+      setErro(mensagemDeErro(falha));
     } finally {
       setEnviando(false);
     }

@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@app/db";
 import { achatar, montarArvore } from "@/lib/arvore";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 
 export type OpcoesEditor = {
   disciplinas: { id: string; nome: string; assuntos: { id: string; nome: string; nivel: number }[] }[];
@@ -9,7 +9,7 @@ export type OpcoesEditor = {
 
 /** Listas que o editor de questão precisa: disciplinas com a árvore de assuntos. */
 export async function carregarOpcoes(): Promise<OpcoesEditor> {
-  await exigirAdmin();
+  await exigirEquipe();
   const disciplinas = await prisma.disciplina.findMany({
     orderBy: { nome: "asc" },
     select: { id: true, nome: true, assuntos: { select: { id: true, nome: true, paiId: true } } },

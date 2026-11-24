@@ -6,7 +6,8 @@ import { erroDe, MensagemAcao, useAcaoFormulario, valorDe } from "@/components/a
 import { Aviso, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import type { Resultado } from "@/lib/acao";
-import { cancelarPedidoAdmin, concederPorEmail, confirmarPagamento } from "./acoes";
+import { mensagemDeErro } from "@/lib/erro-cliente";
+import { cancelarPedidoAdmin, concederPorEmail, conferirPedidosAgora, confirmarPagamento } from "./acoes";
 
 /** Confirmar pagamento / cancelar um pedido aberto. */
 export function AcoesPedido({ id, numero, confirmarManual }: { id: string; numero: number; confirmarManual: boolean }) {
@@ -18,8 +19,8 @@ export function AcoesPedido({ id, numero, confirmarManual }: { id: string; numer
       try {
         const r = await acao();
         setMensagem({ tipo: r.ok ? "sucesso" : "erro", texto: r.mensagem ?? (r.ok ? "Feito." : "Não foi possível.") });
-      } catch {
-        setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+      } catch (falha) {
+        setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
       }
     });
   }
@@ -100,5 +101,39 @@ export function FormConceder({ cursos }: { cursos: { id: string; nome: string }[
       </div>
       {cursos.length === 0 ? <Aviso tipo="erro">Crie um curso antes.</Aviso> : null}
     </form>
+  );
+}
+
+/** Confere agora, com o Mercado Pago, os pedidos pendentes e os pagos recentes. */
+export function BotaoConferir() {
+  const [pendente, iniciar] = useTransition();
+  const [mensagem, setMensagem] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Botao
+        type="button"
+        variante="secundario"
+        disabled={pendente}
+        onClick={() => {
+          if (!window.confirm("Conferir agora os pedidos pendentes com o Mercado Pago? Pode levar alguns segundos."))
+            return;
+          setMensagem(null);
+          iniciar(async () => {
+            try {
+              const r = await conferirPedidosAgora();
+              setMensagem({
+                tipo: r.ok ? "sucesso" : "erro",
+                texto: r.mensagem ?? (r.ok ? "Feito." : "Não foi possível."),
+              });
+            } catch (falha) {
+              setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
+            }
+          });
+        }}
+      >
+        {pendente ? "Conferindo…" : "Conferir com o Mercado Pago"}
+      </Botao>
+      {mensagem ? <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso> : null}
+    </div>
   );
 }

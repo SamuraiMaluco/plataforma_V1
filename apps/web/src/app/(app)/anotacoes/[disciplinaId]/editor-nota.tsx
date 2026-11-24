@@ -9,6 +9,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Aviso } from "@/components/ui";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { apagarNota, salvarNota } from "../acoes";
 
 export type NotaParaEditar = {
@@ -127,8 +128,11 @@ export function EditorNota({
           router.refresh();
         }
       } else setEstado({ tipo: "erro", texto: r.mensagem });
-    } catch {
-      setEstado({ tipo: "erro", texto: "Sem conexão. O texto continua aqui; salvamos quando a conexão voltar." });
+    } catch (falha) {
+      setEstado({
+        tipo: "erro",
+        texto: mensagemDeErro(falha, "O texto continua aqui e tentamos salvar de novo sozinhos."),
+      });
     } finally {
       emVoo.current = false;
       if (deNovo.current) {
@@ -219,8 +223,8 @@ export function EditorNota({
         }
         if (temporizador.current) window.clearTimeout(temporizador.current);
         router.replace((aoApagar ?? `/anotacoes/${caderno}`) as Route);
-      } catch {
-        setEstado({ tipo: "erro", texto: "Sem conexão. Tente apagar de novo." });
+      } catch (falha) {
+        setEstado({ tipo: "erro", texto: mensagemDeErro(falha, "Tente apagar de novo.") });
       }
     });
   }

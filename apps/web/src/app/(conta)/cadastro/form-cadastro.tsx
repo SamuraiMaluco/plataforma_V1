@@ -7,6 +7,7 @@ import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
+import { mensagemDeErro as mensagemDeFalha } from "@/lib/erro-cliente";
 
 type CursoOpcao = { id: string; nome: string; precoCentavos: number };
 
@@ -64,8 +65,8 @@ function Formulario({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInici
         return;
       }
       setEmailEnviado(validacao.data.email);
-    } catch {
-      setErroGeral("Sem conexão com o servidor. Confira sua internet e tente de novo.");
+    } catch (falha) {
+      setErroGeral(mensagemDeFalha(falha));
     } finally {
       setEnviando(false);
     }

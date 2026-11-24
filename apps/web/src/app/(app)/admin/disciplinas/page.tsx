@@ -2,7 +2,7 @@ import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import { CabecalhoSecao } from "@/components/admin";
 import { Cartao } from "@/components/ui";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { ListaDisciplinas } from "./lista-disciplinas";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Disciplinas" };
 
 export default async function PaginaDisciplinas() {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const disciplinas = await prisma.disciplina.findMany({
     orderBy: { nome: "asc" },
     select: { id: true, nome: true, _count: { select: { assuntos: true, questoes: true } } },

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-// Os únicos ícones do produto: os do menu. Traço fino, cor do texto.
+// Ícones só no menu. Traço fino, cor do texto. Desempenho são bolinhas subindo.
 const icones = {
   inicio: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   cursos: (
@@ -15,10 +15,16 @@ const icones = {
     </>
   ),
   anotacoes: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />,
-  desempenho: <path d="M3 20h18M6 16v-5M11 16V6M16 16v-8" />,
+  desempenho: (
+    <>
+      <circle cx="7" cy="16" r="2.5" />
+      <circle cx="12" cy="10" r="2.5" />
+      <circle cx="17" cy="5.5" r="2.5" />
+    </>
+  ),
 };
 
-const estiloItem = "flex min-h-11 items-center gap-3 rounded-lg px-3 whitespace-nowrap";
+const estiloItem = "flex min-h-11 items-center gap-3 rounded-full px-3.5 whitespace-nowrap";
 
 export function ItemMenu({
   href,
@@ -35,12 +41,12 @@ export function ItemMenu({
   const caminho = usePathname();
   const svg = (
     <svg
-      width="18"
-      height="18"
+      width="20"
+      height="20"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -70,7 +76,7 @@ export function ItemMenu({
         href={href}
         aria-current={ativo ? "page" : undefined}
         className={`${estiloItem} transition ${
-          ativo ? "bg-white/13 font-semibold text-white" : "text-white/80 hover:bg-white/8 hover:text-white"
+          ativo ? "bg-white font-semibold text-tinta" : "font-medium text-tinta-texto hover:bg-white/7 hover:text-white"
         }`}
       >
         {svg}

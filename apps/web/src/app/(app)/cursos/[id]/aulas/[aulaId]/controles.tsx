@@ -4,6 +4,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Botao } from "@/components/ui";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { criarNotaDaAula } from "../../../../anotacoes/acoes";
 import { marcarAulaAssistida } from "../../../aula-acoes";
 
@@ -17,8 +18,8 @@ export function BotaoAssistida({ aulaId, assistida }: { aulaId: string; assistid
       try {
         const r = await marcarAulaAssistida(aulaId, !assistida);
         if (!r.ok) setErro(r.mensagem);
-      } catch {
-        setErro("Sem conexão. Tente de novo.");
+      } catch (falha) {
+        setErro(mensagemDeErro(falha));
       }
     });
   }
@@ -66,8 +67,8 @@ export function NovaAnotacaoDaAula({
         }
         // scroll: false para o vídeo não sair do lugar.
         router.push(`${base}?nota=${r.id}` as Route, { scroll: false });
-      } catch {
-        setErro("Sem conexão. Tente de novo.");
+      } catch (falha) {
+        setErro(mensagemDeErro(falha));
       }
     });
   }

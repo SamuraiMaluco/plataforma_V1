@@ -6,25 +6,28 @@ import { usePathname } from "next/navigation";
 
 // Abas principais. `tambem`: outras rotas em que a aba fica marcada (o montador
 // de simulado mora dentro do curso, mas é trabalho da aba Simulados).
-const ABAS: { href: Route; rotulo: string; exato?: boolean; tambem?: RegExp }[] = [
+// `soAdmin`: some para o professor (e a rota responde 404 para ele).
+const ABAS: { href: Route; rotulo: string; exato?: boolean; tambem?: RegExp; soAdmin?: boolean }[] = [
   { href: "/admin", rotulo: "Visão geral", exato: true },
   { href: "/admin/concursos", rotulo: "Cursos" },
   { href: "/admin/simulados", rotulo: "Simulados", tambem: /^\/admin\/concursos\/[^/]+\/simulados\// },
   { href: "/admin/questoes", rotulo: "Banco de questões", tambem: /^\/admin\/(pendentes|importar)(\/|$)/ },
   { href: "/admin/aulas", rotulo: "Aulas" },
-  { href: "/admin/financeiro", rotulo: "Financeiro" },
   { href: "/admin/disciplinas", rotulo: "Disciplinas e assuntos" },
-  { href: "/admin/seguranca", rotulo: "Segurança" },
+  { href: "/admin/professores" as Route, rotulo: "Professores", soAdmin: true },
+  { href: "/admin/financeiro", rotulo: "Financeiro", soAdmin: true },
+  { href: "/admin/seguranca", rotulo: "Segurança", soAdmin: true },
 ];
 
-export function AbasAdmin() {
+export function AbasAdmin({ admin }: { admin: boolean }) {
   const caminho = usePathname();
+  const abas = ABAS.filter((a) => admin || !a.soAdmin);
   // Uma aba só marcada: a que "tambem" reconhece ganha das demais.
-  const pelaRegra = ABAS.find((a) => a.tambem?.test(caminho));
+  const pelaRegra = abas.find((a) => a.tambem?.test(caminho));
   return (
     <nav aria-label="Seções da administração" className="mt-2 overflow-x-auto">
       <ul className="flex min-w-max gap-1 border-b border-borda">
-        {ABAS.map((aba) => {
+        {abas.map((aba) => {
           const ativa = pelaRegra
             ? aba === pelaRegra
             : aba.exato

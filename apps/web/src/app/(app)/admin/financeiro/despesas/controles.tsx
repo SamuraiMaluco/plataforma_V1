@@ -7,6 +7,7 @@ import { erroDe, MensagemAcao, useAcaoFormulario, valorDe } from "@/components/a
 import { Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import type { Resultado } from "@/lib/acao";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { apagarDespesa, encerrarDespesa, salvarDespesa } from "./acoes";
 
 /** Lançar despesa: avulsa (um mês) ou mensal (todo mês até encerrar). */
@@ -111,8 +112,8 @@ export function AcoesDespesa({
       try {
         const r = await acao();
         if (!r.ok) setErro(r.mensagem ?? "Não foi possível.");
-      } catch {
-        setErro("Sem conexão com o servidor. Tente de novo.");
+      } catch (falha) {
+        setErro(mensagemDeErro(falha));
       }
     });
   }

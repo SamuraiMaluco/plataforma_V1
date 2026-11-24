@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Aviso, Botao } from "@/components/ui";
 import type { Resultado } from "@/lib/acao";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import {
+  adicionarCompiladoAoSimulado,
   adicionarQuestao,
   apagarSimulado,
   gerarPorRegra,
@@ -28,8 +30,8 @@ function useAcao() {
         const r = await acao();
         if (!r.ok) setMensagem({ tipo: "erro", texto: r.mensagem ?? "Não foi possível concluir." });
         else if (r.mensagem || sucesso) setMensagem({ tipo: "sucesso", texto: r.mensagem ?? (sucesso as string) });
-      } catch {
-        setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+      } catch (falha) {
+        setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
       }
     });
   }
@@ -346,5 +348,59 @@ export function BotaoAdicionar({ simuladoId, questaoId }: { simuladoId: string; 
         </span>
       ) : null}
     </span>
+  );
+}
+
+// --- Compilados ---------------------------------------------------------------
+
+/** Junta ao simulado as questões de um compilado de questões. */
+export function DeCompilado({
+  simuladoId,
+  compilados,
+}: {
+  simuladoId: string;
+  compilados: { id: string; titulo: string; total: number }[];
+}) {
+  const { pendente, mensagem, rodar } = useAcao();
+  const [escolhido, setEscolhido] = useState(compilados[0]?.id ?? "");
+  if (compilados.length === 0) {
+    return (
+      <p className="p-5 text-sm text-secundario sm:p-6">
+        Junte questões em compilados no{" "}
+        <Link href="/admin/questoes" className="font-medium text-foco">
+          banco de questões
+        </Link>{" "}
+        (botão “+ Compilado”) e traga todas para cá de uma vez.
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 p-5 sm:p-6">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm font-medium">
+          Compilado
+          <select
+            value={escolhido}
+            onChange={(e) => setEscolhido(e.target.value)}
+            className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-3 font-normal"
+          >
+            {compilados.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.titulo} ({c.total})
+              </option>
+            ))}
+          </select>
+        </label>
+        <Botao
+          type="button"
+          variante="secundario"
+          disabled={pendente || !escolhido}
+          onClick={() => rodar(() => adicionarCompiladoAoSimulado(simuladoId, escolhido))}
+        >
+          {pendente ? "Adicionando…" : "Adicionar todas"}
+        </Botao>
+      </div>
+      {mensagem ? <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso> : null}
+    </div>
   );
 }

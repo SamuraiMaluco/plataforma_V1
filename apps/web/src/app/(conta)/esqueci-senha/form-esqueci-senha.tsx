@@ -4,6 +4,7 @@ import { errosPorCampo, esqueciSenhaSchema } from "@app/validators";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { pedirRedefinicao } from "./acoes";
 
 export function FormEsqueciSenha() {
@@ -30,8 +31,8 @@ export function FormEsqueciSenha() {
         return;
       }
       setEnviado(true);
-    } catch {
-      setErroGeral("Sem conexão com o servidor. Confira sua internet e tente de novo.");
+    } catch (falha) {
+      setErroGeral(mensagemDeErro(falha));
     } finally {
       setEnviando(false);
     }

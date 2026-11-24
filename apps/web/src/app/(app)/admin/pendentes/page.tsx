@@ -7,7 +7,7 @@ import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
 import { caminhos } from "@/lib/arvore";
 import { rotuloOrigem } from "@/lib/rotulos";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { SubabasBanco } from "../abas-admin";
 import { PreviaQuestao } from "../questoes/previa-questao";
 import { AcoesRevisao, PublicarLimpas } from "./painel-revisao";
@@ -21,7 +21,7 @@ const MAX_LISTA = 300;
 
 export default async function PaginaPendentes({ searchParams }: PageProps<"/admin/pendentes">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const busca = await searchParams;
   const disciplinaId = z.uuid().safeParse(busca.disciplina).success ? (busca.disciplina as string) : undefined;
   const q = z.uuid().safeParse(busca.q).success ? (busca.q as string) : undefined;
@@ -213,9 +213,7 @@ export default async function PaginaPendentes({ searchParams }: PageProps<"/admi
             </Cartao>
 
             <section aria-label="Como o aluno vai ver">
-              <p className="mb-2 text-[13px] font-medium uppercase tracking-[0.04em] text-secundario">
-                Como o aluno vai ver (depois de responder)
-              </p>
+              <p className="mb-2 text-[15px] font-semibold text-apoio">Como o aluno vai ver (depois de responder)</p>
               <PreviaQuestao
                 numero={atual.item.numero}
                 tipo={atual.item.tipo}

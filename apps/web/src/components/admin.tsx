@@ -2,6 +2,7 @@
 
 import { type ReactNode, useActionState, useMemo, useState, useTransition } from "react";
 import type { Resultado } from "@/lib/acao";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { Aviso } from "./ui";
 
 /**
@@ -20,8 +21,8 @@ export function useAcaoFormulario(
     let r: Resultado;
     try {
       r = await acaoDoServidor(anterior, fd);
-    } catch {
-      r = { ok: false, mensagem: "Sem conexão com o servidor. Tente de novo.", valores: lerValores(fd) };
+    } catch (falha) {
+      r = { ok: false, mensagem: mensagemDeErro(falha), valores: lerValores(fd) };
     }
     if (r.ok) aoDarCerto?.();
     return r;
@@ -90,8 +91,8 @@ export function BotaoApagar({
       try {
         const r = await acao(id);
         if (!r.ok) setErro(r.mensagem ?? "Não foi possível apagar.");
-      } catch {
-        setErro("Sem conexão com o servidor. Tente de novo.");
+      } catch (falha) {
+        setErro(mensagemDeErro(falha));
       }
     });
   }

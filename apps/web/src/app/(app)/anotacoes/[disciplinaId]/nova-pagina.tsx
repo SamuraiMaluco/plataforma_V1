@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { criarNota } from "../acoes";
 
 /** Cria uma anotação (no assunto dado, ou solta) e abre no editor. */
@@ -30,8 +31,8 @@ export function NovaPagina({
           return;
         }
         router.push(`/anotacoes/${disciplinaId}?nota=${r.id}`);
-      } catch {
-        setErro("Sem conexão. Tente de novo.");
+      } catch (falha) {
+        setErro(mensagemDeErro(falha));
       }
     });
   }

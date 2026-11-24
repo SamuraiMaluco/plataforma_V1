@@ -5,14 +5,14 @@ import { z } from "zod";
 import { CabecalhoSecao } from "@/components/admin";
 import { Cartao } from "@/components/ui";
 import { montarArvore } from "@/lib/arvore";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { ArvoreAssuntos } from "./arvore-assuntos";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
 
 export async function generateMetadata({ params }: PageProps<"/admin/disciplinas/[id]">) {
-  await exigirAdmin();
+  await exigirEquipe();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return { title: "Disciplina" };
   const d = await prisma.disciplina.findUnique({ where: { id }, select: { nome: true } });
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/admin/disciplinas
 
 export default async function PaginaDisciplina({ params }: PageProps<"/admin/disciplinas/[id]">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const { id } = await params;
   // Id que não é UUID viraria erro 500 no Postgres: tratamos como 404.
   if (!z.uuid().safeParse(id).success) notFound();

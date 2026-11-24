@@ -1,8 +1,11 @@
 import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import { Cartao } from "@/components/ui";
+import { urlFoto } from "@/lib/autoria";
 import { googleLigado } from "@/lib/google";
+import { ehEquipe } from "@/lib/papeis";
 import { exigirUsuario, idDaSessaoAtual } from "@/lib/sessao";
+import { FotoEquipe } from "../admin/professores/controles";
 import {
   FormEmail,
   FormNome,
@@ -43,7 +46,7 @@ export default async function MinhaConta({ searchParams }: PageProps<"/conta">) 
   const [conta, sessoes, atual, contas] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: usuario.id },
-      select: { name: true, email: true, createdAt: true },
+      select: { name: true, email: true, createdAt: true, fotoChave: true },
     }),
     // Só as que ainda valem (nem vencidas, nem além do teto de 90 dias).
     prisma.session.findMany({
@@ -93,6 +96,15 @@ export default async function MinhaConta({ searchParams }: PageProps<"/conta">) 
         <Secao titulo="Seus dados">
           <FormNome nomeAtual={conta.name} />
         </Secao>
+
+        {ehEquipe(usuario.papel) ? (
+          <Secao titulo="Foto de professor">
+            <p className="mb-4 text-secundario">
+              Aparece para os alunos ao lado do seu nome nos cursos, aulas e simulados que você criou.
+            </p>
+            <FotoEquipe usuarioId={usuario.id} nome={conta.name} foto={urlFoto(usuario.id, conta.fotoChave)} proprio />
+          </Secao>
+        ) : null}
 
         <Secao titulo="E-mail de acesso">
           <p className="mb-4">

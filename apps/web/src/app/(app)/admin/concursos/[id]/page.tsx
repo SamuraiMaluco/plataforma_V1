@@ -7,7 +7,9 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 import { BotaoApagar, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
-import { exigirAdmin } from "@/lib/sessao";
+import { autoresDaEquipe } from "@/lib/compilados";
+import { exigirEquipe } from "@/lib/sessao";
+import { SeletorAutor } from "../../autoria/seletor";
 import { apagarConcurso } from "../acoes";
 import { FormConcurso } from "../form-concurso";
 import { FormSimulado } from "../form-simulado";
@@ -31,6 +33,7 @@ async function buscar(id: string) {
       status: true,
       precoCentavos: true,
       acessoMeses: true,
+      autorId: true,
       disciplinas: {
         orderBy: { ordem: "asc" },
         select: { disciplinaId: true, disciplina: { select: { nome: true } } },
@@ -57,6 +60,7 @@ async function buscar(id: string) {
               disciplinaId: true,
               assuntoId: true,
               duracaoMinutos: true,
+              autorId: true,
               descricao: true,
               materialNome: true,
               materialBytes: true,
@@ -81,7 +85,7 @@ async function buscar(id: string) {
 }
 
 export async function generateMetadata({ params }: PageProps<"/admin/concursos/[id]">) {
-  await exigirAdmin();
+  await exigirEquipe();
   const c = await buscar((await params).id);
   return { title: c?.nome ?? "Curso" };
 }
@@ -90,12 +94,14 @@ type Item = { tipo: "ok" | "pendencia" | "aviso"; texto: ReactNode };
 
 export default async function EditorCurso({ params }: PageProps<"/admin/concursos/[id]">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  const usuario = await exigirEquipe();
+  const admin = usuario.papel === "ADMIN";
   const { id } = await params;
-  const [c, disciplinas, assuntos] = await Promise.all([
+  const [c, disciplinas, assuntos, autores] = await Promise.all([
     buscar(id),
     prisma.disciplina.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.assunto.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true, disciplinaId: true } }),
+    autoresDaEquipe(),
   ]);
   if (!c) notFound();
 
@@ -110,6 +116,7 @@ export default async function EditorCurso({ params }: PageProps<"/admin/concurso
     descricao: a.descricao,
     material: a.materialNome ? { nome: a.materialNome, bytes: a.materialBytes ?? 0 } : null,
     outrosCursos: a._count.cursos - 1,
+    autorId: a.autorId,
   });
   const modulos: ModuloDoEditor[] = c.modulos.map((m) => ({
     id: m.id,
@@ -212,9 +219,16 @@ export default async function EditorCurso({ params }: PageProps<"/admin/concurso
                 ? "Fora do catálogo (sem preço)."
                 : `${formatarPreco(c.precoCentavos)} · ${rotuloAcesso(c.acessoMeses)}`}
               {" · "}
-              <Link href={`/admin/financeiro/pedidos?curso=${c.id}&status=PAGO`} className="font-medium text-foco">
-                {c._count.matriculas} {c._count.matriculas === 1 ? "aluno" : "alunos"}
-              </Link>
+              {admin ? (
+                <Link href={`/admin/financeiro/pedidos?curso=${c.id}&status=PAGO`} className="font-medium text-foco">
+                  {c._count.matriculas} {c._count.matriculas === 1 ? "aluno" : "alunos"}
+                </Link>
+              ) : (
+                `${c._count.matriculas} ${c._count.matriculas === 1 ? "aluno" : "alunos"}`
+              )}
+            </p>
+            <p className="mt-1.5">
+              <SeletorAutor tipo="CURSO" id={c.id} autorId={c.autorId} autores={autores} podeTrocar={admin} />
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-2">
@@ -235,12 +249,12 @@ export default async function EditorCurso({ params }: PageProps<"/admin/concurso
               <li key={e.ancora}>
                 <a
                   href={`#${e.ancora}`}
-                  className="flex h-full items-center gap-3 rounded-xl border border-borda bg-cartao px-3 py-2.5 hover:border-foco/40"
+                  className="flex h-full items-center gap-3 rounded-2xl bg-cartao px-3.5 py-3 transition-colors hover:bg-[#f7f9fc]"
                 >
                   <span
                     aria-hidden="true"
-                    className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                      e.feita ? "bg-acerto text-white" : "bg-trilho text-secundario"
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+                      e.feita ? "bg-foco text-white" : "border-[1.5px] border-dashed border-[#9aa6bf] text-apoio"
                     }`}
                   >
                     {e.feita ? "✓" : i + 1}
@@ -300,6 +314,8 @@ export default async function EditorCurso({ params }: PageProps<"/admin/concurso
             assuntos: (assuntosPor.get(d.id) ?? []).map(({ id, nome }) => ({ id, nome })),
           }))}
           materiaPadrao={c.disciplinas[0]?.disciplinaId ?? null}
+          autores={autores}
+          admin={admin}
         />
       </Secao>
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { type Prisma, prisma } from "@app/db";
 import { cache } from "react";
+import { ehEquipe } from "./papeis";
 
 // O que o aluno comprou e pode ver. ÚNICO lugar que decide acesso a conteúdo
 // pago (questões, simulados, aulas, materiais): as telas filtram com isto e as
@@ -18,7 +19,8 @@ export type Acesso = {
 
 /** Uma leitura por requisição, mesmo que várias partes da tela peçam. */
 export const acessoDoAluno = cache(async (usuarioId: string, papel: string): Promise<Acesso> => {
-  const admin = papel === "ADMIN";
+  // Equipe (admin e professor) vê todo o conteúdo: é quem produz e confere.
+  const admin = ehEquipe(papel);
   const matriculas = await prisma.matricula.findMany({
     where: {
       usuarioId,

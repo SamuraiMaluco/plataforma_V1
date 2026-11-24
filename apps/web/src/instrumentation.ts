@@ -33,6 +33,11 @@ export function register() {
   if ((process.env.MP_CLIENT_ID || process.env.MP_ACCESS_TOKEN) && !process.env.MP_WEBHOOK_SECRET) {
     faltando.push("MP_WEBHOOK_SECRET (chave secreta dos avisos do Mercado Pago)");
   }
+  // Pagamento on-line sem a conferência de hora em hora: pedido pago cuja
+  // notificação se perdeu ficaria pendente para sempre.
+  if ((process.env.MP_CLIENT_ID || process.env.MP_ACCESS_TOKEN) && (process.env.TAREFAS_SEGREDO ?? "").length < 32) {
+    faltando.push("TAREFAS_SEGREDO (32+ caracteres; usado pelo agendador que confere os pagamentos)");
+  }
   if (process.env.MP_ACCESS_TOKEN?.startsWith("TEST-")) {
     faltando.push("MP_ACCESS_TOKEN de teste (TEST-...) em produção: use a credencial de produção");
   }

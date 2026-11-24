@@ -5,9 +5,12 @@ import Link from "next/link";
 import { z } from "zod";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
+import { autoresDaEquipe, compiladosDosItens, compiladosDoTipo, filtrosComuns } from "@/lib/compilados";
 import { rotuloOrigem } from "@/lib/rotulos";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { SubabasBanco } from "../abas-admin";
+import { BarraCompilados, BotaoCompilado } from "../compilados/componentes";
+import { FiltrosAutorOrdem } from "../compilados/filtros";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
@@ -31,7 +34,7 @@ const tomDoStatus = { RASCUNHO: "neutro", PUBLICADA: "acerto", ANULADA: "erro", 
 
 export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin/questoes">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const brutos = await searchParams;
   const f = filtrosSchema.parse({
     status: brutos.status,
@@ -39,6 +42,11 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
     concurso: brutos.concurso,
     busca: brutos.busca || undefined,
     pagina: brutos.pagina ?? 1,
+  });
+  const fc = filtrosComuns.parse({
+    compilado: brutos.compilado,
+    autor: brutos.autor || undefined,
+    ordem: brutos.ordem,
   });
 
   // Concurso filtra pelas disciplinas do edital dele.
@@ -49,6 +57,9 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
     : null;
 
   const onde: Prisma.QuestaoWhereInput = {
+    ...(fc.compilado ? { compilados: { some: { compiladoId: fc.compilado } } } : {}),
+    // Questão não tem autoria para o aluno; aqui o filtro é por quem cadastrou.
+    ...(fc.autor ? { criadoPorId: fc.autor } : {}),
     ...(f.status === "FORA"
       ? { status: { in: ["ANULADA" as const, "DESATUALIZADA" as const] } }
       : f.status
@@ -68,10 +79,10 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
       : {}),
   };
 
-  const [questoes, total, disciplinas, concursos, porStatus] = await Promise.all([
+  const [questoes, total, disciplinas, concursos, porStatus, compilados, autores] = await Promise.all([
     prisma.questao.findMany({
       where: onde,
-      orderBy: { numero: "desc" },
+      orderBy: { numero: fc.ordem === "antigas" ? "asc" : "desc" },
       skip: (f.pagina - 1) * POR_PAGINA,
       take: POR_PAGINA,
       select: {
@@ -89,7 +100,13 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
     prisma.disciplina.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.concurso.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.questao.groupBy({ by: ["status"], _count: { _all: true } }),
+    compiladosDoTipo("QUESTOES"),
+    autoresDaEquipe(),
   ]);
+  const marcados = await compiladosDosItens(
+    "QUESTOES",
+    questoes.map((q) => q.id),
+  );
   const contar = (...s: string[]) =>
     porStatus.filter((g) => s.includes(g.status)).reduce((t, g) => t + g._count._all, 0);
   // Abas por situação: o que o aluno vê, o que espera revisão e o que saiu do ar.
@@ -100,7 +117,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
     { rotulo: "Fora do ar", status: "FORA", n: contar("ANULADA", "DESATUALIZADA") },
   ] as const;
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-  const temFiltro = Boolean(f.status || f.disciplina || f.concurso || f.busca);
+  const temFiltro = Boolean(f.status || f.disciplina || f.concurso || f.busca || fc.autor || fc.compilado);
 
   const linkPagina = (pagina: number) => {
     const p = new URLSearchParams();
@@ -108,6 +125,9 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
     if (f.disciplina) p.set("disciplina", f.disciplina);
     if (f.concurso) p.set("concurso", f.concurso);
     if (f.busca) p.set("busca", f.busca);
+    if (fc.compilado) p.set("compilado", fc.compilado);
+    if (fc.autor) p.set("autor", fc.autor);
+    if (fc.ordem !== "recentes") p.set("ordem", fc.ordem);
     p.set("pagina", String(pagina));
     return `/admin/questoes?${p.toString()}` as const;
   };
@@ -142,6 +162,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
           const p = new URLSearchParams();
           if (a.status) p.set("status", a.status);
           if (f.disciplina) p.set("disciplina", f.disciplina);
+          if (fc.compilado) p.set("compilado", fc.compilado);
           return (
             <Link
               key={a.rotulo}
@@ -219,6 +240,14 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
               ))}
             </select>
           </label>
+          <FiltrosAutorOrdem
+            autores={autores}
+            autor={fc.autor}
+            ordem={fc.ordem}
+            compilado={fc.compilado}
+            rotuloAutor="Cadastrada por"
+            semTitulo
+          />
           <button
             type="submit"
             className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
@@ -237,15 +266,34 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
       </search>
 
       <Cartao>
+        <BarraCompilados
+          tipo="QUESTOES"
+          base="/admin/questoes"
+          compilados={compilados}
+          ativo={fc.compilado}
+          manter={{ status: f.status, disciplina: f.disciplina, concurso: f.concurso, busca: f.busca, autor: fc.autor }}
+        />
         {questoes.length === 0 ? (
-          <EstadoVazio titulo={temFiltro ? "Nenhuma questão com estes filtros" : "Nenhuma questão ainda"}>
-            {temFiltro ? "Tente outros filtros." : "Crie a primeira pelo botão Nova questão."}
+          <EstadoVazio
+            titulo={
+              fc.compilado
+                ? "Compilado vazio"
+                : temFiltro
+                  ? "Nenhuma questão com estes filtros"
+                  : "Nenhuma questão ainda"
+            }
+          >
+            {fc.compilado
+              ? "Volte para todas as questões e use “+ Compilado” nas que quiser juntar aqui."
+              : temFiltro
+                ? "Tente outros filtros."
+                : "Crie a primeira pelo botão Nova questão."}
           </EstadoVazio>
         ) : (
           <ul className="divide-y divide-borda">
             {questoes.map((q) => (
-              <li key={q.id}>
-                <Link href={`/admin/questoes/${q.id}`} className="block px-5 py-4 hover:bg-superficie sm:px-6">
+              <li key={q.id} className="flex items-start gap-2 pr-3 hover:bg-superficie sm:pr-4">
+                <Link href={`/admin/questoes/${q.id}`} className="block min-w-0 flex-1 py-4 pl-5 sm:pl-6">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-secundario">
                     <span className="font-semibold text-tinta">Q {q.numero}</span>
                     <Selo tom={tomDoStatus[q.status]}>{ROTULO_STATUS[q.status]}</Selo>
@@ -260,6 +308,15 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
                   </div>
                   <p className="mt-1.5 line-clamp-2 font-serif text-[15px] leading-relaxed">{q.enunciado}</p>
                 </Link>
+                <div className="pt-3">
+                  <BotaoCompilado
+                    tipo="QUESTOES"
+                    itemId={q.id}
+                    itemTitulo={`Q ${q.numero}`}
+                    compilados={compilados}
+                    marcados={marcados[q.id] ?? []}
+                  />
+                </div>
               </li>
             ))}
           </ul>

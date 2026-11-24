@@ -3,10 +3,13 @@
 import { type EstruturaCurso, idDoYoutube, situacaoDaAula } from "@app/validators";
 import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState, useTransition } from "react";
 import { erroDe, useAcaoFormulario, valorDe } from "@/components/admin";
-import { AreaTexto, Aviso, Botao, Campo, Seletor, Selo } from "@/components/ui";
+import { Bolinha } from "@/components/bolinha";
+import { AreaTexto, Aviso, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import type { Resultado } from "@/lib/acao";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { MaterialAula } from "../../aulas/material";
+import { SeletorAutor } from "../../autoria/seletor";
 import {
   adicionarAulaExistente,
   apagarModulo,
@@ -38,6 +41,7 @@ export type AulaDoEditor = {
   material: { nome: string; bytes: number } | null;
   /** Em quantos OUTROS cursos a mesma aula está. */
   outrosCursos: number;
+  autorId: string | null;
 };
 export type ModuloDoEditor = {
   id: string;
@@ -62,6 +66,8 @@ export function EditorConteudo({
   soltas,
   disciplinas,
   materiaPadrao,
+  autores,
+  admin,
 }: {
   concursoId: string;
   modulos: ModuloDoEditor[];
@@ -69,6 +75,8 @@ export function EditorConteudo({
   soltas: AulaDoEditor[];
   disciplinas: Disciplina[];
   materiaPadrao: string | null;
+  autores: { id: string; nome: string }[];
+  admin: boolean;
 }) {
   const [local, setLocal] = useState<EstruturaCurso | null>(null);
   const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
@@ -113,8 +121,8 @@ export function EditorConteudo({
         if (!r.ok) setMensagem({ tipo: "erro", texto: r.mensagem ?? "Não foi possível concluir." });
         else if (r.mensagem) setMensagem({ tipo: "sucesso", texto: r.mensagem });
         depois?.(r);
-      } catch {
-        setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+      } catch (falha) {
+        setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
       }
     });
   }
@@ -317,9 +325,7 @@ export function EditorConteudo({
                       </span>
                     </button>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-secundario">
-                        Módulo {mi + 1}
-                      </p>
+                      <p className="text-[15px] font-semibold text-apoio">Módulo {mi + 1}</p>
                       <TituloEditavel
                         valor={m.titulo}
                         rotulo={`Nome do módulo ${mi + 1}`}
@@ -533,6 +539,8 @@ export function EditorConteudo({
             aula={aulaDoPainel}
             recemCriada={painel.recemCriada ?? false}
             disciplinas={disciplinas}
+            autores={autores}
+            admin={admin}
             materiaPadrao={moduloDoPainel.aulas.at(-1)?.disciplinaId ?? materiaPadrao}
             aoCriar={(aulaId) =>
               setPainel({ tipo: "aula", moduloId: moduloDoPainel.id, aulaId, recemCriada: true, n: 0 })
@@ -550,11 +558,19 @@ export function EditorConteudo({
 
 function SeloAula({ aula }: { aula: AulaDoEditor }) {
   const s = situacaoDaAula(aula);
+  // Bolinha do cartão-resposta: cheia = pronta; meia ocre = incompleta (rascunho).
   return s.pronta ? (
-    <Selo tom="acerto">✓ Pronta</Selo>
+    <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-tinta">
+      <Bolinha estado="cheia" tamanho={14} />
+      Pronta
+    </span>
   ) : (
-    <span title={s.falta ?? undefined}>
-      <Selo>Incompleta{s.falta === "falta o vídeo" ? " · sem vídeo" : ""}</Selo>
+    <span
+      title={s.falta ?? undefined}
+      className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-rascunho"
+    >
+      <Bolinha estado="rascunho" tamanho={14} />
+      Incompleta{s.falta === "falta o vídeo" ? ", sem vídeo" : ""}
     </span>
   );
 }
@@ -833,8 +849,8 @@ function NovoModulo({
             const r = await criarModulo(concursoId, titulo);
             if (r.ok) setTitulo("");
             else setErro((!r.ok && (r.erros?.titulo ?? r.mensagem)) || "Não foi possível criar.");
-          } catch {
-            setErro("Sem conexão com o servidor. Tente de novo.");
+          } catch (falha) {
+            setErro(mensagemDeErro(falha));
           }
         });
       }}
@@ -916,6 +932,8 @@ function ConteudoPainelAula({
   aula,
   recemCriada,
   disciplinas,
+  autores,
+  admin,
   materiaPadrao,
   aoCriar,
   aoNovaAula,
@@ -926,6 +944,8 @@ function ConteudoPainelAula({
   aula?: AulaDoEditor;
   recemCriada: boolean;
   disciplinas: Disciplina[];
+  autores: { id: string; nome: string }[];
+  admin: boolean;
   materiaPadrao: string | null;
   aoCriar: (aulaId: string) => void;
   aoNovaAula: () => void;
@@ -951,6 +971,7 @@ function ConteudoPainelAula({
           </div>
         ) : null}
         <FormAula key={aula.aulaId} concursoId={concursoId} moduloId={moduloId} aula={aula} disciplinas={disciplinas} />
+        <SeletorAutor tipo="AULA" id={aula.aulaId} autorId={aula.autorId} autores={autores} podeTrocar={admin} />
         <section aria-labelledby="pdf-aula" className="border-t border-borda pt-5">
           <h3 id="pdf-aula" className="font-semibold">
             PDF desta aula <span className="font-normal text-secundario">(opcional)</span>
@@ -1179,8 +1200,8 @@ function BancoDeAulas({ concursoId, moduloId }: { concursoId: string; moduloId: 
       iniciarBusca(async () => {
         try {
           setLista(await buscarAulasDoBanco(concursoId, termo));
-        } catch {
-          setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+        } catch (falha) {
+          setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
         }
       });
     }, 300);
@@ -1226,8 +1247,8 @@ function BancoDeAulas({ concursoId, moduloId }: { concursoId: string; moduloId: 
                       const r = await adicionarAulaExistente(concursoId, moduloId, a.id);
                       setMensagem({ tipo: r.ok ? "sucesso" : "erro", texto: r.mensagem ?? "Pronto." });
                       if (r.ok) setLista((l) => l?.filter((x) => x.id !== a.id) ?? null);
-                    } catch {
-                      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+                    } catch (falha) {
+                      setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
                     }
                   })
                 }

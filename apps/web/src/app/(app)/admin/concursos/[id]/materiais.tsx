@@ -6,6 +6,7 @@ import { type FormEvent, useState, useTransition } from "react";
 import { Aviso, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import type { Resultado } from "@/lib/acao";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { mudarLugarDoMaterial } from "../editor-acoes";
 import { moverMaterial, removerMaterialDoCurso } from "../materiais-acoes";
 
@@ -75,8 +76,8 @@ export function EnvioMaterial({
         router.refresh();
         aoEnviar?.();
       }
-    } catch {
-      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } catch (falha) {
+      setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
     } finally {
       setEnviando(false);
     }
@@ -146,8 +147,8 @@ export function MateriaisCurso({
         const r = await acao();
         if (!r.ok) setMensagem({ tipo: "erro", texto: r.mensagem ?? "Não foi possível concluir." });
         else if (r.mensagem) setMensagem({ tipo: "sucesso", texto: r.mensagem });
-      } catch {
-        setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+      } catch (falha) {
+        setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
       }
     });
   }
@@ -177,9 +178,7 @@ export function MateriaisCurso({
         <div aria-busy={pendente}>
           {grupos.map((g) => (
             <div key={g.id ?? "curso"} className="border-b border-borda last:border-b-0">
-              <h3 className="bg-superficie px-5 py-2 text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario sm:px-6">
-                {g.titulo}
-              </h3>
+              <h3 className="bg-superficie px-5 py-2 text-[15px] font-semibold text-apoio sm:px-6">{g.titulo}</h3>
               <ol className="divide-y divide-borda">
                 {g.itens.map((m, i) => (
                   <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 sm:px-6">

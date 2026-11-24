@@ -2,7 +2,7 @@ import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cartao } from "@/components/ui";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: "Administração" };
 
 export default async function VisaoGeral() {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  const usuario = await exigirEquipe();
+  const admin = usuario.papel === "ADMIN";
   const [porStatus, disciplinas, assuntos, concursos, simulados, simuladosPublicados, aguardando, alunos] =
     await Promise.all([
       prisma.questao.groupBy({ by: ["status"], _count: { _all: true } }),
@@ -29,11 +30,16 @@ export default async function VisaoGeral() {
   const numeros = [
     { rotulo: "Questões publicadas", valor: contar("PUBLICADA"), apoio: `${contar("RASCUNHO")} pendentes de revisão` },
     { rotulo: "Cursos", valor: concursos, apoio: `${simulados} simulados, ${simuladosPublicados} publicados` },
-    {
-      rotulo: "Matrículas ativas",
-      valor: alunos,
-      apoio: `${aguardando} ${aguardando === 1 ? "pedido aguardando" : "pedidos aguardando"} pagamento`,
-    },
+    // Números de venda são do admin; o professor vê só o conteúdo.
+    ...(admin
+      ? [
+          {
+            rotulo: "Matrículas ativas",
+            valor: alunos,
+            apoio: `${aguardando} ${aguardando === 1 ? "pedido aguardando" : "pedidos aguardando"} pagamento`,
+          },
+        ]
+      : []),
     { rotulo: "Disciplinas", valor: disciplinas, apoio: `${assuntos} assuntos` },
   ];
 
@@ -44,7 +50,7 @@ export default async function VisaoGeral() {
           <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em]">Visão geral</h1>
           <p className="mt-1 text-secundario">
             {total === 0 ? "Nenhuma questão cadastrada ainda." : `${total} questões no total.`}
-            {aguardando > 0 ? (
+            {admin && aguardando > 0 ? (
               <>
                 {" "}
                 <Link href="/admin/financeiro/pedidos" className="font-semibold text-foco">

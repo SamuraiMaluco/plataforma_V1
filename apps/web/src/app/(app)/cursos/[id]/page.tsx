@@ -2,10 +2,13 @@ import { prisma } from "@app/db";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { Autoria } from "@/components/autoria";
 import { ListaAnotacoes } from "@/components/lista-anotacoes";
+import { SetaVoltar } from "@/components/seta-voltar";
 import { Cartao } from "@/components/ui";
 import { acessoDoAluno, podeVerCurso, podeVerDisciplina } from "@/lib/acesso";
 import { anotacoesDoAluno } from "@/lib/anotacoes";
+import { autorDe, SELECT_AUTOR } from "@/lib/autoria";
 import { assistidasDoAluno, aulasPorModulo, cursoParaPrevia, cursoPublicado, miniatura, progresso } from "@/lib/cursos";
 import { exigirUsuario } from "@/lib/sessao";
 
@@ -25,6 +28,7 @@ async function buscar(id: string) {
       descricao: true,
       status: true,
       precoCentavos: true,
+      autor: SELECT_AUTOR,
       disciplinas: { orderBy: { ordem: "asc" }, select: { disciplina: { select: { id: true, nome: true } } } },
       materiais: {
         orderBy: { ordem: "asc" },
@@ -131,10 +135,15 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/cursos" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Cursos
+        <Link
+          href="/cursos"
+          className="inline-flex items-center gap-1 text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          <SetaVoltar />
+          Cursos
         </Link>
         <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em]">{c.nome}</h1>
+        <Autoria autor={autorDe(c.autor)} className="mt-2" />
         <p className="mt-1 text-secundario">
           {matricula?.expiraEm
             ? `Acesso até ${dia.format(matricula.expiraEm)}`
@@ -145,7 +154,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
             <>
               {" · "}
               <Link href={`/cursos/${c.id}/aulas/${p.proxima.id}`} className="font-semibold text-foco">
-                {p.feitas === 0 ? "Começar pela primeira aula" : "Continuar de onde parei"} →
+                {p.feitas === 0 ? "Começar pela primeira aula" : "Continuar de onde parei"}
               </Link>
             </>
           ) : null}
@@ -185,7 +194,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
           <div className="mt-3 flex flex-col gap-4">
             {gruposAulas.map((g) => (
               <div key={g.id}>
-                <h3 className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">{g.titulo}</h3>
+                <h3 className="text-[15px] font-semibold text-apoio">{g.titulo}</h3>
                 <Cartao className="mt-2">
                   <ol className="divide-y divide-borda">
                     {g.aulas.map((a) => {
@@ -238,9 +247,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
           <Cartao className="mt-3">
             {gruposMateriais.map((g) => (
               <div key={g.id} className="border-b border-borda last:border-b-0">
-                <h3 className="bg-superficie px-5 py-2 text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario sm:px-6">
-                  {g.titulo}
-                </h3>
+                <h3 className="bg-superficie px-5 py-2 text-[15px] font-semibold text-apoio sm:px-6">{g.titulo}</h3>
                 <ul className="divide-y divide-borda">
                   {g.itens.map((m) => (
                     <li key={m.id}>
@@ -280,7 +287,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
                         {s.tempoMinutos ? ` · ${s.tempoMinutos} min` : " · sem limite de tempo"}
                       </span>
                     </span>
-                    <span className="text-sm font-semibold text-foco">Abrir →</span>
+                    <span className="text-sm font-semibold text-foco">Abrir</span>
                   </Link>
                 </li>
               ))}
@@ -324,7 +331,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
                           <span className="block h-full rounded-full bg-foco" style={{ width: `${pct}%` }} />
                         </span>
                       </span>
-                      <span className="text-sm font-semibold text-foco">Praticar →</span>
+                      <span className="text-sm font-semibold text-foco">Praticar</span>
                     </Link>
                   </li>
                 );
@@ -333,7 +340,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
           </Cartao>
           <p className="mt-2 text-sm">
             <Link href={`/questoes?concurso=${c.id}`} className="font-medium text-foco">
-              Praticar todas as matérias do curso →
+              Praticar todas as matérias do curso
             </Link>
           </p>
         </section>
@@ -357,7 +364,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
               .filter((g) => g.notas.length > 0)
               .map((g) => (
                 <div key={g.id}>
-                  <h3 className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">{g.nome}</h3>
+                  <h3 className="text-[15px] font-semibold text-apoio">{g.nome}</h3>
                   <Cartao className="mt-2">
                     <ListaAnotacoes
                       notas={g.notas}

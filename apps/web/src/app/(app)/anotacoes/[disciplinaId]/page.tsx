@@ -3,6 +3,7 @@ import { LIMITE_CARACTERES_NOTA } from "@app/validators";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { SetaVoltar } from "@/components/seta-voltar";
 import { Cartao } from "@/components/ui";
 import { acessoDoAluno, podeVerDisciplina } from "@/lib/acesso";
 import { achatar, montarArvore } from "@/lib/arvore";
@@ -86,8 +87,12 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/anotacoes" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Anotações
+        <Link
+          href="/anotacoes"
+          className="inline-flex items-center gap-1 text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          <SetaVoltar />
+          Anotações
         </Link>
         <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em]">{disciplina.nome}</h1>
       </div>
@@ -99,7 +104,7 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
             {notas.length === 0 ? <p className="px-2 text-sm text-secundario">Nenhuma anotação ainda.</p> : null}
             {comPaginas.map((a) => (
               <div key={a.id}>
-                <p className="px-2 text-[12px] font-semibold uppercase tracking-[0.04em] text-secundario">{a.nome}</p>
+                <p className="px-2 text-[15px] font-semibold text-apoio">{a.nome}</p>
                 <ul className="mt-1">
                   {(porAssunto.get(a.id) ?? []).map((n) => (
                     <ItemNota key={n.id} n={n} />
@@ -109,9 +114,7 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
             ))}
             {soltas.length > 0 ? (
               <div>
-                <p className="px-2 text-[12px] font-semibold uppercase tracking-[0.04em] text-secundario">
-                  Sem assunto
-                </p>
+                <p className="px-2 text-[15px] font-semibold text-apoio">Sem assunto</p>
                 <ul className="mt-1">
                   {soltas.map((n) => (
                     <ItemNota key={n.id} n={n} />

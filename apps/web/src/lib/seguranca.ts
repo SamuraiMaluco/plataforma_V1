@@ -41,6 +41,8 @@ export const REGRAS = {
   PAGAMENTO: { ip: { max: 60, janelaMs: 15 * MIN }, conta: { max: 30, janelaMs: 15 * MIN } },
   // Conectar a conta do Mercado Pago (confere a senha do admin).
   CONECTAR_PAGAMENTO: { ip: { max: 10, janelaMs: HORA }, conta: { max: 5, janelaMs: HORA } },
+  // Aceitar convite de professor (tentar tokens / criar conta pelo link).
+  CONVITE: { ip: { max: 20, janelaMs: 15 * MIN } },
 } satisfies Record<string, Regra>;
 
 export type NomeRegra = keyof typeof REGRAS;

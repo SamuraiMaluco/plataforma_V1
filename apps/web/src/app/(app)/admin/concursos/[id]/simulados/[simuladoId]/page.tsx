@@ -5,10 +5,19 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Cartao, Selo } from "@/components/ui";
 import { achatar, montarArvore } from "@/lib/arvore";
+import { autoresDaEquipe, compiladosDoTipo } from "@/lib/compilados";
 import { rotuloOrigem } from "@/lib/rotulos";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
+import { SeletorAutor } from "../../../../autoria/seletor";
 import { FormSimulado } from "../../../form-simulado";
-import { AcoesSimulado, BotaoAdicionar, GerarPorRegra, ListaQuestoesSimulado, OrdenarQuestoes } from "./montador";
+import {
+  AcoesSimulado,
+  BotaoAdicionar,
+  DeCompilado,
+  GerarPorRegra,
+  ListaQuestoesSimulado,
+  OrdenarQuestoes,
+} from "./montador";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
@@ -36,6 +45,7 @@ async function buscar(concursoId: string, simuladoId: string) {
       tempoMinutos: true,
       ordemAluno: true,
       status: true,
+      autorId: true,
       concurso: {
         select: {
           id: true,
@@ -70,7 +80,7 @@ async function buscar(concursoId: string, simuladoId: string) {
 }
 
 export async function generateMetadata({ params }: PageProps<"/admin/concursos/[id]/simulados/[simuladoId]">) {
-  await exigirAdmin();
+  await exigirEquipe();
   const { id, simuladoId } = await params;
   const s = await buscar(id, simuladoId);
   return { title: s ? `${s.titulo} · ${s.concurso.nome}` : "Simulado" };
@@ -81,9 +91,13 @@ export default async function MontarSimulado({
   searchParams,
 }: PageProps<"/admin/concursos/[id]/simulados/[simuladoId]">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  const usuario = await exigirEquipe();
   const [{ id, simuladoId }, brutos] = await Promise.all([params, searchParams]);
-  const s = await buscar(id, simuladoId);
+  const [s, compilados, autores] = await Promise.all([
+    buscar(id, simuladoId),
+    compiladosDoTipo("QUESTOES"),
+    autoresDaEquipe(),
+  ]);
   if (!s) notFound();
 
   const disciplinas = s.concurso.disciplinas.map((d) => d.disciplina);
@@ -160,6 +174,15 @@ export default async function MontarSimulado({
             {s.tempoMinutos ? ` · ${s.tempoMinutos} minutos` : " · sem limite de tempo"} · ordem para o aluno:{" "}
             {ROTULO_ORDEM[s.ordemAluno].toLowerCase()}
           </p>
+          <p className="mt-1.5">
+            <SeletorAutor
+              tipo="SIMULADO"
+              id={s.id}
+              autorId={s.autorId}
+              autores={autores}
+              podeTrocar={usuario.papel === "ADMIN"}
+            />
+          </p>
         </div>
         <AcoesSimulado simuladoId={s.id} publicado={publicado} vazio={s.questoes.length === 0} />
       </div>
@@ -184,6 +207,15 @@ export default async function MontarSimulado({
         </Cartao>
 
         <div className="flex flex-col gap-6">
+          <Cartao>
+            <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
+              Trazer de um compilado
+            </h2>
+            <DeCompilado
+              simuladoId={s.id}
+              compilados={compilados.filter((c) => c.total > 0).map(({ id, titulo, total }) => ({ id, titulo, total }))}
+            />
+          </Cartao>
           <Cartao>
             <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
               Sortear por disciplina

@@ -5,14 +5,14 @@ import { alternativasParaGravar, errosPorCampo, questaoSchema } from "@app/valid
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { gravar, type Resultado } from "@/lib/acao";
-import { exigirAdminNaAcao } from "@/lib/sessao";
+import { exigirEquipeNaAcao } from "@/lib/sessao";
 
 /**
  * Cria (sem id) ou atualiza uma questão inteira: dados, alternativas e assuntos,
  * numa transação só. Ou grava tudo, ou nada.
  */
 export async function salvarQuestao(entrada: unknown, id?: string): Promise<Resultado> {
-  const admin = await exigirAdminNaAcao();
+  const admin = await exigirEquipeNaAcao();
   if (id !== undefined && !z.uuid().safeParse(id).success) return { ok: false, mensagem: "Questão inválida." };
 
   const v = questaoSchema.safeParse(entrada);
@@ -78,7 +78,7 @@ export async function salvarQuestao(entrada: unknown, id?: string): Promise<Resu
 
 /** Só rascunho pode ser apagado. Publicada vira Anulada ou Desatualizada. */
 export async function apagarQuestao(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!z.uuid().safeParse(id).success) return { ok: false, mensagem: "Questão inválida." };
   const atual = await prisma.questao.findUnique({ where: { id }, select: { status: true } });
   if (!atual) return { ok: false, mensagem: "Esta questão não existe mais." };

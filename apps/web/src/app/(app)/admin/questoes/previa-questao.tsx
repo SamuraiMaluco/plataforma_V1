@@ -62,7 +62,7 @@ export function PreviaQuestao(p: Props) {
       </ol>
 
       <div className="mt-6 rounded-[10px] border border-borda bg-superficie px-5 py-4">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">Comentário</p>
+        <p className="text-[15px] font-semibold text-apoio">Comentário</p>
         <p className="mt-2 whitespace-pre-line font-serif text-base leading-relaxed">
           {p.comentario.trim() || <span className="text-secundario">Sem comentário ainda.</span>}
         </p>

@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@app/db";
 import { cacheLife, cacheTag } from "next/cache";
+import { type Autor, autorDe, SELECT_AUTOR } from "./autoria";
 import { ETIQUETA_CATALOGO } from "./catalogo";
 
 // Catálogo de cursos à venda (igual para todos, visitante ou aluno): em cache.
@@ -18,6 +19,7 @@ export type CursoNaVitrine = {
   materiais: number;
   simulados: number;
   questoes: number;
+  autor: Autor | null;
 };
 
 export async function cursosAVenda(): Promise<CursoNaVitrine[]> {
@@ -33,6 +35,7 @@ export async function cursosAVenda(): Promise<CursoNaVitrine[]> {
       descricao: true,
       precoCentavos: true,
       acessoMeses: true,
+      autor: SELECT_AUTOR,
       disciplinas: { orderBy: { ordem: "asc" }, select: { disciplina: { select: { id: true, nome: true } } } },
       _count: {
         select: {
@@ -40,7 +43,8 @@ export async function cursosAVenda(): Promise<CursoNaVitrine[]> {
           simulados: { where: { status: "PUBLICADO", questoes: { some: {} } } },
         },
       },
-      aulas: { where: { aula: { status: "PUBLICADO" } }, select: { aula: { select: { disciplinaId: true } } } },
+      // Conta como o aluno vê: aula publicada com vídeo (os módulos organizam, a matéria não filtra).
+      aulas: { where: { aula: { status: "PUBLICADO", videoId: { not: "" } } }, select: { aulaId: true } },
     },
   });
   const disciplinaIds = [...new Set(cursos.flatMap((c) => c.disciplinas.map((d) => d.disciplina.id)))];
@@ -61,10 +65,11 @@ export async function cursosAVenda(): Promise<CursoNaVitrine[]> {
       precoCentavos: c.precoCentavos ?? 0,
       acessoMeses: c.acessoMeses,
       materias: c.disciplinas.map((d) => d.disciplina.nome),
-      aulas: c.aulas.filter((a) => ids.has(a.aula.disciplinaId)).length,
+      aulas: c.aulas.length,
       materiais: c._count.materiais,
       simulados: c._count.simulados,
       questoes: [...ids].reduce((t, id) => t + (questoesDe.get(id) ?? 0), 0),
+      autor: autorDe(c.autor),
     };
   });
 }

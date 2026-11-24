@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { BotaoApagar } from "@/components/admin";
 import { Aviso, Cartao, Selo } from "@/components/ui";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { carregarOpcoes } from "../../questoes/opcoes";
 import { apagarAula } from "../acoes";
 import { FormAula } from "../form-aula";
@@ -35,14 +35,14 @@ async function buscar(id: string) {
 }
 
 export async function generateMetadata({ params }: PageProps<"/admin/aulas/[id]">) {
-  await exigirAdmin();
+  await exigirEquipe();
   const a = await buscar((await params).id);
   return { title: a?.titulo ?? "Aula" };
 }
 
 export default async function PaginaAula({ params, searchParams }: PageProps<"/admin/aulas/[id]">) {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const [{ id }, busca] = await Promise.all([params, searchParams]);
   const [a, opcoes] = await Promise.all([buscar(id), carregarOpcoes()]);
   if (!a) notFound();

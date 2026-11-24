@@ -1,7 +1,14 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { CLIENT_ID_MP, CLIENT_SECRET_MP, SEGREDO_MP, TOKEN_MP, URL_MP } from "./e2e/mercadopago-simulado";
+import {
+  CLIENT_ID_MP,
+  CLIENT_SECRET_MP,
+  SEGREDO_MP,
+  SEGREDO_TAREFAS,
+  TOKEN_MP,
+  URL_MP,
+} from "./e2e/mercadopago-simulado";
 
 // Os testes de admin promovem um usuário direto no banco: precisam da DATABASE_URL.
 const envDaRaiz = path.join(__dirname, "..", "..", ".env");
@@ -40,6 +47,7 @@ export default defineConfig({
       MP_AUTH_URL: URL_MP,
       MP_CLIENT_ID: CLIENT_ID_MP,
       MP_CLIENT_SECRET: CLIENT_SECRET_MP,
+      TAREFAS_SEGREDO: SEGREDO_TAREFAS,
     },
   },
 });

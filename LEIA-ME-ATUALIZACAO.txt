@@ -1,0 +1,13 @@
+Atualização: fase 1 da auditoria (55 arquivos). Base: a atualização de professores.
+
+1) Feche o "pnpm dev" (Ctrl + C).
+2) Na pasta do projeto plataforma_V1 (confira o caminho antes!):
+   cd "C:\Users\thiag\Desktop\meus-projetos\plataforma_V1"
+   Expand-Archive -Force "$HOME\Downloads\plataforma-fase1.zip" .
+   Remove-Item LEIA-ME-ATUALIZACAO.txt
+3) pnpm install; pnpm lint; pnpm typecheck; pnpm test
+4) pnpm dev
+5) git add -A; git commit -m "Fase 1: reconciliação, erros honestos, páginas em português"; git push
+
+Sem migração de banco nesta atualização. Nenhum arquivo para apagar.
+Variável nova (só em produção com Mercado Pago): TAREFAS_SEGREDO (veja docs/mercado-pago.md).

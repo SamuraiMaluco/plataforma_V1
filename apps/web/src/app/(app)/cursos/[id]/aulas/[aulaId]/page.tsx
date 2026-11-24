@@ -3,9 +3,12 @@ import { LIMITE_CARACTERES_NOTA } from "@app/validators";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { Autoria } from "@/components/autoria";
+import { SetaVoltar } from "@/components/seta-voltar";
 import { Cartao } from "@/components/ui";
 import { acessoDoAluno, podeVerCurso } from "@/lib/acesso";
 import { achatar, montarArvore } from "@/lib/arvore";
+import { autorDe, SELECT_AUTOR } from "@/lib/autoria";
 import { assuntosDaDisciplina } from "@/lib/catalogo";
 import { cursoParaPrevia, cursoPublicado } from "@/lib/cursos";
 import { exigirUsuario } from "@/lib/sessao";
@@ -56,7 +59,7 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
     // Descrição e material vêm frescos (o PDF pode ter acabado de ser trocado).
     prisma.aula.findFirst({
       where: { id: aula.id, status: "PUBLICADO" },
-      select: { descricao: true, materialNome: true, materialBytes: true },
+      select: { descricao: true, materialNome: true, materialBytes: true, autor: SELECT_AUTOR },
     }),
     prisma.aulaAssistida.findUnique({
       where: { usuarioId_aulaId: { usuarioId: usuario.id, aulaId: aula.id } },
@@ -94,13 +97,18 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <Link href={`/cursos/${curso.id}`} className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← {curso.nome}
+        <Link
+          href={`/cursos/${curso.id}`}
+          className="inline-flex items-center gap-1 text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          <SetaVoltar />
+          {curso.nome}
         </Link>
         <p className="mt-2 text-[13px] text-secundario">
           {[aula.disciplina, aula.assunto, `Aula ${indice + 1} de ${curso.aulas.length}`].filter(Boolean).join(" · ")}
         </p>
         <h1 className="mt-0.5 text-[28px] font-semibold leading-tight tracking-[-0.025em]">{aula.titulo}</h1>
+        <Autoria autor={autorDe(detalhe.autor)} className="mt-2" />
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
@@ -121,13 +129,13 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
               href={`/questoes?${praticar.toString()}`}
               className="inline-flex min-h-11 items-center px-2 font-semibold text-foco hover:text-foco-escuro"
             >
-              Praticar questões {aula.assunto ? `de ${aula.assunto}` : `de ${aula.disciplina}`} →
+              Praticar questões {aula.assunto ? `de ${aula.assunto}` : `de ${aula.disciplina}`}
             </Link>
           </div>
 
           {detalhe.descricao ? (
             <Cartao className="px-5 py-4">
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">Sobre esta aula</h2>
+              <h2 className="text-[15px] font-semibold text-apoio">Sobre esta aula</h2>
               <p className="mt-1.5 whitespace-pre-line">{detalhe.descricao}</p>
             </Cartao>
           ) : null}
@@ -136,9 +144,10 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
             {anterior ? (
               <Link
                 href={`/cursos/${curso.id}/aulas/${anterior.id}`}
-                className="font-medium text-foco hover:text-foco-escuro"
+                className="inline-flex items-center gap-1 font-medium text-foco hover:text-foco-escuro"
               >
-                ← {anterior.titulo}
+                <SetaVoltar />
+                {anterior.titulo}
               </Link>
             ) : (
               <span />
@@ -148,7 +157,7 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
                 href={`/cursos/${curso.id}/aulas/${proxima.id}`}
                 className="font-medium text-foco hover:text-foco-escuro"
               >
-                Próxima: {proxima.titulo} →
+                Próxima: {proxima.titulo}
               </Link>
             ) : null}
           </nav>

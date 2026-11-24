@@ -35,8 +35,9 @@ test("abas, simulados (ordem por disciplina e embaralhada) e financeiro com desp
     "Simulados",
     "Banco de questões",
     "Aulas",
-    "Financeiro",
     "Disciplinas e assuntos",
+    "Professores",
+    "Financeiro",
     "Segurança",
   ]);
   // Pendentes e Importar ficam dentro do Banco de questões.

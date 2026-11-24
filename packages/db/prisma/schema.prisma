@@ -16,6 +16,8 @@ datasource db {
 enum Papel {
   ALUNO
   ADMIN
+  // Produz conteúdo (cursos, aulas, simulados, questões). Entra por convite do admin.
+  PROFESSOR
 }
 
 // ---------------------------------------------------------------------------
@@ -34,6 +36,11 @@ model User {
   // Versão dos Termos de uso aceita e quando (lib/termos.ts). Versão nova = aceitar de novo.
   termosVersaoAceita String?
   termosAceitosEm    DateTime?
+  // Foto do professor (opcional), mostrada ao aluno junto da autoria. Chave no armazenamento.
+  fotoChave     String?   @unique
+  // Professor: desde quando, e quando o admin revogou (volta a ser aluno; pode ser reativado).
+  professorDesde      DateTime?
+  professorRevogadoEm DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
@@ -47,6 +54,11 @@ model User {
   matriculas    Matricula[]
   eventosSeguranca EventoSeguranca[]
   tokensConta   TokenConta[]
+  cursosAutor   Concurso[]          @relation("CursoAutor")
+  aulasAutor    Aula[]              @relation("AulaAutor")
+  simuladosAutor Simulado[]         @relation("SimuladoAutor")
+  compilados    Compilado[]
+  convitesFeitos ConviteProfessor[] @relation("ConviteCriadoPor")
 
   @@map("usuarios")
 }
@@ -204,6 +216,7 @@ model Questao {
   alternativas Alternativa[]
   assuntos     QuestaoAssunto[]
   simulados    SimuladoQuestao[]
+  compilados   CompiladoQuestao[]
   respostas    Resposta[]
   respostasSimulado RespostaSimulado[]
 
@@ -254,6 +267,9 @@ model Concurso {
   precoCentavos Int?
   // Meses de acesso por compra. Vazio = vitalício.
   acessoMeses  Int?                 @db.SmallInt
+  // Autor (crédito mostrado ao aluno). Conta apagada: o curso fica sem autor.
+  autorId      String?
+  autor        User?                @relation("CursoAutor", fields: [autorId], references: [id], onDelete: SetNull)
   criadoEm     DateTime             @default(now())
   atualizadoEm DateTime             @updatedAt
   disciplinas  ConcursoDisciplina[]
@@ -264,6 +280,7 @@ model Concurso {
   pedidos      Pedido[]
   matriculas   Matricula[]
 
+  @@index([autorId])
   @@map("concursos")
 }
 
@@ -301,12 +318,16 @@ model Simulado {
   // prova mostra a mesma ordem).
   ordemAluno   OrdemSimulado     @default(FIXA)
   status       StatusPublicacao  @default(RASCUNHO)
+  autorId      String?
+  autor        User?             @relation("SimuladoAutor", fields: [autorId], references: [id], onDelete: SetNull)
   criadoEm     DateTime          @default(now())
   atualizadoEm DateTime          @updatedAt
   questoes     SimuladoQuestao[]
   tentativas   Tentativa[]
+  compilados   CompiladoSimulado[]
 
   @@unique([concursoId, titulo])
+  @@index([autorId])
   @@map("simulados")
 }
 
@@ -455,14 +476,18 @@ model Aula {
   materialChave  String?          @unique
   materialNome   String?
   materialBytes  Int?
+  autorId        String?
+  autor          User?            @relation("AulaAutor", fields: [autorId], references: [id], onDelete: SetNull)
   criadaEm       DateTime         @default(now())
   atualizadaEm   DateTime         @updatedAt
   cursos         CursoAula[]
   assistidas     AulaAssistida[]
   notas          Nota[]
+  compilados     CompiladoAula[]
 
   @@index([disciplinaId])
   @@index([assuntoId])
+  @@index([autorId])
   @@map("aulas")
 }
 
@@ -656,6 +681,10 @@ enum TipoEventoSeguranca {
   SESSAO_REVOGADA
   PAGAMENTO_CONECTADO
   PAGAMENTO_DESCONECTADO
+  PROFESSOR_CONVIDADO
+  PROFESSOR_ACEITOU
+  PROFESSOR_REVOGADO
+  PROFESSOR_REATIVADO
 }
 
 model EventoSeguranca {
@@ -738,4 +767,88 @@ model ConexaoPagamento {
   atualizadoEm    DateTime @updatedAt
 
   @@map("conexoes_pagamento")
+}
+
+// ---------------------------------------------------------------------------
+// Professores: convite por e-mail feito pelo admin. O link (token só em hash)
+// abre a página de cadastro como professor; aceito, a conta vira PROFESSOR.
+
+model ConviteProfessor {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  nome        String
+  email       String
+  tokenHash   String    @unique
+  criadoPorId String?
+  criadoPor   User?     @relation("ConviteCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  criadoEm    DateTime  @default(now())
+  expiraEm    DateTime
+  aceitoEm    DateTime?
+  aceitoPorId String?
+  canceladoEm DateTime?
+
+  @@index([email])
+  @@map("convites_professor")
+}
+
+// ---------------------------------------------------------------------------
+// Compilados: "playlists" do professor para se organizar em cada setor
+// (questões, aulas, simulados). Só da equipe: o aluno não vê.
+
+enum TipoCompilado {
+  QUESTOES
+  AULAS
+  SIMULADOS
+}
+
+model Compilado {
+  id           String              @id @default(uuid(7)) @db.Uuid
+  titulo       String
+  tipo         TipoCompilado
+  autorId      String?
+  autor        User?               @relation(fields: [autorId], references: [id], onDelete: SetNull)
+  criadoEm     DateTime            @default(now())
+  atualizadoEm DateTime            @updatedAt
+  questoes     CompiladoQuestao[]
+  aulas        CompiladoAula[]
+  simulados    CompiladoSimulado[]
+
+  @@index([tipo, atualizadoEm])
+  @@index([autorId])
+  @@map("compilados")
+}
+
+model CompiladoQuestao {
+  compiladoId  String    @db.Uuid
+  compilado    Compilado @relation(fields: [compiladoId], references: [id], onDelete: Cascade)
+  questaoId    String    @db.Uuid
+  questao      Questao   @relation(fields: [questaoId], references: [id], onDelete: Cascade)
+  adicionadoEm DateTime  @default(now())
+
+  @@id([compiladoId, questaoId])
+  @@index([questaoId])
+  @@map("compilados_questoes")
+}
+
+model CompiladoAula {
+  compiladoId  String    @db.Uuid
+  compilado    Compilado @relation(fields: [compiladoId], references: [id], onDelete: Cascade)
+  aulaId       String    @db.Uuid
+  aula         Aula      @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  adicionadoEm DateTime  @default(now())
+
+  @@id([compiladoId, aulaId])
+  @@index([aulaId])
+  @@map("compilados_aulas")
+}
+
+model CompiladoSimulado {
+  compiladoId  String    @db.Uuid
+  compilado    Compilado @relation(fields: [compiladoId], references: [id], onDelete: Cascade)
+  simuladoId   String    @db.Uuid
+  simulado     Simulado  @relation(fields: [simuladoId], references: [id], onDelete: Cascade)
+  adicionadoEm DateTime  @default(now())
+
+  @@id([compiladoId, simuladoId])
+  @@index([simuladoId])
+  @@map("compilados_simulados")
 }

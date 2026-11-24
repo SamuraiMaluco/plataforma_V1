@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { desconectarConta, iniciarConexao } from "./acoes";
 
 /** Confirma a senha e leva à página de autorização do Mercado Pago. */
@@ -32,8 +33,8 @@ export function FormConectar({ reconectar, producao }: { reconectar: boolean; pr
       }
       // Sai do site para a página do Mercado Pago (e volta sozinho depois).
       if (r.url) window.location.assign(r.url);
-    } catch {
-      setErro("Sem conexão com o servidor. Tente de novo.");
+    } catch (falha) {
+      setErro(mensagemDeErro(falha));
       setIndo(false);
     }
   }
@@ -90,8 +91,8 @@ export function Desconectar() {
             const r = await desconectarConta();
             setMensagem(r.ok ? (r.mensagem ?? null) : r.mensagem);
             router.refresh();
-          } catch {
-            setMensagem("Sem conexão com o servidor. Tente de novo.");
+          } catch (falha) {
+            setMensagem(mensagemDeErro(falha));
           } finally {
             setOcupado(false);
           }

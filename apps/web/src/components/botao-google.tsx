@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { Aviso, Botao } from "./ui";
 
 /** "Entrar com Google". Conta nova vai ao catálogo; erro volta para /entrar com ?error=. */
@@ -25,8 +26,8 @@ export function BotaoGoogle({ texto = "Entrar com Google" }: { texto?: string })
             ? "Muitas tentativas seguidas. Aguarde alguns minutos."
             : "Não foi possível abrir o Google. Tente de novo.",
         );
-    } catch {
-      setErro("Sem conexão com o servidor. Tente de novo.");
+    } catch (falha) {
+      setErro(mensagemDeErro(falha));
     } finally {
       setIndo(false);
     }

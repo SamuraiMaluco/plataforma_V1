@@ -24,7 +24,7 @@ export function BotaoSair() {
       type="button"
       onClick={sair}
       disabled={saindo}
-      className="self-start py-0.5 text-left text-[13px] text-white/75 underline-offset-2 hover:text-white hover:underline disabled:opacity-60"
+      className="self-start py-0.5 text-left text-[13px] text-tinta-apoio underline-offset-2 hover:text-white hover:underline disabled:opacity-60"
     >
       {saindo ? "Saindo…" : "Sair"}
     </button>

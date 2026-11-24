@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Aviso, Botao } from "@/components/ui";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { publicarCurso } from "../editor-acoes";
 
 /** Publicar ou voltar o curso para rascunho, com confirmação quando há pendências. */
@@ -35,8 +36,8 @@ export function BotaoPublicar({
       try {
         const r = await publicarCurso(concursoId, !publicado);
         setMensagem({ tipo: r.ok ? "sucesso" : "erro", texto: r.mensagem ?? (r.ok ? "Pronto." : "Não foi possível.") });
-      } catch {
-        setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+      } catch (falha) {
+        setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
       }
     });
   }

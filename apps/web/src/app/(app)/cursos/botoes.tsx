@@ -4,6 +4,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Botao } from "@/components/ui";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { cancelarMeuPedido, pagarPedido, pedirCurso } from "./acoes";
 
 /** "Quero este curso": grátis entra direto; pago vira pedido aguardando pagamento. */
@@ -29,8 +30,8 @@ export function BotaoPedir({ concursoId, rotulo = "Quero este curso" }: { concur
             tipo: "ok",
             texto: `Pedido ${r.numero} registrado. Assim que o pagamento for confirmado, o curso aparece em Cursos.`,
           });
-      } catch {
-        setMensagem({ tipo: "erro", texto: "Sem conexão. Tente de novo." });
+      } catch (falha) {
+        setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
       }
     });
   }
@@ -69,8 +70,8 @@ export function BotaoPagarPedido({ pedidoId, rotulo = "Pagar agora" }: { pedidoI
               const r = await pagarPedido(pedidoId);
               if (r.ok) window.location.assign(r.url);
               else setErro(r.mensagem);
-            } catch {
-              setErro("Sem conexão. Tente de novo.");
+            } catch (falha) {
+              setErro(mensagemDeErro(falha));
             }
           });
         }}
@@ -101,8 +102,8 @@ export function BotaoCancelarPedido({ pedidoId, numero }: { pedidoId: string; nu
             try {
               const r = await cancelarMeuPedido(pedidoId);
               if (!r.ok) setErro(r.mensagem ?? "Não foi possível cancelar.");
-            } catch {
-              setErro("Sem conexão. Tente de novo.");
+            } catch (falha) {
+              setErro(mensagemDeErro(falha));
             }
           });
         }}

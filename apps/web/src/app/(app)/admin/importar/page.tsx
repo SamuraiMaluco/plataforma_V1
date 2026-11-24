@@ -2,7 +2,7 @@ import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import { CabecalhoSecao } from "@/components/admin";
 import { Cartao } from "@/components/ui";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { SubabasBanco } from "../abas-admin";
 import { BotaoCopiar, Importador } from "./importador";
 
@@ -43,7 +43,7 @@ Questões:
 
 export default async function PaginaImportar() {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const simulados = await prisma.simulado.findMany({
     orderBy: [{ concurso: { nome: "asc" } }, { titulo: "asc" }],
     select: { id: true, titulo: true, concurso: { select: { nome: true } } },

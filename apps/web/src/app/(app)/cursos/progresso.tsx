@@ -3,19 +3,8 @@ import { Cartao } from "@/components/ui";
 import { type Acesso, podeVerCurso } from "@/lib/acesso";
 import { assistidasDoAluno, cursosPublicados, progresso } from "@/lib/cursos";
 
-/**
- * Progresso nas aulas, curso a curso (Desempenho) ou só o atalho para continuar
- * (Início). Só dos cursos que o aluno tem; sem nenhum, não mostra nada.
- */
-export async function ProgressoAulas({
-  usuarioId,
-  acesso,
-  compacto = false,
-}: {
-  usuarioId: string;
-  acesso: Acesso;
-  compacto?: boolean;
-}) {
+/** Progresso nas aulas, curso a curso (Desempenho). Só dos cursos que o aluno tem; sem nenhum, não mostra nada. */
+export async function ProgressoAulas({ usuarioId, acesso }: { usuarioId: string; acesso: Acesso }) {
   const cursos = (await cursosPublicados()).filter((c) => podeVerCurso(acesso, c.id));
   if (cursos.length === 0) return null;
   const assistidas = await assistidasDoAluno(
@@ -23,28 +12,6 @@ export async function ProgressoAulas({
     cursos.flatMap((c) => c.aulas.map((a) => a.id)),
   );
   const linhas = cursos.map((c) => ({ curso: c, ...progresso(c, assistidas) }));
-
-  if (compacto) {
-    // Início: o curso em andamento (com aula vista e aula por ver) vem primeiro.
-    const atual = linhas.find((l) => l.feitas > 0 && l.proxima) ?? linhas.find((l) => l.proxima) ?? null;
-    if (!atual?.proxima) return null;
-    return (
-      <Cartao className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
-        <div className="min-w-0">
-          <p className="text-[13px] text-secundario">
-            Aulas · {atual.curso.nome} · {atual.feitas} de {atual.total}
-          </p>
-          <p className="mt-0.5 truncate font-semibold">{atual.proxima.titulo}</p>
-        </div>
-        <Link
-          href={`/cursos/${atual.curso.id}/aulas/${atual.proxima.id}`}
-          className="font-semibold text-foco hover:text-foco-escuro"
-        >
-          {atual.feitas === 0 ? "Começar a assistir" : "Continuar assistindo"} →
-        </Link>
-      </Cartao>
-    );
-  }
 
   return (
     <Cartao>

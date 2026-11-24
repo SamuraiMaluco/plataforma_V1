@@ -5,7 +5,7 @@ import { assuntoSchema, disciplinaSchema, slugificar } from "@app/validators";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { falhaDeValidacao, gravar, lerFormulario, type Resultado } from "@/lib/acao";
-import { exigirAdminNaAcao } from "@/lib/sessao";
+import { exigirEquipeNaAcao } from "@/lib/sessao";
 
 // Cadastros de apoio: disciplinas e assuntos.
 // Toda ação confere o admin de novo: Server Actions aceitam POST direto.
@@ -16,7 +16,7 @@ const PROFUNDIDADE_MAXIMA = 3; // assunto > subassunto > sub-subassunto
 // --- Disciplinas -------------------------------------------------------------
 
 export async function criarDisciplina(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   const valores = lerFormulario(fd);
   const v = disciplinaSchema.safeParse(valores);
   if (!v.success) return falhaDeValidacao(v.error, valores);
@@ -32,7 +32,7 @@ export async function criarDisciplina(_: Resultado | null, fd: FormData): Promis
 }
 
 export async function renomearDisciplina(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   const valores = lerFormulario(fd);
   const id = idSchema.safeParse(valores.id);
   const v = disciplinaSchema.safeParse(valores);
@@ -53,7 +53,7 @@ export async function renomearDisciplina(_: Resultado | null, fd: FormData): Pro
 }
 
 export async function apagarDisciplina(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Disciplina inválida." };
   const uso = await prisma.disciplina.findUnique({
     where: { id },
@@ -88,7 +88,7 @@ async function profundidade(assuntoId: string): Promise<number> {
 }
 
 export async function criarAssunto(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   const valores = lerFormulario(fd);
   const v = assuntoSchema.safeParse(valores);
   if (!v.success) return falhaDeValidacao(v.error, valores);
@@ -114,7 +114,7 @@ export async function criarAssunto(_: Resultado | null, fd: FormData): Promise<R
 }
 
 export async function renomearAssunto(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   const valores = lerFormulario(fd);
   const id = idSchema.safeParse(valores.id);
   const nome = assuntoSchema.shape.nome.safeParse(valores.nome);
@@ -132,7 +132,7 @@ export async function renomearAssunto(_: Resultado | null, fd: FormData): Promis
 }
 
 export async function apagarAssunto(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Assunto inválido." };
   const uso = await prisma.assunto.findUnique({
     where: { id },

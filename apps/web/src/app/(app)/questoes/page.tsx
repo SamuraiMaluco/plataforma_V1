@@ -152,12 +152,23 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
       <header>
         <Link
           href={concurso ? `/cursos/${concurso.id}` : "/cursos"}
-          className="text-sm font-medium text-foco hover:text-foco-escuro"
+          className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-tinta hover:text-foco"
         >
-          ← {concurso ? concurso.nome : "Cursos"}
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          {concurso ? concurso.nome : "Cursos"}
         </Link>
-        <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.025em]">Questões</h1>
-        <p className="mt-1 text-secundario">
+        <h1 className="mt-2 text-[clamp(34px,5vw,48px)] font-bold leading-[1.02] tracking-[-0.035em]">Questões</h1>
+        <p className="mt-2 text-base text-secundario">
           {total.toLocaleString("pt-BR")} {total === 1 ? "questão" : "questões"}
           {temFiltro ? " com estes filtros" : " para resolver"}.
         </p>
@@ -175,7 +186,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
         assuntos={achatar(montarArvore(assuntosDaDisciplina)).map((a) => ({ id: a.id, nome: a.nome, nivel: a.nivel }))}
       />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_250px]">
         <div className="flex flex-col gap-4">
           {atual ? (
             <>
@@ -191,24 +202,28 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
                   alternativas: atual.alternativas,
                 }}
                 historico={historico(minhas)}
+                proxima={proxima ? link(proxima.numero) : undefined}
               />
-              <nav aria-label="Navegar entre questões" className="flex items-center justify-between gap-3 text-sm">
+              <nav aria-label="Navegar entre questões" className="flex items-center justify-between gap-3 text-[15px]">
                 {anterior ? (
                   <Link
                     href={link(anterior.numero)}
-                    className="inline-flex min-h-11 items-center font-medium text-foco"
+                    className="inline-flex min-h-11 items-center rounded-full px-3 font-semibold text-foco hover:bg-foco-claro"
                   >
-                    ← Anterior
+                    Anterior
                   </Link>
                 ) : (
                   <span />
                 )}
-                <span className="text-secundario">
+                <span className="font-semibold">
                   {antes + 1} de {total.toLocaleString("pt-BR")}
                 </span>
                 {proxima ? (
-                  <Link href={link(proxima.numero)} className="inline-flex min-h-11 items-center font-medium text-foco">
-                    Próxima →
+                  <Link
+                    href={link(proxima.numero)}
+                    className="inline-flex min-h-11 items-center rounded-full px-3 font-semibold text-foco hover:bg-foco-claro"
+                  >
+                    Próxima
                   </Link>
                 ) : (
                   <span />
@@ -246,7 +261,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
                 ...(assuntoId ? { assunto: assuntoId } : {}),
                 situacao: "erradas",
               }).toString()}`}
-              className="text-sm font-medium text-foco hover:text-foco-escuro"
+              className="link-caneta text-sm"
             >
               Rever as que errei
             </Link>
@@ -260,18 +275,18 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
 function Numeros({ titulo, respondidas, acertos }: { titulo: string; respondidas: number; acertos: number }) {
   return (
     <Cartao className="px-5 py-4">
-      <p className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">{titulo}</p>
+      <h2 className="text-[15px] font-semibold">{titulo}</h2>
       {respondidas === 0 ? (
         <p className="mt-1.5 text-sm text-secundario">Nenhuma resposta ainda.</p>
       ) : (
         <dl className="mt-2 grid grid-cols-2 gap-2">
           <div>
             <dt className="text-[13px] text-secundario">Respondidas</dt>
-            <dd className="text-2xl font-semibold tabular-nums">{respondidas}</dd>
+            <dd className="titulo text-[28px] font-bold tabular-nums">{respondidas}</dd>
           </div>
           <div>
             <dt className="text-[13px] text-secundario">Acertos</dt>
-            <dd className="text-2xl font-semibold tabular-nums">{Math.round((acertos / respondidas) * 100)}%</dd>
+            <dd className="titulo text-[28px] font-bold tabular-nums">{Math.round((acertos / respondidas) * 100)}%</dd>
           </div>
         </dl>
       )}
@@ -317,8 +332,8 @@ function SemCurso() {
         <p className="mx-auto mt-2 max-w-md text-secundario">
           Escolha um curso para resolver as questões comentadas das matérias dele.
         </p>
-        <Link href="/cursos/catalogo" className="mt-4 inline-block font-semibold text-foco hover:text-foco-escuro">
-          Ver cursos →
+        <Link href="/cursos/catalogo" className="link-caneta mt-4 inline-block">
+          Ver cursos
         </Link>
       </Cartao>
     </div>

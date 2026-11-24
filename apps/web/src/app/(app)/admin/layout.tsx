@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { AbasAdmin } from "./abas-admin";
 
 // A checagem acontece ANTES de qualquer parte da área admin ser enviada:
@@ -8,12 +8,13 @@ import { AbasAdmin } from "./abas-admin";
 export const instant = false;
 
 export default async function LayoutAdmin({ children }: { children: ReactNode }) {
-  await exigirAdmin();
+  const usuario = await exigirEquipe();
+  const admin = usuario.papel === "ADMIN";
   return (
     <div className="flex flex-col gap-7">
       <div>
-        <p className="text-[13px] font-medium uppercase tracking-[0.04em] text-secundario">Administração</p>
-        <AbasAdmin />
+        <p className="text-[15px] font-semibold text-apoio">{admin ? "Administração" : "Área do professor"}</p>
+        <AbasAdmin admin={admin} />
       </div>
       {children}
     </div>

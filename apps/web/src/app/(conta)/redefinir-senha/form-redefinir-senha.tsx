@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { definirNovaSenha } from "./acoes";
 
 export function FormRedefinirSenha() {
@@ -64,8 +65,8 @@ export function FormRedefinirSenha() {
         return;
       }
       setConcluido(true);
-    } catch {
-      setErroGeral("Sem conexão com o servidor. Confira sua internet e tente de novo.");
+    } catch (falha) {
+      setErroGeral(mensagemDeErro(falha));
     } finally {
       setEnviando(false);
     }

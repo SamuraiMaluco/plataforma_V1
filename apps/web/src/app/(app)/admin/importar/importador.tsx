@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Aviso, Botao, Cartao, Selo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { processarImportacao, type RespostaImportacao } from "./acoes";
 
 type Opcoes = {
@@ -67,8 +68,8 @@ export function Importador({ simulados }: { simulados: { id: string; rotulo: str
           return;
         }
         setResultado(r);
-      } catch {
-        setErro("Sem conexão com o servidor (ou arquivo grande demais para enviar). Tente de novo.");
+      } catch (falha) {
+        setErro(mensagemDeErro(falha, "Se o arquivo for grande, divida em partes menores e tente de novo."));
       }
     });
   }
@@ -282,7 +283,7 @@ export function Importador({ simulados }: { simulados: { id: string; rotulo: str
           <div className="overflow-x-auto border-t border-borda">
             <table className="w-full min-w-[520px] text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-[0.05em] text-secundario">
+                <tr className="text-left text-[13px] font-semibold text-secundario">
                   <th className="px-6 py-3 font-medium">#</th>
                   <th className="px-4 py-3 font-medium">Resultado</th>
                   <th className="px-4 py-3 font-medium">Código</th>

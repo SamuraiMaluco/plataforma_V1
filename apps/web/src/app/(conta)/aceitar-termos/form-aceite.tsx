@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Aviso, Botao } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { aceitarTermos } from "./acoes";
 
 export function FormAceite() {
@@ -30,8 +31,8 @@ export function FormAceite() {
       }
       router.replace("/painel");
       router.refresh();
-    } catch {
-      setErro("Sem conexão com o servidor. Tente de novo.");
+    } catch (falha) {
+      setErro(mensagemDeErro(falha));
     } finally {
       setEnviando(false);
     }

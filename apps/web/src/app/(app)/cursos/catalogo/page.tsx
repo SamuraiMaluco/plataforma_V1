@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { CartaoCurso } from "@/components/cartao-curso";
+import { SetaVoltar } from "@/components/seta-voltar";
 import { Cartao } from "@/components/ui";
 import { mercadoPagoAtivo } from "@/lib/mercadopago";
 import { exigirUsuario } from "@/lib/sessao";
@@ -36,8 +37,12 @@ export default async function CatalogoDoAluno({ searchParams }: PageProps<"/curs
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/cursos" className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← Cursos
+        <Link
+          href="/cursos"
+          className="inline-flex items-center gap-1 text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          <SetaVoltar />
+          Cursos
         </Link>
         <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-0.025em]">Cursos</h1>
         <p className="mt-1 text-secundario">
@@ -73,7 +78,7 @@ export default async function CatalogoDoAluno({ searchParams }: PageProps<"/curs
               )
             ) : vale && m.expiraEm === null ? (
               <Link href={`/cursos/${c.id}`} className="text-sm font-semibold text-acerto">
-                ✓ Você já tem. Abrir →
+                ✓ Você já tem. Abrir
               </Link>
             ) : vale && m.expiraEm ? (
               <span className="flex flex-col items-end gap-1">

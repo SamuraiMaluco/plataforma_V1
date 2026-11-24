@@ -17,7 +17,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { falhaDeValidacao, gravar, lerFormulario, type Resultado } from "@/lib/acao";
-import { exigirAdminNaAcao } from "@/lib/sessao";
+import { exigirEquipeNaAcao } from "@/lib/sessao";
 
 // Concursos e simulados. Toda ação confere o admin de novo: Server Actions aceitam POST direto.
 
@@ -26,7 +26,7 @@ const idSchema = z.uuid();
 // --- Concurso ----------------------------------------------------------------
 
 export async function salvarConcurso(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  const usuario = await exigirEquipeNaAcao();
   const valores = lerFormulario(fd);
   // Checkbox: vários valores com o mesmo nome, na ordem da tela.
   const disciplinaIds = fd.getAll("disciplinaIds").filter((v): v is string => typeof v === "string");
@@ -63,7 +63,8 @@ export async function salvarConcurso(_: Resultado | null, fd: FormData): Promise
         return { ok: true, mensagem: "Curso atualizado." };
       }
       const novo = await prisma.concurso.create({
-        data: { ...dados, disciplinas: { create: disciplinas } },
+        // Quem cria fica como autor (crédito para o aluno; o admin pode trocar).
+        data: { ...dados, autorId: usuario.id, disciplinas: { create: disciplinas } },
         select: { id: true },
       });
       refresh();
@@ -75,7 +76,7 @@ export async function salvarConcurso(_: Resultado | null, fd: FormData): Promise
 }
 
 export async function apagarConcurso(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Concurso inválido." };
   const r = await gravar(
     async () => {
@@ -92,7 +93,7 @@ export async function apagarConcurso(id: string): Promise<Resultado> {
 // --- Simulado ----------------------------------------------------------------
 
 export async function salvarSimulado(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  const usuario = await exigirEquipeNaAcao();
   const valores = lerFormulario(fd);
   const v = simuladoSchema.safeParse(valores);
   if (!v.success) return falhaDeValidacao(v.error, valores);
@@ -113,7 +114,7 @@ export async function salvarSimulado(_: Resultado | null, fd: FormData): Promise
         return { ok: true, mensagem: "Simulado atualizado." };
       }
       const novo = await prisma.simulado.create({
-        data: { ...dados, concursoId: v.data.concursoId },
+        data: { ...dados, concursoId: v.data.concursoId, autorId: usuario.id },
         select: { id: true },
       });
       refresh();
@@ -126,7 +127,7 @@ export async function salvarSimulado(_: Resultado | null, fd: FormData): Promise
 
 /** Como questão: só rascunho pode ser apagado. Publicado volta a rascunho antes. */
 export async function apagarSimulado(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Simulado inválido." };
   const s = await prisma.simulado.findUnique({ where: { id }, select: { status: true, concursoId: true } });
   if (!s) return { ok: false, mensagem: "Este simulado não existe mais." };
@@ -143,7 +144,7 @@ export async function apagarSimulado(id: string): Promise<Resultado> {
 }
 
 export async function publicarSimulado(id: string, publicar: boolean): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Simulado inválido." };
   if (publicar) {
     const [total, foraDoAr] = await Promise.all([
@@ -198,7 +199,7 @@ async function renumerar(tx: Parameters<Parameters<typeof prisma.$transaction>[0
 }
 
 export async function adicionarQuestao(simuladoId: string, questaoId: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   const s = await lerSimulado(simuladoId);
   if (!s) return { ok: false, mensagem: "Simulado não encontrado." };
   if (!idSchema.safeParse(questaoId).success) return { ok: false, mensagem: "Questão inválida." };
@@ -225,8 +226,66 @@ export async function adicionarQuestao(simuladoId: string, questaoId: string): P
   );
 }
 
+/**
+ * Põe no simulado as questões de um compilado (só as publicadas que ainda não
+ * estão nele), na ordem em que entraram no compilado, até o limite.
+ */
+export async function adicionarCompiladoAoSimulado(simuladoId: string, compiladoId: string): Promise<Resultado> {
+  await exigirEquipeNaAcao();
+  const s = await lerSimulado(simuladoId);
+  if (!s) return { ok: false, mensagem: "Simulado não encontrado." };
+  if (!idSchema.safeParse(compiladoId).success) return { ok: false, mensagem: "Compilado inválido." };
+  const c = await prisma.compilado.findUnique({
+    where: { id: compiladoId },
+    select: {
+      tipo: true,
+      titulo: true,
+      questoes: { orderBy: { adicionadoEm: "asc" }, select: { questao: { select: { id: true, status: true } } } },
+    },
+  });
+  if (c?.tipo !== "QUESTOES") return { ok: false, mensagem: "Este compilado não existe mais." };
+  const ja = new Set(
+    (await prisma.simuladoQuestao.findMany({ where: { simuladoId }, select: { questaoId: true } })).map(
+      (q) => q.questaoId,
+    ),
+  );
+  const publicadas = c.questoes.map((x) => x.questao).filter((q) => q.status === "PUBLICADA");
+  const novas = publicadas.filter((q) => !ja.has(q.id));
+  const cabem = Math.max(0, MAX_QUESTOES_SIMULADO - s._count.questoes);
+  const entram = novas.slice(0, cabem);
+  if (entram.length === 0) {
+    return {
+      ok: false,
+      mensagem:
+        cabem === 0
+          ? `O simulado já tem o máximo de ${MAX_QUESTOES_SIMULADO} questões.`
+          : "Nenhuma questão nova: as publicadas deste compilado já estão no simulado.",
+    };
+  }
+  return gravar(async () => {
+    await prisma.$transaction(async (tx) => {
+      const ultima = await tx.simuladoQuestao.aggregate({ where: { simuladoId }, _max: { ordem: true } });
+      const inicio = (ultima._max.ordem ?? -1) + 1;
+      await tx.simuladoQuestao.createMany({
+        data: entram.map((q, i) => ({ simuladoId, questaoId: q.id, ordem: inicio + i })),
+        skipDuplicates: true,
+      });
+    });
+    refresh();
+    const fora = [
+      c.questoes.length - publicadas.length ? `${c.questoes.length - publicadas.length} não publicadas` : null,
+      publicadas.length - novas.length ? `${publicadas.length - novas.length} já estavam` : null,
+      novas.length - entram.length ? `${novas.length - entram.length} passariam do limite` : null,
+    ].filter(Boolean);
+    return {
+      ok: true,
+      mensagem: `${entram.length} ${entram.length === 1 ? "questão adicionada" : "questões adicionadas"} de "${c.titulo}"${fora.length ? ` (ficaram de fora: ${fora.join(", ")})` : ""}.`,
+    };
+  }, {});
+}
+
 export async function removerQuestao(simuladoId: string, questaoId: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   const s = await lerSimulado(simuladoId);
   if (!s) return { ok: false, mensagem: "Simulado não encontrado." };
   if (!idSchema.safeParse(questaoId).success) return { ok: false, mensagem: "Questão inválida." };
@@ -245,7 +304,7 @@ export async function removerQuestao(simuladoId: string, questaoId: string): Pro
 
 /** Troca a questão de lugar com a vizinha de cima (-1) ou de baixo (+1). */
 export async function moverQuestao(simuladoId: string, questaoId: string, direcao: -1 | 1): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(simuladoId).success || !idSchema.safeParse(questaoId).success) {
     return { ok: false, mensagem: "Questão inválida." };
   }
@@ -307,7 +366,7 @@ async function assuntoEDescendentes(disciplinaId: string, assuntoId: string): Pr
  * que ainda não estão no simulado e coloca no fim da lista.
  */
 export async function gerarPorRegra(simuladoId: string, entrada: unknown): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   const s = await lerSimulado(simuladoId);
   if (!s) return { ok: false, mensagem: "Simulado não encontrado." };
   const v = regraSimuladoSchema.safeParse(entrada);
@@ -389,7 +448,7 @@ export type ModoReordenar = "disciplina" | "embaralhar" | "embaralhar-disciplina
  * aluno pode ainda ser embaralhada por tentativa (campo "Ordem para o aluno").
  */
 export async function reordenarSimulado(simuladoId: string, modo: ModoReordenar): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(simuladoId).success) return { ok: false, mensagem: "Simulado inválido." };
   if (!["disciplina", "embaralhar", "embaralhar-disciplina"].includes(modo)) {
     return { ok: false, mensagem: "Opção inválida." };

@@ -147,7 +147,7 @@ export function FormAula({ inicial, opcoes }: { inicial: ValoresAula; opcoes: Op
       </div>
 
       <aside aria-label="Prévia do vídeo" className="flex flex-col gap-2 lg:sticky lg:top-6">
-        <p className="text-[13px] font-medium uppercase tracking-[0.04em] text-secundario">Prévia do vídeo</p>
+        <p className="text-[15px] font-semibold text-apoio">Prévia do vídeo</p>
         {idVideo ? (
           <VideoYoutube videoId={idVideo} titulo="prévia" />
         ) : (

@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { NOME_COOKIE_SESSAO } from "@/lib/cookies-sessao";
+import { podeAbrirAdmin } from "@/lib/papeis";
 
 // Roda antes de qualquer renderização.
 //
@@ -19,7 +20,8 @@ export async function proxy(request: NextRequest) {
     const sessao = request.cookies.has(NOME_COOKIE_SESSAO)
       ? await auth.api.getSession({ headers: request.headers })
       : null;
-    if (sessao?.user.papel !== "ADMIN") {
+    // Professor entra no painel de conteúdo; dinheiro, segurança e professores são só do admin.
+    if (!podeAbrirAdmin(sessao?.user.papel as string | undefined, pathname)) {
       // Reescreve para uma rota que não existe: o Next mostra a página 404 com status 404.
       return NextResponse.rewrite(new URL("/_nao-encontrado", request.url), { status: 404 });
     }

@@ -1,16 +1,16 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
-import { INICIAL_APP, NOME_APP } from "@/lib/marca";
+import { NOME_APP } from "@/lib/marca";
 
 // Peças visuais básicas. Regra da casa: um botão primário por área da tela;
 // o resto é secundário ou texto.
 
 const base =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 font-semibold transition disabled:cursor-not-allowed disabled:opacity-55";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 font-semibold transition disabled:cursor-not-allowed disabled:opacity-55";
 const variantes = {
-  primario: "bg-foco text-white shadow-[0_1px_2px_rgb(15_27_45/0.18)] hover:bg-foco-escuro",
-  secundario: "border border-borda-forte bg-cartao text-tinta hover:bg-[#eef2f7]",
-  texto: "px-3 font-medium text-foco hover:bg-[#eef2f7]",
+  primario: "bg-foco text-white hover:bg-foco-escuro",
+  secundario: "border-[1.5px] border-borda-forte bg-cartao text-tinta hover:border-tinta",
+  texto: "px-3 text-foco hover:bg-foco-claro",
 } as const;
 type Variante = keyof typeof variantes;
 
@@ -37,7 +37,7 @@ export function Cartao({ className = "", ...props }: ComponentProps<"div">) {
 type ExtrasDeCampo = { rotulo: string; erro?: string; dica?: string; id: string; className?: string };
 
 const estiloEntrada = (erro?: string) =>
-  `rounded-lg border bg-cartao px-3 text-[15px] outline-none transition placeholder:text-secundario/70 focus:border-foco focus:ring-2 focus:ring-foco/20 ${
+  `rounded-xl border-[1.5px] bg-cartao px-3.5 text-[15px] outline-none transition placeholder:text-secundario/70 focus:border-foco focus:ring-3 focus:ring-foco/15 ${
     erro ? "border-erro" : "border-borda-forte"
   }`;
 
@@ -53,7 +53,7 @@ function Moldura({
   const idAjuda = erro ? `${id}-erro` : dica ? `${id}-dica` : undefined;
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {rotulo}
       </label>
       {children({ "aria-invalid": erro ? true : undefined, "aria-describedby": idAjuda })}
@@ -130,13 +130,13 @@ export function Selo({
   children: ReactNode;
 }) {
   const tons = {
-    neutro: "bg-trilho text-secundario",
+    neutro: "bg-trilho text-apoio",
     foco: "bg-foco-claro text-foco",
     acerto: "bg-acerto-claro text-acerto",
     erro: "bg-erro-claro text-erro",
   };
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tons[tom]}`}>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${tons[tom]}`}>
       {children}
     </span>
   );
@@ -146,24 +146,27 @@ export function Aviso({ tipo, children }: { tipo: "erro" | "sucesso"; children: 
   const estilo =
     tipo === "erro" ? "border-erro/30 bg-erro-claro text-erro" : "border-acerto/30 bg-acerto-claro text-acerto";
   return (
-    <div role={tipo === "erro" ? "alert" : "status"} className={`rounded-lg border px-4 py-3 text-sm ${estilo}`}>
+    <div role={tipo === "erro" ? "alert" : "status"} className={`rounded-2xl border px-4 py-3 text-sm ${estilo}`}>
       {children}
     </div>
   );
 }
 
+/** Marca: seis bolinhas de cartão-resposta, uma preenchida e uma marcada a marca-texto. */
 export function Marca({ claro = false }: { claro?: boolean }) {
+  const cheia = claro ? "bg-white" : "bg-tinta";
+  const vazia = claro ? "border-[1.5px] border-[#8fa3d6]" : "border-[1.5px] border-borda-forte";
   return (
     <span className="flex items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className={`flex size-[30px] items-center justify-center rounded-lg text-[15px] font-bold ${
-          claro ? "bg-white text-oceano" : "bg-oceano text-white"
-        }`}
-      >
-        {INICIAL_APP}
+      <span aria-hidden="true" className="grid grid-cols-3 gap-[3px]">
+        <span className={`size-2 rounded-full ${cheia}`} />
+        <span className={`size-2 rounded-full ${vazia}`} />
+        <span className={`size-2 rounded-full ${vazia}`} />
+        <span className={`size-2 rounded-full ${vazia}`} />
+        <span className="size-2 rounded-full bg-marca-texto" />
+        <span className={`size-2 rounded-full ${vazia}`} />
       </span>
-      <span className="text-base font-semibold tracking-[-0.01em]">{NOME_APP}</span>
+      <span className="text-lg font-bold tracking-[-0.01em]">{NOME_APP}</span>
     </span>
   );
 }

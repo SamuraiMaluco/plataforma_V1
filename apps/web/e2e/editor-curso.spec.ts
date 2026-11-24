@@ -86,9 +86,11 @@ test("admin monta o curso inteiro no editor e o aluno vê os módulos", async ({
   await expect(painel).toBeHidden();
 
   const m1 = modulo(page, 1, "Introdução");
-  await expect(m1.getByRole("listitem", { name: "Aula 1: Apresentação" }).getByText("✓ Pronta")).toBeVisible();
   await expect(
-    m1.getByRole("listitem", { name: "Aula 2: Conceitos fundamentais" }).getByText("Incompleta · sem vídeo"),
+    m1.getByRole("listitem", { name: "Aula 1: Apresentação" }).getByText("Pronta", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    m1.getByRole("listitem", { name: "Aula 2: Conceitos fundamentais" }).getByText("Incompleta, sem vídeo"),
   ).toBeVisible();
   // A matéria da aula entrou sozinha no curso.
   const [materia] = await sql(`SELECT count(*)::int AS n FROM concursos_disciplinas WHERE "concursoId" = $1`, [
@@ -143,7 +145,9 @@ test("admin monta o curso inteiro no editor e o aluno vê os módulos", async ({
   await painel.getByRole("button", { name: "Salvar aula" }).click();
   await expect(painel.getByText("Aula salva.")).toBeVisible();
   await painel.getByRole("button", { name: "Fechar painel" }).click();
-  await expect(m1.getByRole("listitem", { name: "Aula 1: Conceitos básicos" }).getByText("✓ Pronta")).toBeVisible();
+  await expect(
+    m1.getByRole("listitem", { name: "Aula 1: Conceitos básicos" }).getByText("Pronta", { exact: true }),
+  ).toBeVisible();
 
   // Material dentro do módulo 2.
   await modulo(page, 2, "Conteúdo avançado").getByRole("button", { name: "+ Material do módulo" }).click();

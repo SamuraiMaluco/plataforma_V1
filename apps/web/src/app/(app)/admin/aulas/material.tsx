@@ -4,6 +4,7 @@ import { MAX_BYTES_MATERIAL } from "@app/validators";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Aviso, Botao } from "@/components/ui";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { removerMaterial } from "./acoes";
 
 type Mensagem = { tipo: "erro" | "sucesso"; texto: string } | null;
@@ -38,8 +39,8 @@ export function MaterialAula({ aulaId, atual }: { aulaId: string; atual: { nome:
         setMensagem({ tipo: "sucesso", texto: r.mensagem ?? "Material enviado." });
         router.refresh();
       }
-    } catch {
-      setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+    } catch (falha) {
+      setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
     } finally {
       setEnviando(false);
       if (entrada.current) entrada.current.value = "";
@@ -56,8 +57,8 @@ export function MaterialAula({ aulaId, atual }: { aulaId: string; atual: { nome:
           tipo: r.ok ? "sucesso" : "erro",
           texto: r.mensagem ?? (r.ok ? "Removido." : "Não foi possível remover."),
         });
-      } catch {
-        setMensagem({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+      } catch (falha) {
+        setMensagem({ tipo: "erro", texto: mensagemDeErro(falha) });
       }
     });
   }

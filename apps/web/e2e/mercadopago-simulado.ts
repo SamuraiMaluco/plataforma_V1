@@ -12,6 +12,8 @@ export const SEGREDO_MP = "segredo-e2e-webhook";
 export const CLIENT_ID_MP = "e2e-aplicacao";
 export const CLIENT_SECRET_MP = "e2e-segredo-aplicacao";
 export const CONTA_MP = "987654321";
+/** Segredo do agendador (rota /api/tarefas/reconciliar) nos testes. */
+export const SEGREDO_TAREFAS = "segredo-e2e-do-agendador-com-mais-de-32-caracteres";
 
 type Pagamento = {
   id: string;
@@ -29,6 +31,8 @@ export function iniciarMercadoPagoSimulado(): Promise<Server> {
   const tokens = new Set<string>([TOKEN_MP]);
   let ultimoToken = "";
   let n = 0;
+  // Falha temporária: as próximas N chamadas à API respondem 500.
+  let falhas = 0;
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", URL_MP);
     let texto = "";
@@ -43,6 +47,19 @@ export function iniciarMercadoPagoSimulado(): Promise<Server> {
       return json(201, p);
     }
     if (url.pathname === "/__simulado/ultimo-token") return json(200, { token: ultimoToken });
+    if (url.pathname === "/__simulado/falhar" && req.method === "POST") {
+      falhas = Number(JSON.parse(texto).vezes ?? 1);
+      return json(200, { falhas });
+    }
+    if (falhas > 0 && url.pathname.startsWith("/v1/")) {
+      falhas -= 1;
+      return json(500, { message: "falha simulada" });
+    }
+    if (url.pathname === "/v1/payments/search" && req.method === "GET") {
+      const ref = url.searchParams.get("external_reference");
+      const results = [...pagamentos.values()].filter((p) => p.external_reference === ref).reverse();
+      return json(200, { results, paging: { total: results.length } });
+    }
     if (url.pathname === "/authorization") {
       // "Página de autorização": aprova na hora e volta ao site com o código.
       const p = url.searchParams;

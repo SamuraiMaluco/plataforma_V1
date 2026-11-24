@@ -14,7 +14,7 @@ test("menu: Início, Cursos, Anotações e Desempenho; questões e simulados fic
     await page.goto(rota);
     await expect(menu.getByRole("link", { name: "Cursos" })).toHaveAttribute("aria-current", "page");
   }
-  await page.getByRole("link", { name: "← Cursos" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Cursos", exact: true }).click();
   await expect(page).toHaveURL(/\/cursos$/);
 });
 

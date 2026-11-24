@@ -21,8 +21,8 @@ function pasta(): string {
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), ".arquivos");
 }
 
-// A chave é sempre gerada aqui (uuid + .pdf): nada que venha do navegador vira caminho.
-const CHAVE = /^[0-9a-f-]{36}\.pdf$/;
+// A chave é sempre gerada aqui (uuid + extensão): nada que venha do navegador vira caminho.
+const CHAVE = /^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
 
 function caminho(chave: string): string {
   if (!CHAVE.test(chave)) throw new Error("Chave de arquivo inválida.");
@@ -31,7 +31,16 @@ function caminho(chave: string): string {
 
 /** Grava o PDF e devolve a chave. Escreve num temporário e renomeia: nunca fica arquivo pela metade. */
 export async function guardarPdf(conteudo: Uint8Array): Promise<string> {
-  const chave = `${randomUUID()}.pdf`;
+  return guardar(conteudo, "pdf");
+}
+
+/** Foto (já conferida pelo começo do arquivo: jpg, png ou webp). */
+export async function guardarImagem(conteudo: Uint8Array, tipo: "jpg" | "png" | "webp"): Promise<string> {
+  return guardar(conteudo, tipo);
+}
+
+async function guardar(conteudo: Uint8Array, extensao: "pdf" | "jpg" | "png" | "webp"): Promise<string> {
+  const chave = `${randomUUID()}.${extensao}`;
   await mkdir(/*turbopackIgnore: true*/ pasta(), { recursive: true });
   const destino = caminho(chave);
   const temporario = `${destino}.parte`;
@@ -77,6 +86,25 @@ export async function respostaPdf(chave: string, nome: string): Promise<Response
       // Conteúdo pago: nada de cache compartilhado.
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+const TIPOS_IMAGEM = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
+
+/** Foto pública (do professor). A chave muda a cada troca, então pode ficar em cache. */
+export async function respostaImagem(chave: string): Promise<Response> {
+  const extensao = chave.split(".").pop() as keyof typeof TIPOS_IMAGEM;
+  const tipo = TIPOS_IMAGEM[extensao];
+  const arquivo = tipo ? await lerArquivo(chave) : null;
+  if (!arquivo || !tipo) return new Response("Não encontrado", { status: 404 });
+  return new Response(arquivo.corpo, {
+    headers: {
+      "Content-Type": tipo,
+      "Content-Length": String(arquivo.bytes),
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'",
     },
   });
 }

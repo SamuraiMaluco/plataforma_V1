@@ -44,7 +44,7 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
   await page.goto("/admin/aulas");
   await page.getByRole("link", { name: "Nova aula" }).click();
   const titulo = `Crase sem mistério ${s}`;
-  await page.getByLabel("Título").filter({ visible: true }).fill(titulo);
+  await page.getByLabel("Título", { exact: true }).filter({ visible: true }).fill(titulo);
   await page.getByLabel("Disciplina").filter({ visible: true }).selectOption({ label: disciplina.nome });
   // Link que não é do YouTube: avisa na hora.
   const campoVideo = page.getByLabel("Link do vídeo no YouTube").filter({ visible: true });
@@ -98,7 +98,7 @@ test("admin cadastra aula com PDF e monta o curso; aluno assiste, anota, baixa e
     .getByRole("link", { name: "Cursos", exact: true })
     .click();
   await expect(page.getByText("0 de 1 aula assistida").first()).toBeVisible();
-  await page.getByRole("link", { name: "Entrar no curso →" }).click();
+  await page.getByRole("link", { name: "Entrar no curso" }).click();
   await expect(page.getByRole("heading", { name: concurso.nome })).toBeVisible();
   await page.getByRole("link", { name: /Começar pela primeira aula/ }).click();
   await expect(page.getByRole("heading", { name: titulo })).toBeVisible();

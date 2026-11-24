@@ -5,14 +5,14 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { gravar, type Resultado } from "@/lib/acao";
 import { apagarArquivo } from "@/lib/arquivos";
-import { exigirAdminNaAcao } from "@/lib/sessao";
+import { exigirEquipeNaAcao } from "@/lib/sessao";
 
 // Materiais (PDF) do curso. O envio é pela rota api/admin/cursos/[id]/materiais.
 
 const idSchema = z.uuid();
 
 export async function removerMaterialDoCurso(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Material inválido." };
   const m = await prisma.material.findUnique({ where: { id }, select: { arquivoChave: true, concursoId: true } });
   if (!m) return { ok: false, mensagem: "Este material não existe mais." };
@@ -38,7 +38,7 @@ export async function removerMaterialDoCurso(id: string): Promise<Resultado> {
 }
 
 export async function moverMaterial(id: string, direcao: -1 | 1): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success || (direcao !== -1 && direcao !== 1)) {
     return { ok: false, mensagem: "Material inválido." };
   }

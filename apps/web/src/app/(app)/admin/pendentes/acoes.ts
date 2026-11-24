@@ -5,7 +5,7 @@ import { revisarQuestao } from "@app/validators";
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { ETIQUETA_CATALOGO } from "@/lib/catalogo";
-import { exigirAdminNaAcao } from "@/lib/sessao";
+import { exigirEquipeNaAcao } from "@/lib/sessao";
 
 type Resposta = { ok: true; publicadas: number } | { ok: false; mensagem: string };
 
@@ -23,7 +23,7 @@ const selecao = {
  * tela (bloqueios): o botão desabilitado não é a proteção.
  */
 export async function publicarPendentes(ids: string[]): Promise<Resposta> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   const validos = z.array(z.uuid()).min(1).max(500).safeParse(ids);
   if (!validos.success) return { ok: false, mensagem: "Seleção inválida." };
 

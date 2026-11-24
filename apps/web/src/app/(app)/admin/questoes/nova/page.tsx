@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CabecalhoSecao } from "@/components/admin";
 import { Cartao } from "@/components/ui";
-import { exigirAdmin } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { EditorQuestao, QUESTAO_VAZIA } from "../editor-questao";
 import { carregarOpcoes } from "../opcoes";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Nova questão" };
 
 export default async function NovaQuestao() {
   // Layout e página rodam em paralelo: a checagem do layout não protege os dados daqui.
-  await exigirAdmin();
+  await exigirEquipe();
   const opcoes = await carregarOpcoes();
   return (
     <div className="flex flex-col gap-6">

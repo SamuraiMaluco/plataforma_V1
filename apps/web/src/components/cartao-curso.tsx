@@ -1,6 +1,7 @@
 import { formatarPreco, rotuloAcesso } from "@app/validators";
 import type { ReactNode } from "react";
 import type { CursoNaVitrine } from "@/lib/vitrine";
+import { Autoria } from "./autoria";
 import { Cartao } from "./ui";
 
 const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
@@ -31,6 +32,7 @@ export function CartaoCurso({
     >
       <div>
         <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em]">{curso.nome}</h2>
+        <Autoria autor={curso.autor} className="mt-1.5" />
         {curso.descricao ? (
           <p className="mt-1.5 line-clamp-4 whitespace-pre-line text-[15px] text-secundario">{curso.descricao}</p>
         ) : null}

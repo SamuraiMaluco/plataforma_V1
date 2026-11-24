@@ -152,6 +152,27 @@ export async function consultarPagamento(id: string): Promise<PagamentoMercadoPa
  * Aplica ao pedido o que o pagamento diz (consultado na API, não o que a
  * notificação ou a URL dizem). Idempotente. Devolve um código curto para o log.
  */
+const respostaBusca = z.object({
+  results: z.array(z.object({ id: z.union([z.number(), z.string()]).transform(String) })).default([]),
+});
+
+/** Pagamentos feitos para um pedido (pela referência), do mais novo para o mais antigo. */
+export async function buscarPagamentosDoPedido(pedidoId: string): Promise<string[]> {
+  if (!z.uuid().safeParse(pedidoId).success) return [];
+  const p = new URLSearchParams({
+    external_reference: pedidoId,
+    sort: "date_created",
+    criteria: "desc",
+    limit: "10",
+  });
+  const r = await chamar(`/v1/payments/search?${p.toString()}`);
+  if (!r.ok) throw new Error(`Mercado Pago respondeu ${r.status}`);
+  return respostaBusca
+    .parse(await r.json())
+    .results.map((x) => x.id)
+    .filter((id) => /^\d{1,24}$/.test(id));
+}
+
 export async function processarPagamento(pagamentoId: string, pedidoEsperado?: string): Promise<string> {
   const pagamento = await consultarPagamento(pagamentoId);
   if (!pagamento) return "pagamento-inexistente";

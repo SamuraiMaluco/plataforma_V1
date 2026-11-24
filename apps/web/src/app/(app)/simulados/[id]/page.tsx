@@ -2,8 +2,11 @@ import { prisma } from "@app/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { Autoria } from "@/components/autoria";
+import { SetaVoltar } from "@/components/seta-voltar";
 import { Botao, Cartao } from "@/components/ui";
 import { acessoDoAluno, podeVerCurso } from "@/lib/acesso";
+import { autorDe, SELECT_AUTOR } from "@/lib/autoria";
 import { exigirUsuario } from "@/lib/sessao";
 import { iniciarTentativa } from "../acoes";
 
@@ -18,6 +21,7 @@ async function buscar(id: string, usuarioId: string) {
       id: true,
       titulo: true,
       descricao: true,
+      autor: SELECT_AUTOR,
       tempoMinutos: true,
       concursoId: true,
       concurso: { select: { nome: true } },
@@ -63,11 +67,16 @@ export default async function PaginaSimulado({ params }: PageProps<"/simulados/[
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href={`/cursos/${s.concursoId}`} className="text-sm font-medium text-foco hover:text-foco-escuro">
-          ← {s.concurso.nome}
+        <Link
+          href={`/cursos/${s.concursoId}`}
+          className="inline-flex items-center gap-1 text-sm font-medium text-foco hover:text-foco-escuro"
+        >
+          <SetaVoltar />
+          {s.concurso.nome}
         </Link>
-        <p className="mt-3 text-[13px] font-medium uppercase tracking-[0.04em] text-secundario">{s.concurso.nome}</p>
+        <p className="mt-3 text-[15px] font-semibold text-apoio">{s.concurso.nome}</p>
         <h1 className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.025em]">{s.titulo}</h1>
+        <Autoria autor={autorDe(s.autor)} className="mt-2" />
         {s.descricao ? <p className="mt-1 max-w-2xl whitespace-pre-line text-secundario">{s.descricao}</p> : null}
       </div>
 
@@ -111,7 +120,7 @@ export default async function PaginaSimulado({ params }: PageProps<"/simulados/[
         </Cartao>
 
         <Cartao className="p-5">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">Suas tentativas</h2>
+          <h2 className="text-[15px] font-semibold text-apoio">Suas tentativas</h2>
           {s.tentativas.length === 0 ? (
             <p className="mt-2 text-sm text-secundario">Você ainda não fez este simulado.</p>
           ) : (

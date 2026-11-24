@@ -59,7 +59,7 @@ export default async function MeusCursos() {
 
       {pendentes.length > 0 ? (
         <section aria-labelledby="aguardando">
-          <h2 id="aguardando" className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">
+          <h2 id="aguardando" className="text-[15px] font-semibold text-apoio">
             Aguardando pagamento
           </h2>
           <Cartao className="mt-2">
@@ -133,7 +133,7 @@ export default async function MeusCursos() {
                   ) : null}
                   <div className="mt-auto pt-1">
                     <Link href={`/cursos/${c.id}`} className="text-sm font-semibold text-foco hover:text-foco-escuro">
-                      {p?.proxima && p.feitas > 0 ? "Continuar →" : "Entrar no curso →"}
+                      {p?.proxima && p.feitas > 0 ? "Continuar" : "Entrar no curso"}
                     </Link>
                   </div>
                 </Cartao>
@@ -145,7 +145,7 @@ export default async function MeusCursos() {
 
       {vencidas.length > 0 ? (
         <section aria-labelledby="vencidos">
-          <h2 id="vencidos" className="text-[13px] font-semibold uppercase tracking-[0.04em] text-secundario">
+          <h2 id="vencidos" className="text-[15px] font-semibold text-apoio">
             Acesso encerrado
           </h2>
           <Cartao className="mt-2">
@@ -161,7 +161,7 @@ export default async function MeusCursos() {
                   </div>
                   {c.precoCentavos !== null ? (
                     <Link href={`/cursos/catalogo?quero=${c.id}`} className="text-sm font-semibold text-foco">
-                      Renovar →
+                      Renovar
                     </Link>
                   ) : null}
                 </li>

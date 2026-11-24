@@ -1,4 +1,4 @@
-import "@fontsource-variable/schibsted-grotesk";
+import "@fontsource-variable/bricolage-grotesque/wdth.css";
 import "@fontsource-variable/source-serif-4";
 import "./globals.css";
 import type { Metadata } from "next";
@@ -11,7 +11,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className="h-full">
+    // suppressHydrationWarning: extensões do navegador (modo escuro, barras de rolagem)
+    // mexem no style e na classe do <html> antes do React carregar. Vale só para os
+    // atributos desta tag; os filhos continuam conferidos normalmente.
+    <html lang="pt-BR" className="h-full" suppressHydrationWarning>
       <body className="min-h-full">{children}</body>
     </html>
   );

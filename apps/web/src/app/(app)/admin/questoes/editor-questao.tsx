@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AreaTexto, Aviso, Botao, Campo, Cartao, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
+import { mensagemDeErro } from "@/lib/erro-cliente";
 import { apagarQuestao, salvarQuestao } from "./acoes";
 import type { OpcoesEditor } from "./opcoes";
 import { PreviaQuestao } from "./previa-questao";
@@ -160,8 +161,8 @@ export function EditorQuestao({
           return;
         }
         setAviso({ tipo: "sucesso", texto: r.mensagem ?? "Questão salva." });
-      } catch {
-        setAviso({ tipo: "erro", texto: "Sem conexão com o servidor. Suas alterações continuam aqui; tente de novo." });
+      } catch (falha) {
+        setAviso({ tipo: "erro", texto: mensagemDeErro(falha, "Suas alterações continuam aqui; tente de novo.") });
       }
     });
   }
@@ -177,8 +178,8 @@ export function EditorQuestao({
         }
         setAlterado(false);
         router.replace("/admin/questoes");
-      } catch {
-        setAviso({ tipo: "erro", texto: "Sem conexão com o servidor. Tente de novo." });
+      } catch (falha) {
+        setAviso({ tipo: "erro", texto: mensagemDeErro(falha) });
       }
     });
   }
@@ -441,7 +442,7 @@ export function EditorQuestao({
       </form>
 
       <aside aria-label="Pré-visualização" className="xl:sticky xl:top-6">
-        <p className="mb-2 text-[13px] font-medium uppercase tracking-[0.04em] text-secundario">Como o aluno vai ver</p>
+        <p className="mb-2 text-[15px] font-semibold text-apoio">Como o aluno vai ver</p>
         <PreviaQuestao
           numero={numero}
           tipo={v.tipo}

@@ -170,7 +170,7 @@ test("catálogo → cadastro com o curso → pedido → paga no Mercado Pago →
   await entrar(page, emailAluno);
   await page.goto("/cursos");
   await expect(page.getByText(/Acesso até/)).toBeVisible();
-  await page.getByRole("link", { name: "Entrar no curso →" }).click();
+  await page.getByRole("link", { name: "Entrar no curso" }).click();
   await expect(page.getByRole("heading", { name: nome })).toBeVisible();
   // Material: baixa o PDF.
   const pdf = await page.request.get(`/cursos/material/${material.id}`);
@@ -178,7 +178,7 @@ test("catálogo → cadastro com o curso → pedido → paga no Mercado Pago →
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await expect(page.getByRole("link", { name: /Resumo de crase/ })).toBeVisible();
   // Questões: só as do curso que ele tem.
-  await page.getByRole("link", { name: "Praticar todas as matérias do curso →" }).click();
+  await page.getByRole("link", { name: "Praticar todas as matérias do curso" }).click();
   await expect(page.getByText(`Questão do curso pago (${marca})`)).toBeVisible();
   await page.goto(`/questoes?disciplina=${outra.disciplinaId}`);
   await expect(page.getByText("Questão de outro curso")).toHaveCount(0);

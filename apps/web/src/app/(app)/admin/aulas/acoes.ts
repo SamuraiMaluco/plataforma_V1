@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { falhaDeValidacao, gravar, lerFormulario, type Resultado } from "@/lib/acao";
 import { apagarArquivo } from "@/lib/arquivos";
-import { exigirAdminNaAcao } from "@/lib/sessao";
+import { exigirEquipeNaAcao } from "@/lib/sessao";
 
 // Banco de aulas e curso de cada concurso. Toda ação confere o admin de novo:
 // Server Actions aceitam POST direto. O PDF sobe por uma rota própria
@@ -18,7 +18,7 @@ const idSchema = z.uuid();
 // --- Aula --------------------------------------------------------------------
 
 export async function salvarAula(_: Resultado | null, fd: FormData): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  const usuario = await exigirEquipeNaAcao();
   const valores = lerFormulario(fd);
   const v = aulaSchema.safeParse(valores);
   if (!v.success) return falhaDeValidacao(v.error, valores);
@@ -68,7 +68,7 @@ export async function salvarAula(_: Resultado | null, fd: FormData): Promise<Res
         refresh();
         return { ok: true, mensagem: "Aula salva." };
       }
-      const nova = await prisma.aula.create({ data: dados, select: { id: true } });
+      const nova = await prisma.aula.create({ data: { ...dados, autorId: usuario.id }, select: { id: true } });
       return { ok: true, id: nova.id, mensagem: "Aula criada." };
     },
     {},
@@ -77,7 +77,7 @@ export async function salvarAula(_: Resultado | null, fd: FormData): Promise<Res
 }
 
 export async function apagarAula(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Aula inválida." };
   const aula = await prisma.aula.findUnique({ where: { id }, select: { materialChave: true } });
   if (!aula) return { ok: false, mensagem: "Esta aula não existe mais." };
@@ -95,7 +95,7 @@ export async function apagarAula(id: string): Promise<Resultado> {
 }
 
 export async function removerMaterial(id: string): Promise<Resultado> {
-  await exigirAdminNaAcao();
+  await exigirEquipeNaAcao();
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Aula inválida." };
   const aula = await prisma.aula.findUnique({ where: { id }, select: { materialChave: true } });
   if (!aula?.materialChave) return { ok: false, mensagem: "Esta aula não tem material." };

@@ -56,6 +56,6 @@ test("aluno responde, vê a correção e o comentário, e o histórico conta", a
 
   // O painel mostra números de verdade.
   await page.goto("/painel");
-  await expect(page.getByText("Respondidas")).toBeVisible();
+  await expect(page.getByText("Respondidas", { exact: true })).toBeVisible();
   await expect(page.getByText("1 de 2")).toBeVisible();
 });

@@ -25,7 +25,8 @@
         "MP_API_URL",
         "MP_CLIENT_ID",
         "MP_CLIENT_SECRET",
-        "MP_AUTH_URL"
+        "MP_AUTH_URL",
+        "TAREFAS_SEGREDO"
       ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },

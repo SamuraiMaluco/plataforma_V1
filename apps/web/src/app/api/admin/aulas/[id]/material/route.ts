@@ -4,6 +4,7 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { apagarArquivo, guardarPdf } from "@/lib/arquivos";
 import { ETIQUETA_CATALOGO } from "@/lib/catalogo";
+import { ehEquipe } from "@/lib/papeis";
 import { usuarioOpcional } from "@/lib/sessao";
 
 // Envio do PDF de uma aula (admin). Fica fora de /admin de propósito: o proxy
@@ -16,7 +17,7 @@ const erro = (mensagem: string, status = 400) => Response.json({ ok: false, mens
 export async function POST(request: Request, { params }: RouteContext<"/api/admin/aulas/[id]/material">) {
   // Quem não é admin recebe 404, como no resto da área admin.
   const usuario = await usuarioOpcional();
-  if (usuario?.papel !== "ADMIN") return nada();
+  if (!ehEquipe(usuario?.papel)) return nada();
 
   // Só o próprio site envia (formulário de outro site com o cookie do admin não passa).
   const origem = request.headers.get("origin");
