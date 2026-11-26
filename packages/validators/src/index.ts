@@ -1,4 +1,5 @@
 export * from "./aulas";
+export * from "./config-email";
 export * from "./conta";
 export * from "./conteudo";
 export * from "./erros";

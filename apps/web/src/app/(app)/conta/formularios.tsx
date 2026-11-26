@@ -3,6 +3,7 @@
 import { errosPorCampo, nomeSchema, SENHA_MIN, trocarEmailSchema, trocarSenhaSchema } from "@app/validators";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { AvisoEmailIndisponivel } from "@/components/aviso-email";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
@@ -138,7 +139,7 @@ export function FormSenha() {
   );
 }
 
-export function FormEmail() {
+export function FormEmail({ emailLigado }: { emailLigado: boolean }) {
   const pronto = usePronto();
   const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagem, setMensagem] = useState<Mensagem>(null);
@@ -173,6 +174,11 @@ export function FormEmail() {
 
   return (
     <form onSubmit={enviar} method="post" noValidate className="flex flex-col gap-4">
+      {emailLigado ? null : (
+        <AvisoEmailIndisponivel>
+          A troca de e-mail precisa de um link no endereço novo e volta quando o envio for ligado.
+        </AvisoEmailIndisponivel>
+      )}
       {mensagem ? <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso> : null}
       <Campo
         id="novo-email"
@@ -194,7 +200,7 @@ export function FormEmail() {
         Enviamos um link ao novo endereço. Depois da confirmação, todas as sessões são encerradas.
       </p>
       <div>
-        <Botao type="submit" variante="secundario" disabled={!pronto || enviando}>
+        <Botao type="submit" variante="secundario" disabled={!pronto || enviando || !emailLigado}>
           {enviando ? "Enviando…" : "Trocar e-mail"}
         </Botao>
       </div>

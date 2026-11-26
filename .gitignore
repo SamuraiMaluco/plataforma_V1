@@ -42,3 +42,25 @@ skills-lock.json
 packages/db/.claude/
 # Gravações de tela
 *.mp4
+
+# Configurações locais do Claude Code (podem ter permissões e caminhos da sua máquina)
+.claude/settings.local.json
+**/.claude/settings.local.json
+
+# Chaves e certificados
+*.key
+*.p12
+*.pfx
+*.crt
+
+# Cópias do banco (pgAdmin/pg_dump): têm dados de alunos e hashes
+*.sql.gz
+*.dump
+*.backup
+backup*/
+backups/
+
+# Logs (podem conter e-mails e IPs)
+*.log
+npm-debug.log*
+pnpm-debug.log*

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { CabecalhoSecao, EstadoVazio } from "@/components/admin";
 import { Cartao, Selo } from "@/components/ui";
 import { urlFoto } from "@/lib/autoria";
+import { emailHabilitado } from "@/lib/email";
 import { exigirAdmin } from "@/lib/sessao";
 import { BotaoAcao, FormConvite, FotoEquipe } from "./controles";
 
@@ -63,7 +64,7 @@ export default async function PaginaProfessores() {
 
       <Cartao>
         <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">Convidar professor</h2>
-        <FormConvite />
+        <FormConvite emailLigado={emailHabilitado()} />
       </Cartao>
 
       <Cartao>

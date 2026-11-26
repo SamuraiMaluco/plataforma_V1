@@ -1,3 +1,5 @@
+import { lerConfigEmail } from "@app/validators";
+
 // Roda uma vez quando o servidor sobe. Em produção, variável crítica faltando
 // para o servidor na hora, com a lista do que falta (só os nomes, nunca valores),
 // em vez de o site subir e falhar depois, ou cair num valor fraco em silêncio.
@@ -12,8 +14,13 @@ export function register() {
   exigir("BETTER_AUTH_SECRET", 32);
   exigir("BETTER_AUTH_URL");
   exigir("SECURITY_HASH_SECRET", 32);
-  exigir("RESEND_API_KEY");
-  exigir("EMAIL_FROM");
+  // E-mail: EMAIL_ENABLED=false dispensa o Resend (cadastro, senha e convites avisam
+  // que o envio está indisponível). Ligado (ou sem a variável), as credenciais são obrigatórias.
+  const email = lerConfigEmail(process.env);
+  faltando.push(...email.problemas);
+  if (!email.habilitado) {
+    console.warn(JSON.stringify({ aviso: "EMAIL_ENABLED=false: nenhum e-mail sai; as telas avisam os usuários." }));
+  }
   if (process.env.BETTER_AUTH_URL && !process.env.BETTER_AUTH_URL.startsWith("https://")) {
     faltando.push("BETTER_AUTH_URL precisa começar com https:// em produção");
   }

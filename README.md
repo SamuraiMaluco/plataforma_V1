@@ -26,7 +26,7 @@ Plataforma de estudos para concursos: banco de questões, gabarito comentado e d
 | Camada | Ferramenta |
 | --- | --- |
 | Web | Next.js 16 (App Router, Cache Components) + React 19 |
-| Visual | Tailwind CSS 4, fontes Schibsted Grotesk e Source Serif 4 |
+| Visual | Tailwind CSS 4, fontes Bricolage Grotesque e Source Serif 4 |
 | Banco | PostgreSQL (local com pgAdmin; produção no Railway) + Prisma 7 com adapter `pg` |
 | Login | Better Auth (e-mail e senha, Google, verificação, recuperação) |
 | Pagamento | Mercado Pago (Checkout Pro + OAuth para conectar a conta) |
@@ -184,6 +184,19 @@ Site e banco ficam no mesmo projeto do Railway. Ainda não feito; quando for a h
 6. **Crescer:** sessão, limites e respostas ficam no banco, mas os PDFs ficam no volume, e **volume no Railway só funciona com 1 réplica**. Para várias réplicas, os PDFs precisam ir para um storage de objetos (Cloudflare R2 ou S3): é trocar só `apps/web/src/lib/arquivos.ts`. Regra das réplicas: réplicas × `DB_POOL_MAX` abaixo do limite de conexões do Postgres (~100 no plano padrão).
 7. **Resend:** sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta Resend. Dá para testar a produção com o seu e-mail; para alunos reais, verifique um domínio.
 8. **pgAdmin na produção:** no banco do Railway, aba **Connect**, use a URL **pública** para registrar um servidor novo no pgAdmin. Cuidado: ali é o banco dos alunos.
+
+## Produção sem e-mail por enquanto (`EMAIL_ENABLED=false`)
+
+Para subir antes de configurar o Resend: siga o deploy acima, mas em vez de `RESEND_API_KEY` e `EMAIL_FROM` use `EMAIL_ENABLED=false`. Nada é enviado (o código do Resend continua lá) e o log avisa a cada subida. As telas dizem a verdade antes e depois: o cadastro cria a conta e avisa que o link não foi enviado; entrar com conta não confirmada explica que não há link para reenviar; "Esqueci minha senha", troca de e-mail e convite de professor ficam indisponíveis (e as ações recusam no servidor).
+
+A confirmação de e-mail continua obrigatória. Para liberar alguém, no console do Postgres do Railway:
+
+```sql
+UPDATE usuarios SET "emailVerified" = true WHERE email = 'pessoa@exemplo.com';
+UPDATE usuarios SET papel = 'ADMIN' WHERE email = 'seu-email@exemplo.com'; -- só para você
+```
+
+Ao configurar o Resend: `RESEND_API_KEY`, `EMAIL_FROM` e `EMAIL_ENABLED=true` (ou apague a variável). Com o envio ligado, faltar uma credencial impede o site de subir.
 
 ## Documentação
 

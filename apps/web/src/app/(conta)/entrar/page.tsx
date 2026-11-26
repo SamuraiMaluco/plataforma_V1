@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { BotaoGoogle, SeparadorOu } from "@/components/botao-google";
+import { emailHabilitado } from "@/lib/email";
 import { googleLigado } from "@/lib/google";
 import { FormEntrar } from "./form-entrar";
 
@@ -21,7 +23,7 @@ export default function PaginaEntrar() {
       <div className={googleLigado ? "" : "mt-7"}>
         {/* O formulário lê ?aviso= da URL, por isso fica dentro do Suspense. */}
         <Suspense fallback={<p className="text-secundario">Carregando…</p>}>
-          <FormEntrar />
+          <FormEntrarNaExecucao />
         </Suspense>
       </div>
       <p className="mt-7 text-sm text-secundario">
@@ -32,4 +34,10 @@ export default function PaginaEntrar() {
       </p>
     </>
   );
+}
+
+// EMAIL_ENABLED é lido na execução, não no build (a página continua com a moldura estática).
+async function FormEntrarNaExecucao() {
+  await connection();
+  return <FormEntrar emailLigado={emailHabilitado()} />;
 }

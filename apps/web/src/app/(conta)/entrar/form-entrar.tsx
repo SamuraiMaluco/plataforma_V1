@@ -25,7 +25,7 @@ const ERROS_GOOGLE: Record<string, string> = {
   access_denied: "Login com Google cancelado.",
 };
 
-export function FormEntrar() {
+export function FormEntrar({ emailLigado }: { emailLigado: boolean }) {
   const router = useRouter();
   const parametros = useSearchParams();
   const aviso = parametros.get("aviso");
@@ -55,7 +55,12 @@ export function FormEntrar() {
         rememberMe: new FormData(evento.currentTarget).get("manter") === "on",
       });
       if (error) {
-        setErroGeral(mensagemDeErro(error));
+        // Conta sem confirmação e envio desligado: não dizemos "reenviamos o link".
+        setErroGeral(
+          error.code === "EMAIL_NOT_VERIFIED" && !emailLigado
+            ? "Sua conta ainda não foi confirmada e o envio de e-mails está temporariamente indisponível, então não há link para reenviar. Fale com a equipe da plataforma para confirmar seu acesso."
+            : mensagemDeErro(error),
+        );
         return;
       }
       router.replace("/painel");

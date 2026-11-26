@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm --filter @app/db conferir && turbo dev",
     "build": "turbo run build",
+    "start": "pnpm --filter web start",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "e2e": "pnpm --filter web e2e",

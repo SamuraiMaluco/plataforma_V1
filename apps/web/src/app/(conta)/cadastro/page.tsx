@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BotaoGoogle, SeparadorOu } from "@/components/botao-google";
+import { emailHabilitado } from "@/lib/email";
 import { googleLigado } from "@/lib/google";
 import { cursosAVenda } from "@/lib/vitrine";
 import { FormCadastro } from "./form-cadastro";
@@ -37,11 +38,13 @@ async function CadastroComCursos() {
   // Marca este trecho como "só na execução". cursosAVenda() continua em cache
   // ("use cache" + etiqueta catalogo): só a primeira visita depois de expirar vai ao banco.
   await connection();
+  // Lido na execução (nunca congelado no build): mudar EMAIL_ENABLED vale no próximo início.
+  const emailLigado = emailHabilitado();
   const cursos = (await cursosAVenda()).map((c) => ({ id: c.id, nome: c.nome, precoCentavos: c.precoCentavos }));
   return (
     // O curso vindo do catálogo (?curso=) é lido no navegador.
-    <Suspense fallback={<FormCadastro cursos={cursos} cursoInicial="" />}>
-      <FormCadastro cursos={cursos} />
+    <Suspense fallback={<FormCadastro cursos={cursos} cursoInicial="" emailLigado={emailLigado} />}>
+      <FormCadastro cursos={cursos} emailLigado={emailLigado} />
     </Suspense>
   );
 }

@@ -5,8 +5,11 @@ import { esqueciSenhaSchema } from "@app/validators";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { urlDoSite } from "@/lib/conta";
-import { emailComBotao, enviarEmail } from "@/lib/email";
+import { emailComBotao, emailHabilitado, enviarEmail } from "@/lib/email";
 import { MENSAGEM_LIMITE_SEGURANCA, registrarEvento, verificarLimite } from "@/lib/seguranca";
+
+const MENSAGEM_SEM_RECUPERACAO =
+  "A recuperação de senha está indisponível: o envio de e-mails está temporariamente desligado. Fale com a equipe da plataforma.";
 
 export type RespostaPedido = { ok: true } | { ok: false; mensagem: string; erros?: Record<string, string> };
 
@@ -16,6 +19,9 @@ export type RespostaPedido = { ok: true } | { ok: false; mensagem: string; erros
  * denuncia quem tem cadastro.
  */
 export async function pedirRedefinicao(email: string): Promise<RespostaPedido> {
+  // Envio desligado: recusa antes de procurar a conta (a resposta é igual para
+  // todos e nenhum token fica criado à toa).
+  if (!emailHabilitado()) return { ok: false, mensagem: MENSAGEM_SEM_RECUPERACAO };
   const v = esqueciSenhaSchema.safeParse({ email });
   if (!v.success) return { ok: false, mensagem: "Informe um e-mail válido.", erros: { email: "E-mail inválido." } };
   const cabecalhos = await headers();

@@ -4,17 +4,23 @@ import { MAX_BYTES_FOTO } from "@app/validators";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { erroDe, MensagemAcao, useAcaoFormulario, valorDe } from "@/components/admin";
+import { AvisoEmailIndisponivel } from "@/components/aviso-email";
 import { Botao, Campo } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import type { Resultado } from "@/lib/acao";
 import { mensagemDeErro } from "@/lib/erro-cliente";
 import { cancelarConvite, convidarProfessor, reativarProfessor, reenviarConvite, revogarProfessor } from "./acoes";
 
-export function FormConvite() {
+export function FormConvite({ emailLigado }: { emailLigado: boolean }) {
   const pronto = usePronto();
   const { estado, acao, pendente, versao } = useAcaoFormulario(convidarProfessor);
   return (
     <form key={versao} action={acao} className="flex flex-col gap-4 p-5 sm:p-6">
+      {emailLigado ? null : (
+        <AvisoEmailIndisponivel>
+          O convite vai por e-mail: dá para convidar quando o envio for ligado.
+        </AvisoEmailIndisponivel>
+      )}
       <MensagemAcao estado={estado} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo
@@ -40,7 +46,7 @@ export function FormConvite() {
         e-mail, ela vira de professor ao aceitar.
       </p>
       <div>
-        <Botao type="submit" disabled={!pronto || pendente}>
+        <Botao type="submit" disabled={!pronto || pendente || !emailLigado}>
           {pendente ? "Enviando…" : "Enviar convite"}
         </Botao>
       </div>

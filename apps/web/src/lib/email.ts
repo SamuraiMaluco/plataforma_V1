@@ -1,4 +1,5 @@
 import "server-only";
+import { lerConfigEmail, MENSAGEM_EMAIL_INDISPONIVEL } from "@app/validators";
 import { Resend } from "resend";
 import { NOME_APP } from "./marca";
 
@@ -11,10 +12,29 @@ type Mensagem = {
   idempotencia?: string;
 };
 
+/** EMAIL_ENABLED=false: envio desligado de propósito (deploy sem Resend). Lido a cada uso. */
+export function emailHabilitado(): boolean {
+  return lerConfigEmail(process.env).habilitado;
+}
+
+/** Envio pedido com o e-mail desligado: nunca fingimos que saiu. */
+export class EmailIndisponivel extends Error {
+  constructor() {
+    super(MENSAGEM_EMAIL_INDISPONIVEL);
+    this.name = "EmailIndisponivel";
+  }
+}
+
 // Sem RESEND_API_KEY em desenvolvimento, o e-mail aparece no terminal do
 // `pnpm dev` (com o link clicável). Em produção, a falta da chave é erro:
 // melhor o cadastro falhar visivelmente do que o aluno nunca receber o link.
 export async function enviarEmail({ para, assunto, texto, html, idempotencia }: Mensagem) {
+  // Envio desligado (EMAIL_ENABLED=false): falha de verdade, com o assunto no log
+  // (nunca o destinatário nem o link). As telas avisam antes; isto é a garantia.
+  if (!emailHabilitado()) {
+    console.warn(JSON.stringify({ email: "indisponivel", assunto }));
+    throw new EmailIndisponivel();
+  }
   // Testes de ponta a ponta: grava o e-mail num arquivo para o teste pegar o link.
   // Nunca em produção, mesmo que a variável exista por engano.
   const pastaTeste = process.env.E2E_EMAIL_DIR;

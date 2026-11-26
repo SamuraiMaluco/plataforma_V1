@@ -4,6 +4,7 @@ import { cadastroSchema, errosPorCampo, formatarPreco, SENHA_MIN } from "@app/va
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { AvisoEmailIndisponivel } from "@/components/aviso-email";
 import { Aviso, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import { authClient, mensagemDeErro } from "@/lib/auth-client";
@@ -17,19 +18,36 @@ function useCursoDaUrl(cursos: CursoOpcao[]) {
   return cursos.some((c) => c.id === id) ? id : "";
 }
 
-export function FormCadastro({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInicial?: string }) {
+export function FormCadastro({
+  cursos,
+  cursoInicial,
+  emailLigado,
+}: {
+  cursos: CursoOpcao[];
+  cursoInicial?: string;
+  /** Envio de e-mails ligado (EMAIL_ENABLED). Desligado: avisa antes e depois, sem fingir envio. */
+  emailLigado: boolean;
+}) {
   return cursoInicial === undefined ? (
-    <ComUrl cursos={cursos} />
+    <ComUrl cursos={cursos} emailLigado={emailLigado} />
   ) : (
-    <Formulario cursos={cursos} cursoInicial={cursoInicial} />
+    <Formulario cursos={cursos} cursoInicial={cursoInicial} emailLigado={emailLigado} />
   );
 }
 
-function ComUrl({ cursos }: { cursos: CursoOpcao[] }) {
-  return <Formulario cursos={cursos} cursoInicial={useCursoDaUrl(cursos)} />;
+function ComUrl({ cursos, emailLigado }: { cursos: CursoOpcao[]; emailLigado: boolean }) {
+  return <Formulario cursos={cursos} cursoInicial={useCursoDaUrl(cursos)} emailLigado={emailLigado} />;
 }
 
-function Formulario({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInicial: string }) {
+function Formulario({
+  cursos,
+  cursoInicial,
+  emailLigado,
+}: {
+  cursos: CursoOpcao[];
+  cursoInicial: string;
+  emailLigado: boolean;
+}) {
   const pronto = usePronto();
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -72,6 +90,23 @@ function Formulario({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInici
     }
   }
 
+  if (emailEnviado && !emailLigado) {
+    // Conta criada, mas o link de confirmação NÃO saiu: dizemos isso com todas as letras.
+    return (
+      <div role="status">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Conta criada, falta confirmar</h1>
+        <p className="mt-3 text-secundario">
+          Sua conta com <strong className="font-semibold text-tinta">{emailEnviado}</strong> foi criada, mas o link de
+          confirmação não foi enviado: o envio de e-mails está temporariamente indisponível.
+        </p>
+        <p className="mt-3 text-sm text-secundario">
+          Por segurança, a conta só entra depois de confirmada. Fale com a equipe da plataforma para confirmar seu
+          acesso.
+        </p>
+      </div>
+    );
+  }
+
   if (emailEnviado) {
     return (
       <div role="status">
@@ -92,6 +127,11 @@ function Formulario({ cursos, cursoInicial }: { cursos: CursoOpcao[]; cursoInici
       <h1 className="text-2xl font-semibold tracking-[-0.02em]">Criar conta</h1>
       <p className="mt-1 text-secundario">Escolha seu curso; o pagamento vem depois de confirmar o e-mail.</p>
       <form onSubmit={enviar} method="post" noValidate className="mt-7 flex flex-col gap-5">
+        {emailLigado ? null : (
+          <AvisoEmailIndisponivel>
+            Você pode criar a conta, mas o link de confirmação não será enviado agora; a equipe confirma seu acesso.
+          </AvisoEmailIndisponivel>
+        )}
         {erroGeral ? <Aviso tipo="erro">{erroGeral}</Aviso> : null}
         <Campo id="nome" name="nome" rotulo="Nome" autoComplete="name" erro={erros.nome} />
         <Campo id="email" name="email" type="email" rotulo="E-mail" autoComplete="email" erro={erros.email} />

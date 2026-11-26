@@ -2,6 +2,7 @@ import { prisma } from "@app/db";
 import type { Metadata } from "next";
 import { Cartao } from "@/components/ui";
 import { urlFoto } from "@/lib/autoria";
+import { emailHabilitado } from "@/lib/email";
 import { googleLigado } from "@/lib/google";
 import { ehEquipe } from "@/lib/papeis";
 import { exigirUsuario, idDaSessaoAtual } from "@/lib/sessao";
@@ -110,7 +111,7 @@ export default async function MinhaConta({ searchParams }: PageProps<"/conta">) 
           <p className="mb-4">
             <span className="text-secundario">Hoje:</span> <span className="font-medium">{conta.email}</span>
           </p>
-          <FormEmail />
+          <FormEmail emailLigado={emailHabilitado()} />
         </Secao>
 
         <Secao titulo="Senha">

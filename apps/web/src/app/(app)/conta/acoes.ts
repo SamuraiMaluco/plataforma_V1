@@ -8,7 +8,7 @@ import {
   trocarSenhaDaConta,
   VALIDADE_TROCA_EMAIL_MS,
 } from "@app/db";
-import { trocarEmailSchema, trocarSenhaSchema } from "@app/validators";
+import { MENSAGEM_EMAIL_INDISPONIVEL, trocarEmailSchema, trocarSenhaSchema } from "@app/validators";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import {
@@ -20,7 +20,7 @@ import {
   urlDoSite,
 } from "@/lib/conta";
 import { COOKIE_SEGURO } from "@/lib/cookies-sessao";
-import { emailComBotao, enviarEmail } from "@/lib/email";
+import { emailComBotao, emailHabilitado, enviarEmail } from "@/lib/email";
 import { COOKIE_VINCULO, googleLigado, VALIDADE_VINCULO_MS } from "@/lib/google";
 import { MENSAGEM_LIMITE_SEGURANCA, registrarEvento, verificarLimite } from "@/lib/seguranca";
 import { exigirUsuarioNaAcao, idDaSessaoAtual } from "@/lib/sessao";
@@ -141,6 +141,10 @@ export async function encerrarTodasSessoes(): Promise<RespostaConta> {
  */
 export async function pedirTrocaEmail(dados: { novoEmail: string; senhaAtual: string }): Promise<RespostaConta> {
   const usuario = await exigirUsuarioNaAcao();
+  // Sem envio de e-mail o endereço novo não teria como ser confirmado.
+  if (!emailHabilitado()) {
+    return { ok: false, mensagem: `${MENSAGEM_EMAIL_INDISPONIVEL} A troca de e-mail volta quando o envio for ligado.` };
+  }
   const cabecalhos = await headers();
   const limite = await verificarLimite("TROCA_EMAIL", { cabecalhos, usuarioId: usuario.id });
   if (!limite.ok) return { ok: false, mensagem: MENSAGEM_LIMITE_SEGURANCA };

@@ -1,14 +1,14 @@
 "use server";
 
 import { gerarToken, hashToken, normalizarEmail, prisma } from "@app/db";
-import { conviteSchema, VALIDADE_CONVITE_DIAS } from "@app/validators";
+import { conviteSchema, MENSAGEM_EMAIL_INDISPONIVEL, VALIDADE_CONVITE_DIAS } from "@app/validators";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import { falhaDeValidacao, gravar, lerFormulario, type Resultado } from "@/lib/acao";
 import { urlDoSite } from "@/lib/conta";
-import { emailComBotao, enviarEmail } from "@/lib/email";
+import { emailComBotao, emailHabilitado, enviarEmail } from "@/lib/email";
 import { NOME_APP } from "@/lib/marca";
 import { registrarEvento } from "@/lib/seguranca";
 import { exigirAdminNaAcao } from "@/lib/sessao";
@@ -39,6 +39,13 @@ function enviarConvite(email: string, nome: string, token: string) {
 
 export async function convidarProfessor(_: Resultado | null, fd: FormData): Promise<Resultado> {
   const admin = await exigirAdminNaAcao();
+  if (!emailHabilitado()) {
+    return {
+      ok: false,
+      valores: lerFormulario(fd),
+      mensagem: `${MENSAGEM_EMAIL_INDISPONIVEL} O convite não pode ser enviado agora.`,
+    };
+  }
   const valores = lerFormulario(fd);
   const v = conviteSchema.safeParse(valores);
   if (!v.success) return falhaDeValidacao(v.error, valores);
@@ -83,6 +90,9 @@ export async function convidarProfessor(_: Resultado | null, fd: FormData): Prom
 /** Gera um link novo (o antigo deixa de valer) e manda de novo. */
 export async function reenviarConvite(id: string): Promise<Resultado> {
   const admin = await exigirAdminNaAcao();
+  if (!emailHabilitado()) {
+    return { ok: false, mensagem: `${MENSAGEM_EMAIL_INDISPONIVEL} O convite não pode ser enviado agora.` };
+  }
   if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Convite inválido." };
   const c = await prisma.conviteProfessor.findUnique({ where: { id } });
   if (!c || c.aceitoEm || c.canceladoEm) return { ok: false, mensagem: "Este convite não está mais pendente." };

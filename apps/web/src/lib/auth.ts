@@ -7,7 +7,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { nextCookies } from "better-auth/next-js";
 import { adapterSeguro } from "./adapter-seguro";
 import { COOKIE_SEGURO, NOME_COOKIE_SESSAO } from "./cookies-sessao";
-import { emailComBotao, enviarEmail } from "./email";
+import { emailComBotao, emailHabilitado, enviarEmail } from "./email";
 import { COOKIE_VINCULO, socialGoogle } from "./google";
 import {
   MENSAGEM_LIMITE_SEGURANCA,
@@ -120,6 +120,12 @@ export const auth = betterAuth({
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
+      // Envio desligado: a conta continua exigindo a confirmação (nada é liberado) e
+      // as telas de cadastro e de entrar dizem que o link não pôde ser enviado.
+      if (!emailHabilitado()) {
+        console.warn(JSON.stringify({ email: "indisponivel", assunto: "Confirme seu e-mail" }));
+        return;
+      }
       const { texto, html } = emailComBotao({
         titulo: "Confirme seu e-mail",
         paragrafo: `Olá, ${user.name}. Falta só confirmar seu e-mail para começar a resolver questões.`,
