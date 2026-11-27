@@ -196,6 +196,14 @@ UPDATE usuarios SET "emailVerified" = true WHERE email = 'pessoa@exemplo.com';
 UPDATE usuarios SET papel = 'ADMIN' WHERE email = 'seu-email@exemplo.com'; -- só para você
 ```
 
+**Conferir o que subiu.** A primeira linha do log de cada subida diz o commit no ar e o que o servidor recebeu (só "definida"/"ausente", nunca valores):
+
+```json
+{"configuracao":"subida","commit":"44dbe4e","EMAIL_ENABLED":"false","DATABASE_URL":"definida","BETTER_AUTH_URL":"definida",...}
+```
+
+Se `commit` não for o último do GitHub, o Railway está rodando código antigo. Se `EMAIL_ENABLED` vier `ausente (vale true)`, a variável não chegou ao serviço do site (confira se foi criada no serviço certo e se as mudanças pendentes foram aplicadas com **Deploy**).
+
 Ao configurar o Resend: `RESEND_API_KEY`, `EMAIL_FROM` e `EMAIL_ENABLED=true` (ou apague a variável). Com o envio ligado, faltar uma credencial impede o site de subir.
 
 ## Documentação

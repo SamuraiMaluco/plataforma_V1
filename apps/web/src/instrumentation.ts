@@ -1,10 +1,12 @@
-import { lerConfigEmail } from "@app/validators";
+import { lerConfigEmail, resumoDaConfiguracao } from "@app/validators";
 
 // Roda uma vez quando o servidor sobe. Em produção, variável crítica faltando
 // para o servidor na hora, com a lista do que falta (só os nomes, nunca valores),
 // em vez de o site subir e falhar depois, ou cair num valor fraco em silêncio.
 export function register() {
   if (process.env.NODE_ENV !== "production" || process.env.NEXT_PHASE === "phase-production-build") return;
+  // Primeira linha do log: commit no ar e o que chegou de configuração (sem valores).
+  console.warn(JSON.stringify(resumoDaConfiguracao(process.env)));
   const faltando: string[] = [];
   const exigir = (nome: string, minimo = 1) => {
     if ((process.env[nome] ?? "").length < minimo)
