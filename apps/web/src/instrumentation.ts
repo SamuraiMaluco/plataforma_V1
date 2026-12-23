@@ -47,7 +47,18 @@ export function register() {
   if ((process.env.MP_CLIENT_ID || process.env.MP_ACCESS_TOKEN) && (process.env.TAREFAS_SEGREDO ?? "").length < 32) {
     faltando.push("TAREFAS_SEGREDO (32+ caracteres; usado pelo agendador que confere os pagamentos)");
   }
-  if (process.env.MP_ACCESS_TOKEN?.startsWith("TEST-")) {
+  // Ambiente de pagamento (Ciclo 3): "producao" (padrão aqui) nunca libera curso
+  // por pagamento de teste. Homologação = outro servidor, com banco próprio e
+  // MP_AMBIENTE=teste; nunca o servidor de vendas.
+  const ambiente = process.env.MP_AMBIENTE;
+  if (ambiente && ambiente !== "producao" && ambiente !== "teste") {
+    faltando.push('MP_AMBIENTE precisa ser "producao" ou "teste" (ou ficar vazia = producao)');
+  }
+  if (ambiente === "teste") {
+    console.warn(
+      JSON.stringify({ aviso: "MP_AMBIENTE=teste: pagamentos de TESTE liberam cursos. Só em homologação." }),
+    );
+  } else if (process.env.MP_ACCESS_TOKEN?.startsWith("TEST-")) {
     faltando.push("MP_ACCESS_TOKEN de teste (TEST-...) em produção: use a credencial de produção");
   }
   if (faltando.length > 0) {

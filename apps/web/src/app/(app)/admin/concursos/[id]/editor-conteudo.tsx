@@ -268,7 +268,7 @@ export function EditorConteudo({
             <button
               type="button"
               onClick={() => setRecolhidos(todosRecolhidos ? new Set() : new Set(vista.map((m) => m.id)))}
-              className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-[#eef2f7]"
+              className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-hover"
             >
               {todosRecolhidos ? "Expandir todos" : "Recolher todos"}
             </button>
@@ -494,7 +494,7 @@ export function EditorConteudo({
                     type="button"
                     disabled={pendente}
                     onClick={() => passoAula(a.aulaId, 1)}
-                    className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-[#eef2f7] disabled:opacity-55"
+                    className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-hover disabled:opacity-55"
                   >
                     Pôr num módulo
                   </button>
@@ -646,7 +646,7 @@ function LinhaAula({
         type="button"
         onClick={aoEditar}
         aria-label={`Editar aula ${aula.titulo}`}
-        className="min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-[#eef2f7]"
+        className="min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-hover"
       >
         Editar
       </button>
@@ -1137,7 +1137,7 @@ function FormAula({
           Mais opções (assunto, duração, texto)
         </summary>
         <div className="mt-3 flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[1fr_160px]">
             <Seletor
               id={`${p}-assunto`}
               name="assuntoId"

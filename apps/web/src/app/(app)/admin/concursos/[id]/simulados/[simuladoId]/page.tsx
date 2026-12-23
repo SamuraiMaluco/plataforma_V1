@@ -187,7 +187,7 @@ export default async function MontarSimulado({
         <AcoesSimulado simuladoId={s.id} publicado={publicado} vazio={s.questoes.length === 0} />
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Cartao>
           <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
             Questões do simulado ({s.questoes.length})
@@ -264,7 +264,7 @@ export default async function MontarSimulado({
                 </label>
                 <button
                   type="submit"
-                  className="min-h-10 rounded-lg border border-borda-forte bg-cartao px-4 text-sm font-semibold hover:bg-[#eef2f7]"
+                  className="min-h-10 rounded-lg border border-borda-forte bg-cartao px-4 text-sm font-semibold hover:bg-hover"
                 >
                   Buscar
                 </button>

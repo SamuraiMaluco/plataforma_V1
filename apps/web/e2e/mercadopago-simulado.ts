@@ -7,11 +7,12 @@ import { createServer, type Server } from "node:http";
 
 export const PORTA_MP = 4010;
 export const URL_MP = `http://localhost:${PORTA_MP}`;
-export const TOKEN_MP = "TEST-e2e-token";
+export const CONTA_MP = "987654321";
+/** Token "do servidor" (MP_ACCESS_TOKEN): como os reais, termina no número da conta. */
+export const TOKEN_MP = `TEST-e2e-${CONTA_MP}`;
 export const SEGREDO_MP = "segredo-e2e-webhook";
 export const CLIENT_ID_MP = "e2e-aplicacao";
 export const CLIENT_SECRET_MP = "e2e-segredo-aplicacao";
-export const CONTA_MP = "987654321";
 /** Segredo do agendador (rota /api/tarefas/reconciliar) nos testes. */
 export const SEGREDO_TAREFAS = "segredo-e2e-do-agendador-com-mais-de-32-caracteres";
 
@@ -21,6 +22,10 @@ type Pagamento = {
   external_reference: string;
   transaction_amount: number;
   currency_id: string;
+  /** Conta que recebeu (padrão: CONTA_MP). */
+  collector_id?: string;
+  /** Padrão: false (pagamento de teste, como no sandbox). */
+  live_mode?: boolean;
 };
 
 export function iniciarMercadoPagoSimulado(): Promise<Server> {
@@ -28,7 +33,10 @@ export function iniciarMercadoPagoSimulado(): Promise<Server> {
   const preferencias = new Map<string, { ref: string; voltar: string }>();
   // OAuth: código -> desafio PKCE; tokens emitidos; último token usado numa preferência.
   const codigos = new Map<string, { desafio: string; redirect: string }>();
-  const tokens = new Set<string>([TOKEN_MP]);
+  // Token -> conta dona dele. Cada conta só enxerga os próprios pagamentos (como a API real).
+  const tokens = new Map<string, string>([[TOKEN_MP, CONTA_MP]]);
+  // Conta que a próxima autorização OAuth conecta (o teste troca para simular outra conta).
+  let proximaConta = CONTA_MP;
   let ultimoToken = "";
   let n = 0;
   // Falha temporária: as próximas N chamadas à API respondem 500.
@@ -43,8 +51,23 @@ export function iniciarMercadoPagoSimulado(): Promise<Server> {
     };
     if (url.pathname === "/__simulado/pagamentos" && req.method === "POST") {
       const p = JSON.parse(texto) as Pagamento;
-      pagamentos.set(p.id, p);
-      return json(201, p);
+      // Como a API real: tarifa do vendedor (4,99% simulado), líquido e datas.
+      const taxa = Math.round(p.transaction_amount * 4.99) / 100;
+      const completo = {
+        collector_id: CONTA_MP,
+        live_mode: false,
+        fee_details: [{ type: "mercadopago_fee", amount: taxa, fee_payer: "collector" }],
+        transaction_details: { net_received_amount: Math.round((p.transaction_amount - taxa) * 100) / 100 },
+        date_approved: new Date().toISOString(),
+        money_release_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        ...p,
+      };
+      pagamentos.set(p.id, completo);
+      return json(201, completo);
+    }
+    if (url.pathname === "/__simulado/proxima-conta" && req.method === "POST") {
+      proximaConta = String(JSON.parse(texto).conta ?? CONTA_MP);
+      return json(200, { conta: proximaConta });
     }
     if (url.pathname === "/__simulado/ultimo-token") return json(200, { token: ultimoToken });
     if (url.pathname === "/__simulado/falhar" && req.method === "POST") {
@@ -55,9 +78,13 @@ export function iniciarMercadoPagoSimulado(): Promise<Server> {
       falhas -= 1;
       return json(500, { message: "falha simulada" });
     }
+    const contaDoBearer = tokens.get((req.headers.authorization ?? "").replace(/^Bearer /, ""));
     if (url.pathname === "/v1/payments/search" && req.method === "GET") {
+      if (!contaDoBearer) return json(401, { message: "invalid token" });
       const ref = url.searchParams.get("external_reference");
-      const results = [...pagamentos.values()].filter((p) => p.external_reference === ref).reverse();
+      const results = [...pagamentos.values()]
+        .filter((p) => p.external_reference === ref && p.collector_id === contaDoBearer)
+        .reverse();
       return json(200, { results, paging: { total: results.length } });
     }
     if (url.pathname === "/authorization") {
@@ -93,13 +120,14 @@ export function iniciarMercadoPagoSimulado(): Promise<Server> {
       } else if (corpo.grant_type !== "refresh_token") {
         return json(400, { message: "grant" });
       }
-      const token = `APP_USR-oauth-${++n}`;
-      tokens.add(token);
+      const conta = proximaConta;
+      const token = `APP_USR-oauth-${++n}-${conta}`;
+      tokens.set(token, conta);
       return json(200, {
         access_token: token,
         refresh_token: `TG-refresh-${n}`,
         expires_in: 15_552_000,
-        user_id: Number(CONTA_MP),
+        user_id: Number(conta),
       });
     }
     if (url.pathname === "/checkout") {
@@ -122,7 +150,8 @@ export function iniciarMercadoPagoSimulado(): Promise<Server> {
     const m = url.pathname.match(/^\/v1\/payments\/(\d+)$/);
     if (m && req.method === "GET") {
       const p = pagamentos.get(m[1] as string);
-      return p ? json(200, p) : json(404, { message: "not found" });
+      // Pagamento de outra conta: a API não mostra (404).
+      return p && p.collector_id === tokens.get(bearer) ? json(200, p) : json(404, { message: "not found" });
     }
     json(404, { message: "rota desconhecida" });
   });

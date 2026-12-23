@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { hashSenhaDaConta, senhaConfere } from "@/lib/conta";
 import { COOKIE_SEGURO } from "@/lib/cookies-sessao";
 import {
+  ambientePagamento,
   COOKIE_OAUTH_MP,
   conexaoDisponivel,
   desconectarMercadoPago,
@@ -21,26 +22,38 @@ export type RespostaConexao =
   | { ok: false; mensagem: string; erros?: Record<string, string> };
 
 /**
- * Primeiro passo do "Conectar Mercado Pago": confere a senha do admin (trocar
- * a conta que recebe o dinheiro é sensível), guarda num cookie assinado o
- * estado e o verificador PKCE (presos a esta sessão, 10 minutos) e devolve o
- * endereço da página de autorização do Mercado Pago.
+ * Mexer na conta que recebe o dinheiro é sensível: o admin confirma a senha de
+ * novo (reautenticação), com limite de tentativas. Devolve o erro para a tela ou null.
  */
-export async function iniciarConexao(dados: { senhaAtual: string; teste: boolean }): Promise<RespostaConexao> {
-  const admin = await exigirAdminNaAcao();
-  if (!conexaoDisponivel)
-    return { ok: false, mensagem: "A aplicação do Mercado Pago ainda não está configurada no servidor." };
-  const limite = await verificarLimite("CONECTAR_PAGAMENTO", { cabecalhos: await headers(), usuarioId: admin.id });
+async function conferirSenhaDoAdmin(adminId: string, senhaAtual: unknown): Promise<RespostaConexao | null> {
+  const limite = await verificarLimite("CONECTAR_PAGAMENTO", { cabecalhos: await headers(), usuarioId: adminId });
   if (!limite.ok) return { ok: false, mensagem: MENSAGEM_LIMITE_SEGURANCA };
-  const senha = typeof dados.senhaAtual === "string" ? dados.senhaAtual : "";
+  const senha = typeof senhaAtual === "string" ? senhaAtual : "";
   if (!senha || senha.length > 128)
     return { ok: false, mensagem: "Confira os campos.", erros: { senhaAtual: "Informe sua senha." } };
-  const hash = await hashSenhaDaConta(admin.id);
+  const hash = await hashSenhaDaConta(adminId);
   if (!hash)
     return { ok: false, mensagem: "Sua conta entra só pelo Google: crie uma senha antes (Esqueci minha senha)." };
   if (!(await senhaConfere(hash, senha))) {
     return { ok: false, mensagem: "Confira os campos.", erros: { senhaAtual: "Senha incorreta." } };
   }
+  return null;
+}
+
+/**
+ * Primeiro passo do "Conectar Mercado Pago": confere a senha do admin, guarda
+ * num cookie assinado o estado e o verificador PKCE (presos a esta sessão,
+ * 10 minutos) e devolve o endereço da página de autorização do Mercado Pago.
+ */
+export async function iniciarConexao(dados: { senhaAtual: string; teste: boolean }): Promise<RespostaConexao> {
+  const admin = await exigirAdminNaAcao();
+  if (!conexaoDisponivel)
+    return { ok: false, mensagem: "A aplicação do Mercado Pago ainda não está configurada no servidor." };
+  if (dados.teste === true && ambientePagamento() === "producao") {
+    return { ok: false, mensagem: "Conta de teste não pode receber neste servidor (ambiente de produção)." };
+  }
+  const recusa = await conferirSenhaDoAdmin(admin.id, dados.senhaAtual);
+  if (recusa) return recusa;
   const sessaoId = await idDaSessaoAtual();
   if (!sessaoId) return { ok: false, mensagem: "Sua sessão expirou. Entre de novo." };
 
@@ -67,15 +80,26 @@ export async function iniciarConexao(dados: { senhaAtual: string; teste: boolean
   return { ok: true, url: urlDeAutorizacao(estado, desafio) };
 }
 
-export async function desconectarConta(): Promise<RespostaConexao> {
+/**
+ * Desconecta a conta ativa (com a senha do admin). Ela fica no histórico: os
+ * pagamentos que já recebeu continuam sendo conferidos e acompanhados.
+ */
+export async function desconectarConta(dados: { senhaAtual: string }): Promise<RespostaConexao> {
   const admin = await exigirAdminNaAcao();
-  const havia = await desconectarMercadoPago();
-  if (havia) {
+  const recusa = await conferirSenhaDoAdmin(admin.id, dados?.senhaAtual);
+  if (recusa) return recusa;
+  const conta = await desconectarMercadoPago(admin.id);
+  if (conta) {
     await registrarEvento("PAGAMENTO_DESCONECTADO", {
       cabecalhos: await headers(),
       usuarioId: admin.id,
-      detalhe: "mercadopago",
+      detalhe: `mercadopago:${conta}`,
     });
   }
-  return { ok: true, mensagem: havia ? "Conta do Mercado Pago desconectada." : "Não havia conta conectada." };
+  return {
+    ok: true,
+    mensagem: conta
+      ? "Conta desconectada. Os pagamentos que ela já recebeu continuam sendo conferidos."
+      : "Não havia conta conectada.",
+  };
 }

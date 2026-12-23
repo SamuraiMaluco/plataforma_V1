@@ -15,8 +15,9 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
           aria-label="Navegação principal"
           className="flex min-w-0 flex-[1_1_232px] flex-col gap-9 bg-oceano px-4 py-7 text-white max-[791px]:gap-4 max-[791px]:py-4"
         >
-          <Link href="/painel" aria-label="Início" className="self-start rounded-lg px-2">
+          <Link href="/painel" className="self-start rounded-lg px-2">
             <Marca claro />
+            <span className="sr-only">, início</span>
           </Link>
 
           <ul className="flex flex-col gap-1 max-[791px]:-mx-1 max-[791px]:flex-row max-[791px]:overflow-x-auto max-[791px]:px-1">

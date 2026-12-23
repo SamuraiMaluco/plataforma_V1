@@ -23,7 +23,7 @@ export async function ProgressoAulas({ usuarioId, acesso }: { usuarioId: string;
             <li key={curso.id}>
               <Link
                 href={`/cursos/${curso.id}`}
-                className="grid gap-x-6 gap-y-2 px-5 py-4 hover:bg-superficie sm:grid-cols-[1fr_200px] sm:items-center sm:px-6"
+                className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-2 px-5 py-4 hover:bg-superficie sm:grid-cols-[1fr_200px] sm:items-center sm:px-6"
               >
                 <span className="font-medium">{curso.nome}</span>
                 <span>

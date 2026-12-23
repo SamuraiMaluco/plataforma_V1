@@ -7,7 +7,13 @@ import { Aviso, Botao, Campo, Seletor } from "@/components/ui";
 import { usePronto } from "@/components/use-pronto";
 import type { Resultado } from "@/lib/acao";
 import { mensagemDeErro } from "@/lib/erro-cliente";
-import { cancelarPedidoAdmin, concederPorEmail, conferirPedidosAgora, confirmarPagamento } from "./acoes";
+import {
+  cancelarPedidoAdmin,
+  concederPorEmail,
+  conferirPedidosAgora,
+  confirmarPagamento,
+  marcarOcorrenciaResolvida,
+} from "./acoes";
 
 /** Confirmar pagamento / cancelar um pedido aberto. */
 export function AcoesPedido({ id, numero, confirmarManual }: { id: string; numero: number; confirmarManual: boolean }) {
@@ -70,7 +76,7 @@ export function FormConceder({ cursos }: { cursos: { id: string; nome: string }[
   return (
     <form key={versao} action={acao} className="flex flex-col gap-4 p-5 sm:p-6">
       <MensagemAcao estado={estado} />
-      <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
         <Campo
           id="conceder-email"
           name="email"
@@ -135,5 +141,38 @@ export function BotaoConferir() {
       </Botao>
       {mensagem ? <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso> : null}
     </div>
+  );
+}
+
+export function BotaoResolverOcorrencia({ id }: { id: string }) {
+  const [pendente, iniciar] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={pendente}
+        onClick={() => {
+          if (!window.confirm("Marcar como resolvida? Faça isso depois de tratar o pagamento no Mercado Pago.")) return;
+          setErro(null);
+          iniciar(async () => {
+            try {
+              const r = await marcarOcorrenciaResolvida(id);
+              if (!r.ok) setErro(r.mensagem ?? "Não foi possível.");
+            } catch (falha) {
+              setErro(mensagemDeErro(falha));
+            }
+          });
+        }}
+        className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-hover disabled:opacity-55"
+      >
+        {pendente ? "…" : "Marcar como resolvida"}
+      </button>
+      {erro ? (
+        <span role="alert" className="max-w-60 text-right text-xs text-erro">
+          {erro}
+        </span>
+      ) : null}
+    </span>
   );
 }

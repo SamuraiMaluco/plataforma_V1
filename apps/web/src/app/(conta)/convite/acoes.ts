@@ -1,11 +1,12 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { hashToken, normalizarEmail, prisma } from "@app/db";
+import { normalizarEmail, prisma } from "@app/db";
 import { aceiteConviteSchema, errosPorCampo } from "@app/validators";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { gerarHashSenha } from "@/lib/conta";
+import { lerConvite } from "@/lib/convite";
 import { MENSAGEM_LIMITE_SEGURANCA, registrarEvento, verificarLimite } from "@/lib/seguranca";
 import { usuarioOpcional } from "@/lib/sessao";
 import { VERSAO_TERMOS } from "@/lib/termos";
@@ -14,22 +15,6 @@ import { VERSAO_TERMOS } from "@/lib/termos";
 // só o hash). O e-mail da conta é sempre o do convite: ninguém escolhe outro.
 
 export type RespostaConvite = { ok: false; mensagem?: string; erros?: Record<string, string> };
-
-const TOKEN = /^[A-Za-z0-9_-]{20,100}$/;
-
-export type SituacaoConvite =
-  | { ok: true; id: string; nome: string; email: string }
-  | { ok: false; motivo: "invalido" | "expirado" | "usado" | "cancelado" };
-
-export async function lerConvite(token: string): Promise<SituacaoConvite> {
-  if (!TOKEN.test(token)) return { ok: false, motivo: "invalido" };
-  const c = await prisma.conviteProfessor.findUnique({ where: { tokenHash: hashToken(token) } });
-  if (!c) return { ok: false, motivo: "invalido" };
-  if (c.aceitoEm) return { ok: false, motivo: "usado" };
-  if (c.canceladoEm) return { ok: false, motivo: "cancelado" };
-  if (c.expiraEm <= new Date()) return { ok: false, motivo: "expirado" };
-  return { ok: true, id: c.id, nome: c.nome, email: c.email };
-}
 
 const MENSAGEM_LINK = "Este convite não vale mais. Peça um link novo a quem convidou você.";
 

@@ -120,7 +120,7 @@ export function BotaoTexto({ children, ...props }: React.ComponentProps<"button"
   return (
     <button
       type="button"
-      className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-[#eef2f7] disabled:opacity-55"
+      className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-hover disabled:opacity-55"
       {...props}
     >
       {children}

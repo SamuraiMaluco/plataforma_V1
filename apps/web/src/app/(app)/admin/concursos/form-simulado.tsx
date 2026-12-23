@@ -63,7 +63,7 @@ export function FormSimulado({
           ))}
         </Seletor>
       ) : null}
-      <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[1fr_180px]">
         <Campo
           id={`${prefixo}-titulo`}
           name="titulo"

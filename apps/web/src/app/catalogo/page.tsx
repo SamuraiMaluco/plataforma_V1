@@ -19,8 +19,9 @@ export default function Catalogo() {
     <div className="min-h-screen bg-superficie">
       <div className="fundo-oceano text-white">
         <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-6">
-          <Link href="/" aria-label="Página inicial" className="rounded-lg">
+          <Link href="/" className="rounded-lg">
             <Marca claro />
+            <span className="sr-only">, página inicial</span>
           </Link>
           <Link
             href="/entrar"

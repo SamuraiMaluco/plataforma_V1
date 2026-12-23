@@ -1,9 +1,10 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./base";
 import { aceitarConfirmacao, cadastrarEConfirmar, criarQuestaoPublicada, emailUnico, sql, tornarAdmin } from "./util";
 
 // Gestão do admin: abas (Banco de questões com Pendentes e Importar dentro),
 // aba Simulados (criar com curso, tempo, ordem; organizar/embaralhar) e
-// Financeiro (receita, despesas, renda bruta e líquida).
+// Financeiro (bruto, taxas, reembolsos, receita líquida, despesas, resultado operacional).
 test.skip(({ isMobile }) => isMobile, "admin testado no computador");
 
 const s = Math.random().toString(36).slice(2, 7).toUpperCase();
@@ -110,7 +111,7 @@ test("abas, simulados (ordem por disciplina e embaralhada) e financeiro com desp
   // --- Financeiro ---------------------------------------------------------------
   await abas.getByRole("link", { name: "Financeiro" }).click();
   await expect(page.getByRole("heading", { name: "Financeiro" })).toBeVisible();
-  const despesasAntes = await valorDoCartao(page, "Despesas");
+  const despesasAntes = await valorDoCartao(page, "Despesas operacionais");
   await page.getByRole("navigation", { name: "Financeiro" }).getByRole("link", { name: "Despesas" }).click();
   await page.getByLabel("Descrição").filter({ visible: true }).fill(`Servidor E2E ${s}`);
   await page.getByLabel("Valor (R$)").filter({ visible: true }).fill("12,34");
@@ -124,13 +125,17 @@ test("abas, simulados (ordem por disciplina e embaralhada) e financeiro com desp
   await page.getByRole("navigation", { name: "Financeiro" }).getByRole("link", { name: "Resumo" }).click();
   await page.getByRole("link", { name: "Este mês" }).click();
   await expect(page).toHaveURL(/periodo=mes/);
-  // Renda líquida = receita bruta − despesas, sempre.
-  const bruta = await valorDoCartao(page, "Receita bruta");
-  const despesas = await valorDoCartao(page, "Despesas");
-  expect(await valorDoCartao(page, "Renda líquida")).toBe(bruta - despesas);
+  // Receita líquida = bruto − taxas − reembolsos; resultado = líquida − despesas, sempre.
+  const bruta = await valorDoCartao(page, "Faturamento bruto");
+  const taxas = await valorDoCartao(page, "Taxas do Mercado Pago");
+  const reembolsos = await valorDoCartao(page, "Reembolsos");
+  const liquida = await valorDoCartao(page, "Receita líquida");
+  expect(liquida).toBe(bruta - taxas - reembolsos);
+  const despesas = await valorDoCartao(page, "Despesas operacionais");
+  expect(await valorDoCartao(page, "Resultado operacional")).toBe(liquida - despesas);
   await page.getByRole("link", { name: "Últimos 12 meses" }).click();
   await expect(page).toHaveURL(/periodo=12m/);
-  expect(await valorDoCartao(page, "Despesas")).toBe(despesasAntes + 1234);
+  expect(await valorDoCartao(page, "Despesas operacionais")).toBe(despesasAntes + 1234);
   await expect(page.getByText("Ver em tabela")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Despesas por categoria" })).toBeVisible();
 

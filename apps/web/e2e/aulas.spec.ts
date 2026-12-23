@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./base";
 import { cadastrarEConfirmar, criarQuestaoPublicada, emailUnico, matricular, sql, tornarAdmin } from "./util";
 
 // Aulas: admin cadastra (vídeo do YouTube + PDF) e monta o curso do concurso;

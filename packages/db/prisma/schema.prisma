@@ -609,12 +609,31 @@ model Pedido {
   mpLinkPagamento String?
   mpPreferenciaExpiraEm DateTime?
   mpPagamentoId String? @unique
+  // Conta do Mercado Pago que recebe este pedido (a ativa quando o checkout abriu).
+  // O pagamento só libera se o collector_id for esta conta.
+  mpContaId     String?
+  // Reconciliação: última conferência na API e falhas seguidas (prioriza os nunca conferidos).
+  mpConferidoEm DateTime?
+  mpFalhasConferencia Int @default(0) @db.SmallInt
+  // Números REAIS informados pelo Mercado Pago para o pagamento que confirmou o
+  // pedido (vazios = não informados: nunca estimados). Taxa = soma do fee_details
+  // pago pelo vendedor; líquido = transaction_details.net_received_amount.
+  mpTaxaCentavos    Int?
+  mpLiquidoCentavos Int?
+  // Aprovação no Mercado Pago (date_approved) e liberação do dinheiro na conta (money_release_date).
+  mpAprovadoEm      DateTime?
+  mpLiberacaoEm     DateTime?
+  // Por que foi estornado: "estorno" (devolução), "contestacao" (chargeback) ou "admin".
+  estornoTipo       String?
+  ocorrencias   OcorrenciaPagamento[]
 
   // Um pedido aberto por aluno e curso: clicar duas vezes não duplica.
   @@unique([usuarioId, concursoId], where: { status: "PENDENTE" }, map: "pedidos_um_pendente_key")
   @@index([status, criadoEm])
   @@index([usuarioId, criadoEm])
   @@index([concursoId])
+  @@index([status, mpConferidoEm])
+  @@index([status, estornadoEm])
   @@map("pedidos")
 }
 
@@ -628,6 +647,13 @@ model Matricula {
   // Vazio = vitalício. Comprar de novo um curso por período soma meses a partir do fim atual.
   expiraEm   DateTime?
   atualizadaEm DateTime @updatedAt
+  // Acesso que NÃO veio de pedido (matrícula antiga, anterior às vendas, ou dada
+  // fora do sistema). Os pedidos pagos somam por cima desta base; o estorno de um
+  // pedido refaz a matrícula a partir dela, e nunca a apaga.
+  // baseOrigem vazio = sem base. Com base, baseExpiraEm vazio = vitalícia.
+  baseOrigem   String?
+  baseInicioEm DateTime?
+  baseExpiraEm DateTime?
 
   @@id([usuarioId, concursoId])
   @@index([concursoId])
@@ -755,18 +781,74 @@ model EventoPagamento {
 // botão "Conectar Mercado Pago" (OAuth). Uma linha só (id = provedor). Os
 // tokens ficam cifrados (AES-256-GCM, chave derivada de SECURITY_HASH_SECRET):
 // quem lê o banco não consegue usá-los.
+// Contas do Mercado Pago que já receberam pela plataforma. Só UMA fica ativa
+// (recebe os pedidos novos); as anteriores ficam guardadas, com os tokens
+// cifrados, para conferir e acompanhar os pagamentos que receberam (trocar de
+// conta não pode deixar pedido antigo sem conferência). Nunca é apagada.
 model ConexaoPagamento {
-  provedor        String   @id
-  contaId         String
-  accessToken     String
-  refreshToken    String?
-  expiraEm        DateTime
-  modoTeste       Boolean  @default(false)
-  conectadoPorId  String?
-  conectadoEm     DateTime @default(now())
-  atualizadoEm    DateTime @updatedAt
+  id                String    @id @default(uuid(7)) @db.Uuid
+  provedor          String
+  // Conta recebedora (user_id do Mercado Pago = collector_id dos pagamentos).
+  contaId           String
+  accessToken       String
+  refreshToken      String?
+  expiraEm          DateTime
+  modoTeste         Boolean   @default(false)
+  ativa             Boolean   @default(true)
+  conectadoPorId    String?
+  conectadoEm       DateTime  @default(now())
+  desconectadoEm    DateTime?
+  desconectadoPorId String?
+  atualizadoEm      DateTime  @updatedAt
 
+  @@unique([provedor, contaId])
+  // Uma conta ativa por provedor.
+  @@unique([provedor], where: { ativa: true }, map: "conexoes_pagamento_uma_ativa_key")
   @@map("conexoes_pagamento")
+}
+
+enum TipoOcorrenciaPagamento {
+  VALOR_DIVERGENTE
+  MOEDA_DIVERGENTE
+  CONTA_DIVERGENTE
+  AMBIENTE_DIVERGENTE
+  PAGAMENTO_DUPLICADO
+  ESTORNO_DE_OUTRO_PAGAMENTO
+  CONFERENCIA_FALHANDO
+}
+
+// Pagamento que chegou e NÃO liberou nada porque algo não bateu (valor, moeda,
+// conta, ambiente), ou que precisa de devolução (pago duas vezes). Fica até o
+// admin marcar como resolvida: não depende de log temporário.
+model OcorrenciaPagamento {
+  id            String                  @id @default(uuid(7)) @db.Uuid
+  tipo          TipoOcorrenciaPagamento
+  pedidoId      String?                 @db.Uuid
+  pedido        Pedido?                 @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+  // Pagamento no provedor (ou o pedido, em CONFERENCIA_FALHANDO).
+  referencia    String
+  detalhe       String?
+  criadaEm      DateTime                @default(now())
+  resolvidaEm   DateTime?
+  resolvidaPorId String?
+
+  // A mesma ocorrência repetida (notificação + reconciliação) vira uma linha só.
+  @@unique([tipo, referencia])
+  @@index([resolvidaEm, criadaEm])
+  @@map("ocorrencias_pagamento")
+}
+
+// Tarefas agendadas (reconciliação): trava para não rodar duas ao mesmo tempo e
+// o registro da última execução (o admin vê se o agendador parou).
+model Tarefa {
+  nome           String    @id
+  travadaAte     DateTime?
+  ultimoInicioEm DateTime?
+  ultimoFimEm    DateTime?
+  ultimoResumo   String?
+  ultimaFalhaEm  DateTime?
+
+  @@map("tarefas")
 }
 
 // ---------------------------------------------------------------------------

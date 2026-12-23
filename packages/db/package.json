@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./banco-teste": "./src/banco-teste.ts"
   },
   "scripts": {
     "generate": "prisma generate",
@@ -15,7 +16,9 @@
     "test": "vitest run",
     "seed": "prisma generate && tsx prisma/seed/index.ts",
     "importar": "prisma generate && tsx prisma/importar.ts",
-    "conferir": "tsx prisma/conferir.ts"
+    "conferir": "tsx prisma/conferir.ts",
+    "preparar-teste": "tsx prisma/preparar-teste.ts",
+    "arquivos": "tsx prisma/arquivos.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

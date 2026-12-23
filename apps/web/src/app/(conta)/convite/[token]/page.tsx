@@ -2,9 +2,9 @@ import { normalizarEmail, prisma } from "@app/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { lerConvite } from "@/lib/convite";
 import { NOME_APP } from "@/lib/marca";
 import { usuarioOpcional } from "@/lib/sessao";
-import { lerConvite } from "../acoes";
 import { FormAceitarLogado, FormCadastroProfessor } from "../formularios";
 
 export const metadata: Metadata = { title: "Convite para professor", robots: { index: false } };

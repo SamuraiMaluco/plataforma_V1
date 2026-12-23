@@ -97,7 +97,7 @@ export function Importador({ simulados }: { simulados: { id: string; rotulo: str
             type="file"
             accept=".json,application/json"
             onChange={(e) => lerArquivo(e.target.files?.[0])}
-            className="mt-1.5 block w-full text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-borda-forte file:bg-cartao file:px-4 file:font-semibold hover:file:bg-[#eef2f7]"
+            className="mt-1.5 block w-full text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-borda-forte file:bg-cartao file:px-4 file:font-semibold hover:file:bg-hover"
           />
           <p className="mt-1.5 text-[13px] text-secundario">
             Até {MAX_QUESTOES_IMPORTACAO} questões e 5 MB por arquivo.
@@ -123,7 +123,7 @@ export function Importador({ simulados }: { simulados: { id: string; rotulo: str
           />
         </details>
 
-        <fieldset className="grid gap-4 border-t border-borda pt-5 sm:grid-cols-2">
+        <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-borda pt-5 sm:grid-cols-2">
           <legend className="sr-only">Opções</legend>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Como entram</span>
@@ -330,7 +330,7 @@ export function BotaoCopiar({ texto, rotulo = "Copiar" }: { texto: string; rotul
           setCopiado(false);
         }
       }}
-      className="min-h-9 rounded-lg border border-borda-forte px-3 text-sm font-semibold hover:bg-[#eef2f7]"
+      className="min-h-9 rounded-lg border border-borda-forte px-3 text-sm font-semibold hover:bg-hover"
     >
       {copiado ? "Copiado" : rotulo}
     </button>

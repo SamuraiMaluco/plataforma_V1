@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./base";
 import { URL_MP } from "./mercadopago-simulado";
 import {
   cadastrarEConfirmar,
@@ -6,6 +7,7 @@ import {
   idPagamento,
   notificarPagamento,
   pagamentoSimulado,
+  semContaConectada,
   sql,
   tornarAdmin,
 } from "./util";
@@ -16,6 +18,12 @@ import {
 test.skip(({ isMobile }) => isMobile, "pagamentos testados no computador");
 
 const s = Math.random().toString(36).slice(2, 7);
+
+// Cada teste começa sem conta conectada (vale a chave do servidor, conta do simulado):
+// um teste que trocou de conta e parou no meio não contamina os outros.
+test.beforeEach(async () => {
+  await semContaConectada();
+});
 
 async function cursoPago(preco = 12_990) {
   const [c] = await sql(
@@ -207,10 +215,150 @@ test("admin conecta o Mercado Pago pelo botão: senha, autorização, tokens cif
   expect((await intruso.goto("/api/admin/mercadopago/retorno?code=x&state=y"))?.status()).toBe(404);
   await intruso.close();
 
-  // Desconecta: volta a valer a chave do servidor.
+  // Troca de conta (Ciclo 3): conecta OUTRA conta; a anterior fica no histórico e
+  // o pedido aberto nela continua liberando com o pagamento feito nela.
+  const pedidoNaContaAntiga = (await sql(`SELECT id, numero FROM pedidos WHERE "mpContaId" = '987654321' LIMIT 1`))[0];
+  expect(pedidoNaContaAntiga).toBeTruthy();
+  await fetch(`${URL_MP}/__simulado/proxima-conta`, { method: "POST", body: JSON.stringify({ conta: "111222333" }) });
   await page.goto("/admin/financeiro/mercado-pago");
-  page.once("dialog", (d) => d.accept());
+  await page.getByLabel("Sua senha").fill("segura123");
+  await page.getByRole("button", { name: "Conectar outra conta" }).click();
+  await expect(page).toHaveURL(/conectado=1$/);
+  await expect(page.getByText("nº 111222333")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Contas anteriores" })).toBeVisible();
+  await expect(page.getByText("nº 987654321")).toBeVisible();
+  expect(await sql(`SELECT "contaId" FROM conexoes_pagamento WHERE ativa ORDER BY 1`)).toEqual([
+    { contaId: "111222333" },
+  ]);
+  const idAntigo = idPagamento();
+  await pagamentoSimulado({ id: idAntigo, pedidoId: pedidoNaContaAntiga.id, valor: 129.9, conta: "987654321" });
+  expect((await notificarPagamento(page.request, idAntigo)).status()).toBe(200);
+  await expect.poll(() => statusDo(pedidoNaContaAntiga.id)).toBe("PAGO");
+
+  // Desconectar pede a senha de novo; a conta fica no histórico (nunca é apagada).
+  await page.goto("/admin/financeiro/mercado-pago");
   await page.getByRole("button", { name: "Desconectar conta" }).click();
-  await expect(page.getByText("Conta do Mercado Pago desconectada.")).toBeVisible();
-  expect(await sql(`SELECT 1 FROM conexoes_pagamento`)).toHaveLength(0);
+  await page.getByLabel("Sua senha para desconectar").fill("errada123");
+  await page.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await expect(page.getByText("Senha incorreta.")).toBeVisible();
+  await page.getByLabel("Sua senha para desconectar").fill("segura123");
+  await page.getByRole("button", { name: "Desconectar", exact: true }).click();
+  await expect(page.getByText("Conta desconectada.")).toBeVisible();
+  expect(await sql(`SELECT 1 FROM conexoes_pagamento WHERE ativa`)).toHaveLength(0);
+  expect(await sql(`SELECT 1 FROM conexoes_pagamento`)).toHaveLength(2);
+  await fetch(`${URL_MP}/__simulado/proxima-conta`, { method: "POST", body: JSON.stringify({ conta: "987654321" }) });
+});
+
+test("pagamento para outra conta não libera e vira ocorrência; pago duas vezes também", async ({ page }) => {
+  const email = await novoAluno(page, "Ivo");
+  const curso = await cursoPago();
+  const pedido = await pedidoAberto(email, curso.id);
+
+  // Aprovado, valor certo, referência certa... mas recebido por OUTRA conta.
+  const idOutraConta = idPagamento();
+  await pagamentoSimulado({ id: idOutraConta, pedidoId: pedido.id, valor: 129.9, conta: "555000555" });
+  // A notificação não acha o pagamento em nenhuma conta da plataforma: nada muda.
+  expect((await notificarPagamento(page.request, idOutraConta)).status()).toBe(200);
+  expect(await statusDo(pedido.id)).toBe("PENDENTE");
+  expect(await matriculas(email, curso.id)).toBe(0);
+
+  // Pago (certo) e pago de novo: o segundo vira ocorrência para devolver.
+  const id1 = idPagamento();
+  await pagamentoSimulado({ id: id1, pedidoId: pedido.id, valor: 129.9 });
+  await notificarPagamento(page.request, id1);
+  await expect.poll(() => statusDo(pedido.id)).toBe("PAGO");
+  const id2 = idPagamento();
+  await pagamentoSimulado({ id: id2, pedidoId: pedido.id, valor: 129.9 });
+  await notificarPagamento(page.request, id2);
+  await expect
+    .poll(async () => (await sql(`SELECT tipo FROM ocorrencias_pagamento WHERE referencia = $1`, [id2]))[0]?.tipo)
+    .toBe("PAGAMENTO_DUPLICADO");
+
+  // Valor errado também vira ocorrência (e não libera).
+  const outro = await cursoPago(30_000);
+  const pedido2 = await pedidoAberto(email, outro.id, 30_000);
+  const idBarato = idPagamento();
+  await pagamentoSimulado({ id: idBarato, pedidoId: pedido2.id, valor: 1 });
+  await notificarPagamento(page.request, idBarato);
+  await expect
+    .poll(async () => (await sql(`SELECT tipo FROM ocorrencias_pagamento WHERE referencia = $1`, [idBarato]))[0]?.tipo)
+    .toBe("VALOR_DIVERGENTE");
+  expect(await statusDo(pedido2.id)).toBe("PENDENTE");
+
+  // O admin vê as ocorrências em Pedidos e marca como resolvidas.
+  await tornarAdmin(email);
+  await page.goto("/admin/financeiro/pedidos");
+  await expect(page.getByRole("heading", { name: /Ocorrências para resolver/ })).toBeVisible();
+  await expect(page.getByText(`Pago duas vezes (devolver um) · pedido ${pedido.numero}`)).toBeVisible();
+  await expect(page.getByText(`Valor diferente do pedido · pedido ${pedido2.numero}`)).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: `Pago duas vezes (devolver um) · pedido ${pedido.numero}` })
+    .getByRole("button", { name: "Marcar como resolvida" })
+    .click();
+  await expect(page.getByText(`Pago duas vezes (devolver um) · pedido ${pedido.numero}`)).toBeHidden();
+  expect(
+    (await sql(`SELECT "resolvidaEm" FROM ocorrencias_pagamento WHERE referencia = $1`, [id2]))[0].resolvidaEm,
+  ).not.toBeNull();
+});
+
+test("números reais do pagamento: taxa, líquido e liberação gravados; contestação marcada", async ({ page }) => {
+  const email = await novoAluno(page, "Lia");
+  const curso = await cursoPago();
+  const pedido = await pedidoAberto(email, curso.id);
+  const id = idPagamento();
+  // O simulado devolve, como a API real: tarifa de 4,99% do vendedor, líquido e datas.
+  await pagamentoSimulado({ id, pedidoId: pedido.id, valor: 129.9 });
+  await notificarPagamento(page.request, id);
+  await expect.poll(() => statusDo(pedido.id)).toBe("PAGO");
+  const [p] = await sql(
+    `SELECT "mpTaxaCentavos", "mpLiquidoCentavos", "mpAprovadoEm", "mpLiberacaoEm" FROM pedidos WHERE id = $1`,
+    [pedido.id],
+  );
+  expect(p.mpTaxaCentavos).toBe(648);
+  expect(p.mpLiquidoCentavos).toBe(12_342);
+  expect(p.mpAprovadoEm).not.toBeNull();
+  expect(new Date(p.mpLiberacaoEm).getTime()).toBeGreaterThan(Date.now());
+
+  // Contestação no cartão: estorna e fica marcada como contestação (não devolução).
+  await pagamentoSimulado({ id, pedidoId: pedido.id, valor: 129.9, status: "charged_back" });
+  await notificarPagamento(page.request, id);
+  await expect.poll(() => statusDo(pedido.id)).toBe("ESTORNADO");
+  expect((await sql(`SELECT "estornoTipo" FROM pedidos WHERE id = $1`, [pedido.id]))[0].estornoTipo).toBe(
+    "contestacao",
+  );
+});
+
+test("checkout vencido ganha link novo; autorização vencida não cai em outra conta", async ({ page }) => {
+  const email = await novoAluno(page, "Rui");
+  const curso = await cursoPago();
+  const pedido = await pedidoAberto(email, curso.id);
+  // Link de pagamento que já venceu (preferência de ontem, na conta de hoje).
+  await sql(
+    `UPDATE pedidos SET "mpPreferenciaId" = 'pref-velha', "mpLinkPagamento" = $2,
+       "mpPreferenciaExpiraEm" = now() - interval '1 hour', "mpContaId" = '987654321' WHERE id = $1`,
+    [pedido.id, `${URL_MP}/checkout?pref=pref-velha`],
+  );
+  await page.goto(`/cursos/pedido/${pedido.id}`);
+  await page.getByRole("button", { name: "Pagar agora" }).click();
+  await expect(page.getByRole("heading", { name: "Checkout simulado" })).toBeVisible();
+  const [depois] = await sql(`SELECT "mpPreferenciaId", "mpPreferenciaExpiraEm" FROM pedidos WHERE id = $1`, [
+    pedido.id,
+  ]);
+  expect(depois.mpPreferenciaId).not.toBe("pref-velha");
+  expect(new Date(depois.mpPreferenciaExpiraEm).getTime()).toBeGreaterThan(Date.now());
+
+  // Conta conectada com a autorização vencida e sem como renovar: o pagamento on-line
+  // fica indisponível. O site NÃO passa a usar a MP_ACCESS_TOKEN (outra conta) sozinho.
+  await sql(
+    `INSERT INTO conexoes_pagamento (id, provedor, "contaId", "accessToken", "expiraEm", ativa, "atualizadoEm")
+     VALUES (gen_random_uuid(), 'mercadopago', '444555666', 'v1.ilegivel', now() - interval '1 day', true, now())`,
+  );
+  await page.goto(`/cursos/pedido/${pedido.id}`);
+  await expect(page.getByRole("heading", { name: /Pedido/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pagar agora" })).toHaveCount(0);
+  // A rota de notificações continua existindo (pagamentos já recebidos seguem sendo acompanhados)
+  // e recusa aviso sem assinatura válida.
+  expect((await page.request.post("/api/pagamentos/mercadopago?data.id=1&type=payment")).status()).toBe(401);
 });

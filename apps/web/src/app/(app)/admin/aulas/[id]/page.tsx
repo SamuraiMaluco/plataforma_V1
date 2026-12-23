@@ -76,7 +76,7 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/a
         />
       </Cartao>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
         <Cartao>
           <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">Material em PDF</h2>
           <div className="p-5 sm:p-6">

@@ -8,7 +8,7 @@ import { Cartao, Selo } from "@/components/ui";
 import { mercadoPagoAtivo } from "@/lib/mercadopago";
 import { exigirAdmin } from "@/lib/sessao";
 import { SubabasFinanceiro } from "../../abas-admin";
-import { AcoesPedido, BotaoConferir, FormConceder } from "./controles";
+import { AcoesPedido, BotaoConferir, BotaoResolverOcorrencia, FormConceder } from "./controles";
 
 // Admin sempre lê dados frescos do banco: a página espera por eles (bloqueia de propósito).
 export const instant = false;
@@ -23,6 +23,15 @@ const ROTULO = {
   ESTORNADO: "Estornados",
 } as const;
 const POR_PAGINA = 50;
+const TIPO_OCORRENCIA = {
+  VALOR_DIVERGENTE: "Valor diferente do pedido",
+  MOEDA_DIVERGENTE: "Moeda diferente de real",
+  CONTA_DIVERGENTE: "Pago para outra conta do Mercado Pago",
+  AMBIENTE_DIVERGENTE: "Pagamento de teste no servidor de produção",
+  PAGAMENTO_DUPLICADO: "Pago duas vezes (devolver um)",
+  ESTORNO_DE_OUTRO_PAGAMENTO: "Estorno de um pagamento que não liberou o curso",
+  CONFERENCIA_FALHANDO: "Conferência automática falhando",
+} as const;
 const filtrosSchema = z.object({
   status: z.enum(STATUS).catch("PENDENTE"),
   curso: z.uuid().optional().catch(undefined),
@@ -56,7 +65,20 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
           }
       : {}),
   };
-  const [pedidos, porStatus, cursos] = await Promise.all([
+  const [ocorrencias, pedidos, porStatus, cursos] = await Promise.all([
+    prisma.ocorrenciaPagamento.findMany({
+      where: { resolvidaEm: null },
+      orderBy: { criadaEm: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        tipo: true,
+        referencia: true,
+        detalhe: true,
+        criadaEm: true,
+        pedido: { select: { numero: true } },
+      },
+    }),
     prisma.pedido.findMany({
       where: onde,
       orderBy: { criadoEm: f.status === "PENDENTE" ? "asc" : "desc" },
@@ -110,10 +132,40 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
         <div className="flex flex-col gap-1">
           <BotaoConferir />
           <p className="text-[13px] text-secundario">
-            O site também confere sozinho de hora em hora (pedidos pendentes dos últimos 10 dias e estornos dos pagos
-            nos últimos 45), mesmo que o aviso do Mercado Pago não chegue.
+            O site também confere sozinho de hora em hora (pedidos em aberto dos últimos 15 dias e estornos e
+            contestações dos pagos nos últimos 180), mesmo que o aviso do Mercado Pago não chegue. Os nunca conferidos
+            vêm primeiro.
           </p>
         </div>
+      ) : null}
+
+      {ocorrencias.length ? (
+        <Cartao className="border-erro/40">
+          <h2 className="border-b border-borda px-5 pt-5 pb-3 text-[17px] font-semibold sm:px-6">
+            Ocorrências para resolver ({ocorrencias.length})
+          </h2>
+          <p className="px-5 pt-3 text-sm text-secundario sm:px-6">
+            Pagamentos que chegaram e não liberaram nada porque algo não bateu, ou que precisam ser devolvidos. Nenhum
+            reembolso é feito sozinho: trate no painel do Mercado Pago e marque aqui.
+          </p>
+          <ul className="divide-y divide-borda">
+            {ocorrencias.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-5 py-3.5 sm:px-6">
+                <div className="min-w-0">
+                  <p className="font-medium">
+                    {TIPO_OCORRENCIA[o.tipo]}
+                    {o.pedido ? ` · pedido ${o.pedido.numero}` : ""}
+                  </p>
+                  <p className="text-[13px] text-secundario">
+                    {quando.format(o.criadaEm)} · referência {o.referencia}
+                  </p>
+                  {o.detalhe ? <p className="mt-1 text-sm break-words">{o.detalhe}</p> : null}
+                </div>
+                <BotaoResolverOcorrencia id={o.id} />
+              </li>
+            ))}
+          </ul>
+        </Cartao>
       ) : null}
 
       <nav aria-label="Situação dos pedidos" className="flex flex-wrap gap-2 text-sm">
@@ -159,7 +211,7 @@ export default async function PaginaPedidos({ searchParams }: PageProps<"/admin/
             </label>
             <button
               type="submit"
-              className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+              className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-hover"
             >
               Filtrar
             </button>

@@ -35,7 +35,7 @@ export default async function PaginaDespesas() {
         descricao="Lance o que o projeto gasta para ver a renda líquida (receita bruta − despesas). Avulsa conta no mês dela; mensal conta todo mês até você encerrar."
       />
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <Cartao>
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-borda px-5 pt-5 pb-4 sm:px-6">
             <h2 className="text-[17px] font-semibold">Lançadas</h2>

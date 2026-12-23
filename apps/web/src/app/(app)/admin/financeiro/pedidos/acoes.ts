@@ -1,6 +1,6 @@
 "use server";
 
-import { cancelarPedido, concederCurso, confirmarPedido, prisma } from "@app/db";
+import { cancelarPedido, concederCurso, confirmarPedido, prisma, resolverOcorrencia } from "@app/db";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { lerFormulario, type Resultado } from "@/lib/acao";
@@ -81,16 +81,30 @@ export async function conferirPedidosAgora(): Promise<Resultado> {
   try {
     const r = await reconciliarPedidos({ limite: 100 });
     if (!r.ativo) return { ok: false, mensagem: "O Mercado Pago não está configurado." };
+    if (r.emAndamento)
+      return { ok: false, mensagem: "Uma conferência já está em andamento. Tente de novo em alguns minutos." };
     refresh();
     const partes = [
       `${r.pendentesConferidos} ${r.pendentesConferidos === 1 ? "pendente conferido" : "pendentes conferidos"}`,
       r.liberados ? `${r.liberados} ${r.liberados === 1 ? "liberado" : "liberados"}` : null,
       r.estornados ? `${r.estornados} ${r.estornados === 1 ? "estornado" : "estornados"}` : null,
       r.falhas ? `${r.falhas} não puderam ser conferidos agora (tentam de novo na próxima rodada)` : null,
+      r.interrompida ? "o resto fica para a próxima rodada" : null,
     ].filter(Boolean);
     return { ok: r.falhas === 0, mensagem: `Conferência feita: ${partes.join(", ")}.` };
   } catch (erro) {
     console.error(JSON.stringify({ reconciliacao: "erro_botao", motivo: erro instanceof Error ? erro.message : "?" }));
     return { ok: false, mensagem: "Não foi possível falar com o Mercado Pago agora. Tente de novo em instantes." };
   }
+}
+
+/** O admin tratou a ocorrência (devolveu o pagamento, conferiu a conta...). */
+export async function marcarOcorrenciaResolvida(id: string): Promise<Resultado> {
+  const admin = await exigirAdminNaAcao();
+  if (!idSchema.safeParse(id).success) return { ok: false, mensagem: "Ocorrência inválida." };
+  const ok = await resolverOcorrencia(prisma, id, admin.id);
+  refresh();
+  return ok
+    ? { ok: true, mensagem: "Ocorrência marcada como resolvida." }
+    : { ok: false, mensagem: "Ela já estava resolvida." };
 }

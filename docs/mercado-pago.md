@@ -78,6 +78,32 @@ O que o site guarda: o número da conta e os tokens de acesso, **cifrados** no b
 
 Trocou o `SECURITY_HASH_SECRET`? Os tokens cifrados ficam ilegíveis: é só conectar de novo.
 
+### Trocar ou desconectar a conta (Ciclo 3)
+
+- **Trocar:** conecte outra conta pelo mesmo botão. A anterior **não é apagada**: vai para "Contas
+  anteriores", e os pedidos que ela recebeu continuam sendo conferidos com o token dela (estornos e
+  contestações dela continuam chegando). Pedido aberto antes da troca ganha um link novo na conta nova
+  quando o aluno volta a pagar.
+- **Desconectar** pede a sua senha de novo. Sem conta ativa, vale a chave `MP_ACCESS_TOKEN` (se houver);
+  sem nenhuma das duas, volta o modo manual.
+- **Nunca troca sozinho:** se a conta conectada falhar (token ilegível, autorização vencida), o pagamento
+  on-line fica indisponível. O site não passa a usar outra conta nem a `MP_ACCESS_TOKEN` por conta própria.
+- Cada pedido guarda a conta que o recebe. Pagamento recebido por **outra** conta não libera nada.
+
+## Ambientes: produção e homologação
+
+`MP_AMBIENTE` diz o que este servidor aceita:
+
+| | `producao` (padrão no ar) | `teste` (homologação) |
+|---|---|---|
+| Pagamento de teste (`live_mode: false`) | **nunca libera curso** | libera |
+| Conta conectada como "Conta de teste" | pagamento on-line desligado | aceita |
+| `MP_ACCESS_TOKEN` `TEST-...` | o servidor não sobe | aceita |
+
+**Homologação** = um segundo serviço no Railway (ex.: `plataforma-homolog`) com **banco próprio**,
+`MP_AMBIENTE=teste` e credenciais de teste. Nunca ponha `teste` no serviço de vendas: o servidor avisa no
+log ao subir. O roteiro de homologação está em `docs/checklist-lancamento.md`.
+
 ## Testar antes (no seu computador)
 
 - **Mais simples:** em **Credenciais de teste**, copie o Access Token e ponha no `.env` como `MP_ACCESS_TOKEN` (junto com qualquer texto em `MP_WEBHOOK_SECRET`). O site usa essa chave enquanto não houver conta conectada pelo painel.
@@ -95,12 +121,19 @@ Crie um curso de R$ 1,00, compre com o seu cartão ou Pix e confira que ele foi 
 - **Liberação:** a notificação do Mercado Pago chega, o site confere a assinatura, consulta o pagamento na API e só libera se estiver **aprovado, em reais, para aquele pedido e com o valor exato**.
 - **Pix:** costuma confirmar em segundos. **Boleto:** até 3 dias úteis.
 - **Estorno ou contestação no cartão:** o pedido vira "Estornado" e o acesso que ele dava sai sozinho (se o aluno tinha renovado antes, continua só com o período que pagou).
-- **Pagou duas vezes o mesmo pedido:** o segundo pagamento não dá nada a mais. Fica registrado no log do servidor como `pagamento_duplicado`; devolva pelo painel do Mercado Pago.
-- **Valor diferente do pedido:** não libera. Aparece no log como `valor_divergente`.
+- **Pagou duas vezes o mesmo pedido:** o segundo pagamento não dá nada a mais e vira uma **ocorrência**
+  em Financeiro › Pedidos ("Pago duas vezes"). Devolva pelo painel do Mercado Pago e marque como resolvida.
+- **Valor ou moeda diferente, outra conta, pagamento de teste em produção:** não libera e vira ocorrência.
+  Nenhum reembolso é automático.
+- **Conferência automática:** de hora em hora; primeiro os pedidos nunca conferidos, depois os conferidos
+  há mais tempo (pendentes e cancelados de até 15 dias; pagos de até 180 dias, por causa das contestações).
+  Uma rodada por vez, com teto de 50 s. Um pedido que falha 5 vezes seguidas vira ocorrência. A tela
+  Mercado Pago mostra a última rodada e avisa se o agendador parou (mais de 3 h).
 - **Pagamento por fora** (Pix direto, cortesia): Financeiro › Pedidos › **Liberar curso**. Com o Mercado Pago ligado, não existe botão de confirmar pedido na mão.
 
 ## Se algo der errado
 
-- **O curso não libera e o aluno pagou:** clique em Financeiro › Pedidos › **Conferir com o Mercado Pago**. Se continuar pendente, veja no painel do Mercado Pago, em Webhooks, se a notificação foi entregue (dá para reenviar de lá). No banco, a tabela `eventos_pagamento` mostra o resultado de cada notificação.
+- **O curso não libera e o aluno pagou:** veja primeiro as **ocorrências** em Financeiro › Pedidos (valor,
+  conta ou ambiente diferente). Depois clique em **Conferir com o Mercado Pago**. Se continuar pendente, veja no painel do Mercado Pago, em Webhooks, se a notificação foi entregue (dá para reenviar de lá). No banco, a tabela `eventos_pagamento` mostra o resultado de cada notificação.
 - **Desconfia que a conta conectada foi trocada sem você saber:** veja Administração › Segurança (eventos "Conectou a conta do Mercado Pago") e conecte de novo a conta certa.
 - **Client Secret vazou:** gere outro na aplicação do Mercado Pago, troque `MP_CLIENT_SECRET` no Railway e conecte a conta de novo (veja `docs/incidentes.md`).

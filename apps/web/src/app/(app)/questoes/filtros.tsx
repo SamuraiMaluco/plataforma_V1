@@ -92,7 +92,7 @@ export function Filtros({
         </Filtro>
         <button
           type="submit"
-          className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+          className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-hover"
         >
           Filtrar
         </button>
@@ -110,7 +110,7 @@ const estilo = "min-h-11 max-w-64 rounded-lg border border-borda-forte bg-cartao
 
 function Filtro({ rotulo, id, children }: { rotulo: string; id: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 text-sm">
+    <div className="flex min-w-0 max-w-full flex-col gap-1.5 text-sm">
       <label htmlFor={id} className="font-medium">
         {rotulo}
       </label>

@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { URL_E2E } from "../playwright.config";
+import { expect, test } from "./base";
 import { aceitarConfirmacao, aviso, cadastrarEConfirmar, emailUnico, linkDoEmail, sql } from "./util";
 
 // Segurança da conta: token da sessão só em hash, cookie, "manter conectado",
@@ -264,7 +266,7 @@ test("termos: cadastro sem aceite é recusado no servidor; versão nova pede ace
   // Direto na API, sem a caixa marcada.
   const email = emailUnico("sem-aceite");
   const r = await request.post("/api/auth/sign-up/email", {
-    headers: { origin: "http://localhost:3000" },
+    headers: { origin: URL_E2E },
     data: { name: "Sem Aceite", email, password: "segura123" },
   });
   expect(r.status()).toBe(400);
@@ -301,7 +303,7 @@ test("Google: vínculo exige senha; nunca remove o último jeito de entrar; erro
 
   // Chamar o vínculo direto, sem ter confirmado a senha, é recusado no servidor.
   const r = await page.request.post("/api/auth/link-social", {
-    headers: { origin: "http://localhost:3000" },
+    headers: { origin: URL_E2E },
     data: { provider: "google", callbackURL: "/conta" },
   });
   expect(r.status()).toBe(403);

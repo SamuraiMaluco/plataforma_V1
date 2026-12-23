@@ -129,7 +129,7 @@ export default async function PaginaPendentes({ searchParams }: PageProps<"/admi
           </EstadoVazio>
         </Cartao>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
           <Cartao className="lg:sticky lg:top-6">
             <ol aria-label="Questões pendentes" className="max-h-[70vh] divide-y divide-borda overflow-y-auto">
               {revisadas.map(({ item, revisao }) => (

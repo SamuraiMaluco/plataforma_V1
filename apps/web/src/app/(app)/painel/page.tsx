@@ -77,7 +77,10 @@ async function Conteudo() {
         }
       />
 
-      <section aria-label="Continuar" className="grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <section
+        aria-label="Continuar"
+        className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
+      >
         {atual?.proxima ? (
           <Continuar linha={atual} />
         ) : (
@@ -104,7 +107,7 @@ async function Conteudo() {
 
       <CursosComModulos linhas={linhas} assistidas={assistidas} />
 
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section aria-labelledby="notas-recentes">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="notas-recentes" className="text-[22px] font-semibold">
@@ -207,14 +210,14 @@ function Continuar({ linha }: { linha: LinhaCurso }) {
         viewBox="0 0 300 300"
         className="pointer-events-none absolute -top-20 -right-[70px] max-sm:-top-28 max-sm:-right-32"
       >
-        <circle cx="150" cy="150" r="120" fill="none" stroke="#e4e9f4" strokeWidth="44" />
+        <circle cx="150" cy="150" r="120" fill="none" stroke="var(--color-trilho)" strokeWidth="44" />
         {fracao > 0 ? (
           <circle
             cx="150"
             cy="150"
             r="120"
             fill="none"
-            stroke="#2348c7"
+            stroke="var(--color-esmeralda)"
             strokeWidth="44"
             strokeLinecap="round"
             strokeDasharray={circunferencia}

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { PrismaClient } from "./generated/prisma/client";
+import type { PrismaClient, TipoOcorrenciaPagamento } from "./generated/prisma/client";
 
 // Peças do pagamento que não dependem do Next: conferir a assinatura da
 // notificação do Mercado Pago, decidir o que um pagamento significa para o
@@ -44,20 +44,35 @@ export type PagamentoMercadoPago = {
   external_reference: string | null;
   transaction_amount: number;
   currency_id: string;
+  /** Conta que recebeu (user_id do vendedor). */
+  collector_id: string | null;
+  /** true = produção; false = pagamento de teste (sandbox). */
+  live_mode: boolean | null;
 };
+
+/** Ambiente de pagamento do servidor: em "producao", pagamento de teste nunca libera. */
+export type AmbientePagamento = "producao" | "teste";
 
 export type Decisao = { acao: "confirmar" } | { acao: "estornar" } | { acao: "ignorar"; motivo: string };
 
 /**
  * O que fazer com o pedido diante do pagamento consultado. Confirmar só se o
- * pagamento está aprovado, em reais, para este pedido e com o valor exato do
- * pedido (um pagamento de R$ 1 com a referência de um curso de R$ 300 não libera).
+ * pagamento está aprovado, em reais, para este pedido, com o valor exato do
+ * pedido (um pagamento de R$ 1 com a referência de um curso de R$ 300 não libera),
+ * recebido pela conta do pedido e, em produção, feito em produção (live_mode).
  */
 export function decidirPagamento(
   pagamento: PagamentoMercadoPago,
   pedido: { id: string; valorCentavos: number },
+  contexto: { contaEsperada: string | null; ambiente: AmbientePagamento },
 ): Decisao {
   if (pagamento.external_reference !== pedido.id) return { acao: "ignorar", motivo: "referencia" };
+  // Conta e ambiente vêm antes de tudo: um estorno de pagamento de outra conta
+  // ou de teste também não pode mexer no pedido.
+  if (!contexto.contaEsperada || pagamento.collector_id !== contexto.contaEsperada) {
+    return { acao: "ignorar", motivo: "conta" };
+  }
+  if (contexto.ambiente === "producao" && pagamento.live_mode !== true) return { acao: "ignorar", motivo: "ambiente" };
   if (pagamento.status === "refunded" || pagamento.status === "charged_back") return { acao: "estornar" };
   if (pagamento.status !== "approved") return { acao: "ignorar", motivo: `status:${pagamento.status}` };
   if (pagamento.currency_id !== "BRL") return { acao: "ignorar", motivo: "moeda" };
@@ -65,6 +80,57 @@ export function decidirPagamento(
     return { acao: "ignorar", motivo: "valor" };
   }
   return { acao: "confirmar" };
+}
+
+/**
+ * Ocorrência financeira para o admin (pagamento que não bateu, pago duas vezes...).
+ * A mesma (tipo + referência) não duplica; uma resolvida que volta a acontecer reabre.
+ */
+export async function registrarOcorrencia(
+  cliente: PrismaClient,
+  dados: { tipo: TipoOcorrenciaPagamento; referencia: string; pedidoId?: string | null; detalhe?: string },
+): Promise<void> {
+  const detalhe = dados.detalhe?.slice(0, 300) ?? null;
+  await cliente.ocorrenciaPagamento.upsert({
+    where: { tipo_referencia: { tipo: dados.tipo, referencia: dados.referencia } },
+    create: { tipo: dados.tipo, referencia: dados.referencia, pedidoId: dados.pedidoId ?? null, detalhe },
+    update: { detalhe, resolvidaEm: null, resolvidaPorId: null },
+  });
+}
+
+export async function resolverOcorrencia(cliente: PrismaClient, id: string, adminId: string): Promise<boolean> {
+  const r = await cliente.ocorrenciaPagamento.updateMany({
+    where: { id, resolvidaEm: null },
+    data: { resolvidaEm: new Date(), resolvidaPorId: adminId },
+  });
+  return r.count === 1;
+}
+
+/**
+ * Trava de uma tarefa agendada (reconciliação): só uma execução por vez. A trava
+ * vence sozinha (duracaoMs) se a execução morrer no meio. Devolve false se outra
+ * execução está em andamento.
+ */
+export async function travarTarefa(cliente: PrismaClient, nome: string, duracaoMs: number, agora = new Date()) {
+  await cliente.tarefa.createMany({ data: [{ nome }], skipDuplicates: true });
+  const r = await cliente.tarefa.updateMany({
+    where: { nome, OR: [{ travadaAte: null }, { travadaAte: { lt: agora } }] },
+    data: { travadaAte: new Date(agora.getTime() + duracaoMs), ultimoInicioEm: agora },
+  });
+  return r.count === 1;
+}
+
+export async function liberarTarefa(cliente: PrismaClient, nome: string, resumo: string, falhou: boolean) {
+  const agora = new Date();
+  await cliente.tarefa.update({
+    where: { nome },
+    data: {
+      travadaAte: null,
+      ultimoFimEm: agora,
+      ultimoResumo: resumo.slice(0, 500),
+      ...(falhou ? { ultimaFalhaEm: agora } : {}),
+    },
+  });
 }
 
 /**

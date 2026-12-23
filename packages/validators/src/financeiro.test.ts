@@ -5,9 +5,11 @@ import {
   inicioDoMes,
   mesEmSaoPaulo,
   mesesEntre,
-  resumoPorMes,
+  resumoFinanceiroPorMes,
   rotuloMes,
   somarMes,
+  ticketMedio,
+  totalDoPeriodo,
 } from "./index";
 
 describe("financeiro", () => {
@@ -38,9 +40,60 @@ describe("financeiro", () => {
       ["2026-11", 5000],
       ["2026-12", 5000],
     ]);
-    const linhas = resumoPorMes(new Map([["2026-10", 20000]]), r, meses);
-    expect(linhas[1]).toEqual({ mes: "2026-10", bruta: 20000, despesas: 6300, liquida: 13700 });
-    expect(linhas[2]?.liquida).toBe(-5000);
+    const linhas = resumoFinanceiroPorMes(new Map([["2026-10", { bruta: 20000, taxas: 0 }]]), new Map(), r, meses);
+    expect(linhas[1]).toEqual({
+      mes: "2026-10",
+      bruta: 20000,
+      taxas: 0,
+      reembolsos: 0,
+      liquida: 20000,
+      despesas: 6300,
+      resultado: 13700,
+    });
+    expect(linhas[2]?.resultado).toBe(-5000);
+  });
+
+  it("separa bruta, taxas, reembolsos, líquida, despesas e resultado (bruto não é lucro)", () => {
+    const meses = ["2026-11", "2026-12"];
+    const linhas = resumoFinanceiroPorMes(
+      // Novembro: R$ 300 vendidos, R$ 14,97 de taxa informada.
+      new Map([["2026-11", { bruta: 30000, taxas: 1497 }]]),
+      // Dezembro: uma venda de novembro (R$ 100) foi estornada.
+      new Map([["2026-12", 10000]]),
+      new Map([
+        ["2026-11", 5000],
+        ["2026-12", 5000],
+      ]),
+      meses,
+    );
+    expect(linhas[0]).toEqual({
+      mes: "2026-11",
+      bruta: 30000,
+      taxas: 1497,
+      reembolsos: 0,
+      liquida: 28503,
+      despesas: 5000,
+      resultado: 23503,
+    });
+    expect(linhas[1]).toEqual({
+      mes: "2026-12",
+      bruta: 0,
+      taxas: 0,
+      reembolsos: 10000,
+      liquida: -10000,
+      despesas: 5000,
+      resultado: -15000,
+    });
+    expect(totalDoPeriodo(linhas)).toEqual({
+      bruta: 30000,
+      taxas: 1497,
+      reembolsos: 10000,
+      liquida: 18503,
+      despesas: 10000,
+      resultado: 8503,
+    });
+    expect(ticketMedio(30000, 3)).toBe(10000);
+    expect(ticketMedio(0, 0)).toBeNull();
   });
 
   it("valida a despesa", () => {

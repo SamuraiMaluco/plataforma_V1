@@ -1,14 +1,20 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  type AmbientePagamento,
   assinaturaMercadoPagoValida,
   concluirNotificacao,
   confirmarPedido,
   criarPedido,
   decidirPagamento,
   estornarPedido,
+  liberarTarefa,
+  type PagamentoMercadoPago,
   prisma,
   registrarNotificacao,
+  registrarOcorrencia,
+  resolverOcorrencia,
+  travarTarefa,
 } from "./index";
 
 const segredo = "segredo-de-teste";
@@ -60,32 +66,41 @@ describe("o que um pagamento significa para o pedido", () => {
     external_reference: "p1",
     transaction_amount: 299.9,
     currency_id: "BRL",
+    collector_id: "555",
+    live_mode: true,
   };
+  const producao: { contaEsperada: string | null; ambiente: AmbientePagamento } = {
+    contaEsperada: "555",
+    ambiente: "producao",
+  };
+  const decidir = (p: Partial<PagamentoMercadoPago>, ctx = producao) =>
+    decidirPagamento({ ...pagamento, ...p }, pedido, ctx);
 
-  it("aprovado, em reais, do pedido e com o valor exato: confirma", () => {
-    expect(decidirPagamento(pagamento, pedido)).toEqual({ acao: "confirmar" });
+  it("aprovado, em reais, do pedido, com o valor exato, na conta do pedido e em produção: confirma", () => {
+    expect(decidir({})).toEqual({ acao: "confirmar" });
   });
   it("valor diferente, outra moeda, outro pedido ou não aprovado: ignora", () => {
-    expect(decidirPagamento({ ...pagamento, transaction_amount: 1 }, pedido)).toEqual({
-      acao: "ignorar",
-      motivo: "valor",
-    });
-    expect(decidirPagamento({ ...pagamento, currency_id: "USD" }, pedido)).toEqual({
-      acao: "ignorar",
-      motivo: "moeda",
-    });
-    expect(decidirPagamento({ ...pagamento, external_reference: "p2" }, pedido)).toEqual({
-      acao: "ignorar",
-      motivo: "referencia",
-    });
-    expect(decidirPagamento({ ...pagamento, status: "pending" }, pedido)).toEqual({
-      acao: "ignorar",
-      motivo: "status:pending",
-    });
+    expect(decidir({ transaction_amount: 1 })).toEqual({ acao: "ignorar", motivo: "valor" });
+    expect(decidir({ currency_id: "USD" })).toEqual({ acao: "ignorar", motivo: "moeda" });
+    expect(decidir({ external_reference: "p2" })).toEqual({ acao: "ignorar", motivo: "referencia" });
+    expect(decidir({ status: "pending" })).toEqual({ acao: "ignorar", motivo: "status:pending" });
+    expect(decidir({ status: "rejected" })).toEqual({ acao: "ignorar", motivo: "status:rejected" });
   });
   it("devolvido ou contestado: estorna", () => {
-    expect(decidirPagamento({ ...pagamento, status: "refunded" }, pedido)).toEqual({ acao: "estornar" });
-    expect(decidirPagamento({ ...pagamento, status: "charged_back" }, pedido)).toEqual({ acao: "estornar" });
+    expect(decidir({ status: "refunded" })).toEqual({ acao: "estornar" });
+    expect(decidir({ status: "charged_back" })).toEqual({ acao: "estornar" });
+  });
+  it("outra conta recebedora: ignora (nem confirma nem estorna)", () => {
+    expect(decidir({ collector_id: "999" })).toEqual({ acao: "ignorar", motivo: "conta" });
+    expect(decidir({ collector_id: "999", status: "refunded" })).toEqual({ acao: "ignorar", motivo: "conta" });
+    expect(decidir({ collector_id: null })).toEqual({ acao: "ignorar", motivo: "conta" });
+    // Pedido sem conta definida não libera nada.
+    expect(decidir({}, { contaEsperada: null, ambiente: "producao" })).toEqual({ acao: "ignorar", motivo: "conta" });
+  });
+  it("pagamento de teste em produção: ignora; no ambiente de teste vale", () => {
+    expect(decidir({ live_mode: false })).toEqual({ acao: "ignorar", motivo: "ambiente" });
+    expect(decidir({ live_mode: null })).toEqual({ acao: "ignorar", motivo: "ambiente" });
+    expect(decidir({ live_mode: false }, { contaEsperada: "555", ambiente: "teste" })).toEqual({ acao: "confirmar" });
   });
 });
 
@@ -152,5 +167,40 @@ describe.skipIf(!process.env.DATABASE_URL)("estorno e notificações no banco", 
     expect(await registrarNotificacao(prisma, dados)).toBe("nova");
     await concluirNotificacao(prisma, "mercadopago", dados.eventoId, "confirmado");
     expect(await registrarNotificacao(prisma, dados)).toBe("repetida");
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)("ocorrências e trava da reconciliação", () => {
+  const s = randomUUID().slice(0, 8);
+  afterAll(async () => {
+    await prisma.ocorrenciaPagamento.deleteMany({ where: { referencia: { startsWith: `oc-${s}` } } });
+    await prisma.tarefa.deleteMany({ where: { nome: { startsWith: `tarefa-${s}` } } });
+  });
+
+  it("a mesma ocorrência não duplica; resolvida e repetida, reabre", async () => {
+    const dados = { tipo: "VALOR_DIVERGENTE" as const, referencia: `oc-${s}-1`, detalhe: "R$ 1 para R$ 300" };
+    await registrarOcorrencia(prisma, dados);
+    await registrarOcorrencia(prisma, dados);
+    const lista = await prisma.ocorrenciaPagamento.findMany({ where: { referencia: dados.referencia } });
+    expect(lista).toHaveLength(1);
+    expect(await resolverOcorrencia(prisma, lista[0]?.id ?? "", "admin-x")).toBe(true);
+    expect(await resolverOcorrencia(prisma, lista[0]?.id ?? "", "admin-x")).toBe(false);
+    await registrarOcorrencia(prisma, dados);
+    expect(
+      (await prisma.ocorrenciaPagamento.findFirstOrThrow({ where: { referencia: dados.referencia } })).resolvidaEm,
+    ).toBeNull();
+  });
+
+  it("só uma execução da tarefa por vez; a trava vence sozinha", async () => {
+    const nome = `tarefa-${s}`;
+    const t0 = new Date();
+    const [a, b] = await Promise.all([travarTarefa(prisma, nome, 60_000, t0), travarTarefa(prisma, nome, 60_000, t0)]);
+    expect([a, b].filter(Boolean)).toHaveLength(1);
+    // Execução morreu sem liberar: depois do prazo, outra pode rodar.
+    expect(await travarTarefa(prisma, nome, 60_000, new Date(t0.getTime() + 61_000))).toBe(true);
+    await liberarTarefa(prisma, nome, "ok", false);
+    expect(await travarTarefa(prisma, nome, 60_000)).toBe(true);
+    await liberarTarefa(prisma, nome, "falhou", true);
+    expect((await prisma.tarefa.findUniqueOrThrow({ where: { nome } })).ultimaFalhaEm).not.toBeNull();
   });
 });

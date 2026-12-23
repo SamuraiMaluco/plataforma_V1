@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./base";
 import { cadastrarEConfirmar, criarQuestaoPublicada, emailUnico } from "./util";
 
 // Menu do aluno: Início, Cursos (aulas, questões, simulados, materiais), Anotações, Desempenho e Minha conta.

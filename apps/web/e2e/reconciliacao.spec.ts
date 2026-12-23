@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./base";
 import { SEGREDO_TAREFAS, URL_MP } from "./mercadopago-simulado";
 import {
   aceitarConfirmacao,
@@ -6,6 +6,7 @@ import {
   emailUnico,
   idPagamento,
   pagamentoSimulado,
+  semContaConectada,
   sql,
   tornarAdmin,
 } from "./util";
@@ -14,6 +15,9 @@ import {
 // voltou à página) é encontrado pela conferência de hora em hora, sem depender
 // do webhook. Seguro de repetir; falha temporária fica para a próxima rodada.
 test.skip(({ isMobile }) => isMobile, "pagamentos testados no computador");
+test.beforeEach(async () => {
+  await semContaConectada();
+});
 
 const s = Math.random().toString(36).slice(2, 7);
 

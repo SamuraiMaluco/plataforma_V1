@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./base";
 import { cadastrarEConfirmar, criarQuestaoPublicada, emailUnico } from "./util";
 
 // Fase 2: o aluno resolvendo questões. A correção é no servidor e o gabarito

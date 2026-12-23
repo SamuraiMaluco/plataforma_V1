@@ -46,7 +46,11 @@ export function FormAula({ inicial, opcoes }: { inicial: ValoresAula; opcoes: Op
   const idVideo = idDoYoutube(video);
 
   return (
-    <form key={versao} action={acao} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <form
+      key={versao}
+      action={acao}
+      className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]"
+    >
       <div className="flex flex-col gap-4">
         {inicial.id ? <input type="hidden" name="id" value={inicial.id} /> : null}
         <MensagemAcao estado={estado} />
@@ -59,7 +63,7 @@ export function FormAula({ inicial, opcoes }: { inicial: ValoresAula; opcoes: Op
           defaultValue={valorDe(estado, "titulo", inicial.titulo)}
           erro={erroDe(estado, "titulo")}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <Seletor
             id="aula-disciplina"
             name="disciplinaId"
@@ -105,7 +109,7 @@ export function FormAula({ inicial, opcoes }: { inicial: ValoresAula; opcoes: Op
           erro={erroDe(estado, "video") ?? (video.trim() && !idVideo ? "Link do YouTube não reconhecido." : undefined)}
           dica="Suba o vídeo como “Não listado” (não “Privado”: privado não toca fora do YouTube)."
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <Campo
             id="aula-duracao"
             name="duracaoMinutos"

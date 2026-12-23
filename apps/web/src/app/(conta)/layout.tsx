@@ -8,8 +8,9 @@ export default function LayoutConta({ children }: { children: ReactNode }) {
   return (
     <div className="fundo-oceano flex min-h-screen flex-col px-4 py-6">
       <header className="mx-auto w-full max-w-5xl text-white">
-        <Link href="/" aria-label="Página inicial" className="inline-block rounded-lg">
+        <Link href="/" className="inline-block rounded-lg">
           <Marca claro />
+          <span className="sr-only">, página inicial</span>
         </Link>
       </header>
       <main className="flex flex-1 items-center justify-center py-10">

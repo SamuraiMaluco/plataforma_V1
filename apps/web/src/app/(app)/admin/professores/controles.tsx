@@ -2,7 +2,7 @@
 
 import { MAX_BYTES_FOTO } from "@app/validators";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { createContext, type ReactNode, useContext, useRef, useState, useTransition } from "react";
 import { erroDe, MensagemAcao, useAcaoFormulario, valorDe } from "@/components/admin";
 import { AvisoEmailIndisponivel } from "@/components/aviso-email";
 import { Botao, Campo } from "@/components/ui";
@@ -22,7 +22,7 @@ export function FormConvite({ emailLigado }: { emailLigado: boolean }) {
         </AvisoEmailIndisponivel>
       )}
       <MensagemAcao estado={estado} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
         <Campo
           id="convite-nome"
           name="nome"
@@ -55,6 +55,33 @@ export function FormConvite({ emailLigado }: { emailLigado: boolean }) {
 }
 
 /** Botões de uma linha (reenviar, cancelar, revogar, reativar), com a resposta ao lado. */
+type Aviso = { ok: boolean; texto: string };
+const ContextoAvisos = createContext<((aviso: Aviso | null) => void) | null>(null);
+
+/**
+ * Lugar fixo para o resultado das ações da equipe. A mensagem não pode morar na
+ * linha da pessoa: cancelar um convite ou reativar um professor tira a linha da
+ * lista (ou a muda de lista) e o aviso sumia junto, antes de o admin ler.
+ */
+export function AvisosDaEquipe({ children }: { children: ReactNode }) {
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  return (
+    <ContextoAvisos.Provider value={setAviso}>
+      <div aria-live="polite" className="empty:hidden">
+        {aviso ? (
+          <p
+            role={aviso.ok ? "status" : "alert"}
+            className={`rounded-xl px-4 py-3 text-sm font-medium ${aviso.ok ? "bg-acerto-claro text-acerto" : "bg-erro-claro text-erro"}`}
+          >
+            {aviso.texto}
+          </p>
+        ) : null}
+      </div>
+      {children}
+    </ContextoAvisos.Provider>
+  );
+}
+
 export function BotaoAcao({
   rotulo,
   acao,
@@ -69,7 +96,11 @@ export function BotaoAcao({
   perigo?: boolean;
 }) {
   const [pendente, iniciar] = useTransition();
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [avisoLocal, setAvisoLocal] = useState<Aviso | null>(null);
+  // Com AvisosDaEquipe em volta, o aviso vai para o lugar fixo da página.
+  const avisarNaPagina = useContext(ContextoAvisos);
+  const setAviso = avisarNaPagina ?? setAvisoLocal;
+  const aviso = avisarNaPagina ? null : avisoLocal;
   const acoes: Record<typeof acao, (id: string) => Promise<Resultado>> = {
     reenviar: reenviarConvite,
     cancelar: cancelarConvite,
@@ -94,7 +125,7 @@ export function BotaoAcao({
           });
         }}
         className={`min-h-9 rounded-lg px-2.5 text-sm font-medium disabled:opacity-55 ${
-          perigo ? "text-erro hover:bg-erro-claro" : "text-foco hover:bg-[#eef2f7]"
+          perigo ? "text-erro hover:bg-erro-claro" : "text-foco hover:bg-hover"
         }`}
       >
         {pendente ? "…" : rotulo}
@@ -188,7 +219,7 @@ export function FotoEquipe({
             type="button"
             disabled={ocupado}
             onClick={() => entrada.current?.click()}
-            className="min-h-8 rounded-md px-2 text-[13px] font-medium text-foco hover:bg-[#eef2f7] disabled:opacity-55"
+            className="min-h-8 rounded-md px-2 text-[13px] font-medium text-foco hover:bg-hover disabled:opacity-55"
           >
             {ocupado ? "Enviando…" : foto ? "Trocar foto" : "Pôr foto"}
           </button>

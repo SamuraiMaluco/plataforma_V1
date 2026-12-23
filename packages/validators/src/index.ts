@@ -7,6 +7,7 @@ export * from "./financeiro";
 export * from "./importacao";
 export * from "./notas";
 export * from "./ordem";
+export * from "./pagamento";
 export * from "./professores";
 export * from "./revisao";
 export * from "./util";

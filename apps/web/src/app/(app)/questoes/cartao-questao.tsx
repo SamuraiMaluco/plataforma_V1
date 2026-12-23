@@ -88,16 +88,16 @@ export function CartaoQuestao({
               : errouAqui
                 ? "border-erro bg-cartao text-erro"
                 : resultado
-                  ? "border-borda-forte/70 text-[#9aa6bf]"
+                  ? "border-borda-forte/70 text-desligado"
                   : marcada
                     ? "pega-tinta border-foco bg-foco text-white"
-                    : "border-[#9aa6bf] text-apoio";
+                    : "border-desligado text-apoio";
             const texto = ehGabarito
-              ? "font-medium text-[#0f4d33]"
+              ? "font-medium text-acerto"
               : errouAqui
-                ? "text-[#7a2416] line-through decoration-erro/50"
+                ? "text-erro line-through decoration-erro/50"
                 : resultado
-                  ? "text-[#7c879a]"
+                  ? "text-secundario"
                   : "";
             if (certoErrado) {
               const tom = ehGabarito
@@ -130,7 +130,7 @@ export function CartaoQuestao({
             return (
               <label
                 key={a.letra}
-                className="flex cursor-pointer items-start gap-4 rounded-2xl px-2 py-3 transition-colors hover:bg-[#eef1f7] has-focus-visible:outline-3 has-focus-visible:outline-foco has-disabled:cursor-default has-disabled:hover:bg-transparent sm:gap-[18px] sm:px-4"
+                className="flex cursor-pointer items-start gap-4 rounded-2xl px-2 py-3 transition-colors hover:bg-hover has-focus-visible:outline-3 has-focus-visible:outline-foco has-disabled:cursor-default has-disabled:hover:bg-transparent sm:gap-[18px] sm:px-4"
               >
                 <input
                   type="radio"

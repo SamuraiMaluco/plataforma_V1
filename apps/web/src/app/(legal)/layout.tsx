@@ -8,8 +8,9 @@ export default function LayoutLegal({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-superficie">
       <div className="fundo-oceano text-white">
         <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-5 py-6">
-          <Link href="/" aria-label="Página inicial" className="rounded-lg">
+          <Link href="/" className="rounded-lg">
             <Marca claro />
+            <span className="sr-only">, página inicial</span>
           </Link>
           <nav aria-label="Documentos" className="flex gap-4 text-sm text-white/85">
             <Link href="/termos" className="hover:text-white">

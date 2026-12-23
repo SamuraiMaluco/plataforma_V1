@@ -74,43 +74,75 @@ export function FormConectar({ reconectar, producao }: { reconectar: boolean; pr
   );
 }
 
+/** Desconectar pede a senha de novo (mexe na conta que recebe o dinheiro). */
 export function Desconectar() {
   const router = useRouter();
+  const [aberto, setAberto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [erroSenha, setErroSenha] = useState<string | undefined>();
+
+  async function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    setOcupado(true);
+    setErroSenha(undefined);
+    try {
+      const r = await desconectarConta({ senhaAtual: String(fd.get("senhaAtual") ?? "") });
+      if (!r.ok && r.erros?.senhaAtual) setErroSenha(r.erros.senhaAtual);
+      else setMensagem({ ok: r.ok, texto: r.mensagem ?? "" });
+      if (r.ok) {
+        setAberto(false);
+        router.refresh();
+      }
+    } catch (falha) {
+      setMensagem({ ok: false, texto: mensagemDeErro(falha) });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   return (
-    <span className="inline-flex flex-col gap-1">
-      <button
-        type="button"
-        disabled={ocupado}
-        onClick={async () => {
-          if (!window.confirm("Desconectar a conta do Mercado Pago? Novos pagamentos param até conectar de novo."))
-            return;
-          setOcupado(true);
-          try {
-            const r = await desconectarConta();
-            setMensagem(r.ok ? (r.mensagem ?? null) : r.mensagem);
-            router.refresh();
-          } catch (falha) {
-            setMensagem(mensagemDeErro(falha));
-          } finally {
-            setOcupado(false);
-          }
-        }}
-        className="min-h-9 self-start rounded-lg px-2.5 text-sm font-medium text-erro hover:bg-erro-claro disabled:opacity-55"
-      >
-        {ocupado ? "Desconectando…" : "Desconectar conta"}
-      </button>
-      {mensagem ? (
-        <span role="status" className="text-sm text-secundario">
-          {mensagem}
-        </span>
-      ) : null}
-    </span>
+    <div className="flex flex-col gap-2">
+      {mensagem ? <Aviso tipo={mensagem.ok ? "sucesso" : "erro"}>{mensagem.texto}</Aviso> : null}
+      {aberto ? (
+        <form onSubmit={enviar} method="post" noValidate className="flex max-w-md flex-col gap-3">
+          <p className="text-sm text-secundario">
+            Novos pagamentos param até conectar outra conta. Os pedidos já pagos nesta conta continuam sendo conferidos.
+          </p>
+          <Campo
+            id="mp-senha-desconectar"
+            name="senhaAtual"
+            type="password"
+            rotulo="Sua senha para desconectar"
+            autoComplete="current-password"
+            erro={erroSenha}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Botao type="submit" disabled={ocupado} className="bg-erro hover:bg-erro">
+              {ocupado ? "Desconectando…" : "Desconectar"}
+            </Botao>
+            <Botao type="button" variante="secundario" onClick={() => setAberto(false)}>
+              Cancelar
+            </Botao>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setMensagem(null);
+            setAberto(true);
+          }}
+          className="min-h-9 self-start rounded-lg px-2.5 text-sm font-medium text-erro hover:bg-erro-claro"
+        >
+          Desconectar conta
+        </button>
+      )}
+    </div>
   );
 }
 
-/** Texto para copiar e colar no painel do Mercado Pago. */
 export function CopiarTexto({ texto, rotulo }: { texto: string; rotulo: string }) {
   const [copiado, setCopiado] = useState(false);
   return (

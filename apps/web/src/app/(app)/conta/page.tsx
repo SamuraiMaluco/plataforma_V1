@@ -93,7 +93,7 @@ export default async function MinhaConta({ searchParams }: PageProps<"/conta">) 
         <p className="mt-1 text-secundario">Estudando aqui desde {desde.format(conta.createdAt)}.</p>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
         <Secao titulo="Seus dados">
           <FormNome nomeAtual={conta.name} />
         </Secao>

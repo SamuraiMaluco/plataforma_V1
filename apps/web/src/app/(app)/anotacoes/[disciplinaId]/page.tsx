@@ -97,7 +97,7 @@ export default async function AnotacoesDaMateria({ params, searchParams }: PageP
         <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em]">{disciplina.nome}</h1>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Cartao className="p-3 lg:sticky lg:top-6">
           <nav aria-label="Anotações da matéria" className="flex flex-col gap-3">
             {liberada ? <NovaPagina disciplinaId={disciplina.id} /> : null}

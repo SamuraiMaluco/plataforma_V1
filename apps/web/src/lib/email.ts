@@ -82,13 +82,13 @@ function escapar(texto: string) {
 export function emailComBotao(opcoes: { titulo: string; paragrafo: string; botao: string; url: string }) {
   const { titulo, paragrafo, botao, url } = opcoes;
   const texto = `${titulo}\n\n${paragrafo}\n\n${botao}: ${url}\n\nSe não foi você, ignore este e-mail.`;
-  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:32px 16px;background:#f5f7fa;font-family:Arial,sans-serif;color:#0f1b2d">
-<div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e3e8ef;border-radius:10px;padding:32px">
+  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:32px 16px;background:#f5f3ed;font-family:Arial,sans-serif;color:#172d28">
+<div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e4dfd3;border-radius:12px;padding:32px">
 <p style="margin:0 0 16px;font-weight:bold;font-size:15px">${escapar(NOME_APP)}</p>
 <h1 style="margin:0 0 12px;font-size:20px">${escapar(titulo)}</h1>
-<p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:#5b6878">${escapar(paragrafo)}</p>
-<a href="${escapar(url)}" style="display:inline-block;background:#1f5fa8;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">${escapar(botao)}</a>
-<p style="margin:24px 0 0;font-size:13px;color:#5b6878">Se não foi você, ignore este e-mail.</p>
+<p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:#5e6b66">${escapar(paragrafo)}</p>
+<a href="${escapar(url)}" style="display:inline-block;background:#275c49;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">${escapar(botao)}</a>
+<p style="margin:24px 0 0;font-size:13px;color:#5e6b66">Se não foi você, ignore este e-mail.</p>
 </div></body></html>`;
   return { texto, html };
 }

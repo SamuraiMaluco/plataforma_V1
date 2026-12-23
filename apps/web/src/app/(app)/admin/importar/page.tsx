@@ -61,7 +61,7 @@ export default async function PaginaImportar() {
         </div>
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Importador simulados={simulados.map((s) => ({ id: s.id, rotulo: `${s.concurso.nome} · ${s.titulo}` }))} />
 
         <aside className="flex flex-col gap-4">

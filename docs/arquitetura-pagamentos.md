@@ -2,6 +2,13 @@
 
 Status: **proposta para aprovação** (24/11/2026). Nada disto está no banco ainda.
 
+> **Revisão do Ciclo 3 (21/12/2026):** a proposta foi reavaliada e continua válida; as cinco camadas
+> (oferta, contratação, cobrança, estado financeiro, direito de acesso) estão separadas como o prompt
+> pede (§29). **Não implementada** porque depende das decisões da seção 8 (§30: "não tomar decisões
+> comerciais unilateralmente"). O risco citado na seção 5 (estorno apagando matrícula antiga) **foi
+> corrigido** no Ciclo 2 (DA-02 em `docs/decisoes-arquiteturais.md`). Quando as assinaturas entrarem,
+> o período de assinatura soma ao acesso como uma origem a mais, sem tocar na base da matrícula.
+
 Três modalidades convivem, independentes:
 
 1. **Compra avulsa** de um curso (o que já existe: `Pedido` → `Matricula`, Checkout Pro).

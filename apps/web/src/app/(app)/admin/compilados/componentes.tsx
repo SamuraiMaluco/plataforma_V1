@@ -44,11 +44,10 @@ function Popover({
         if (e.key === "Escape") fechar();
       }}
     >
-      <summary
-        aria-label={rotulo}
-        className="flex min-h-9 cursor-pointer list-none items-center rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-[#eef2f7] [&::-webkit-details-marker]:hidden"
-      >
+      <summary className="flex min-h-9 cursor-pointer list-none items-center rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-hover [&::-webkit-details-marker]:hidden">
         {botao}
+        {/* O nome lido começa pelo texto visível (WCAG 2.5.3) e diz de qual item é. */}
+        <span className="sr-only">: {rotulo}</span>
       </summary>
       <div className="absolute right-0 z-30 mt-1 w-72 rounded-lg border border-borda bg-cartao p-2 shadow-cartao">
         {children(fechar)}
@@ -357,7 +356,7 @@ function CabecalhoCompilado({
           <button
             type="button"
             onClick={() => setEditando(true)}
-            className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-[#eef2f7]"
+            className="min-h-9 rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-hover"
           >
             Renomear
           </button>

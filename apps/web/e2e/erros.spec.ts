@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./base";
 import { cadastrarEConfirmar, emailUnico } from "./util";
 
 // Telas de erro em português e mensagens honestas: sem internet é "sem
@@ -27,4 +27,13 @@ test("sem internet: a mensagem diz que é conexão, não erro", async ({ page, c
   await page.getByRole("button", { name: "Salvar nome" }).click();
   await expect(page.getByText("Sem conexão com o servidor: confira sua internet.")).toBeVisible();
   await context.setOffline(false);
+});
+
+test("verificação de saúde: banco e arquivos respondem, sem cache e sem dado sensível", async ({ request }) => {
+  const r = await request.get("/api/saude");
+  expect(r.status()).toBe(200);
+  expect(r.headers()["cache-control"]).toContain("no-store");
+  const corpo = await r.json();
+  expect(corpo).toMatchObject({ ok: true, banco: true, arquivos: true });
+  expect(Object.keys(corpo).sort()).toEqual(["arquivos", "banco", "commit", "ms", "ok"]);
 });

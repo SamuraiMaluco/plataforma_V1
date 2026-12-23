@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { URL_E2E } from "../playwright.config";
+import { expect, test } from "./base";
 import { aviso, cadastrarEConfirmar, emailUnico, linkDoEmail } from "./util";
 
 // Fluxo completo de conta, do cadastro à troca de senha, num navegador real.
@@ -9,7 +10,7 @@ test("área logada exige login", async ({ page }) => {
 });
 
 test("cookie de sessão falso não abre o painel", async ({ page, context }) => {
-  await context.addCookies([{ name: "sessao", value: "falso.falso", url: "http://localhost:3000" }]);
+  await context.addCookies([{ name: "sessao", value: "falso.falso", url: URL_E2E }]);
   await page.goto("/painel");
   await expect(page).toHaveURL(/\/entrar$/);
 });

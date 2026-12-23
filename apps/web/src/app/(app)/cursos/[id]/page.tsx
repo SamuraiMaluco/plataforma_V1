@@ -309,7 +309,7 @@ export default async function PaginaCurso({ params }: PageProps<"/cursos/[id]">)
                   <li key={m.id}>
                     <Link
                       href={`/questoes?concurso=${c.id}&disciplina=${m.id}`}
-                      className="grid gap-x-6 gap-y-2 px-5 py-3.5 hover:bg-superficie sm:grid-cols-[1fr_200px_auto] sm:items-center sm:px-6"
+                      className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-2 px-5 py-3.5 hover:bg-superficie sm:grid-cols-[1fr_200px_auto] sm:items-center sm:px-6"
                     >
                       <span className="font-medium">{m.nome}</span>
                       <span>

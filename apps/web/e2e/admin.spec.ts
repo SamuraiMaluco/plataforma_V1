@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./base";
 import { aceitarConfirmacao, aviso, cadastrarEConfirmar, emailUnico, tornarAdmin } from "./util";
 
 // Área administrativa (fase 1). Roda só no computador: é onde o admin trabalha.

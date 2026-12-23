@@ -11,7 +11,7 @@ export function AvisoEmailIndisponivel({ children }: { children?: ReactNode }) {
   return (
     <div role="status" className="flex gap-3 rounded-2xl border border-rascunho/30 bg-rascunho-claro px-4 py-3 text-sm">
       <Bolinha estado="rascunho" tamanho={16} className="mt-0.5" />
-      <p className="text-[#5c4700]">
+      <p className="text-rascunho">
         <strong className="font-semibold">{MENSAGEM_EMAIL_INDISPONIVEL}</strong> {children}
       </p>
     </div>

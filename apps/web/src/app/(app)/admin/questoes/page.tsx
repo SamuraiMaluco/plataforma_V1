@@ -142,7 +142,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
           <div className="flex flex-wrap gap-2">
             <Link
               href="/admin/importar"
-              className="inline-flex min-h-11 items-center rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+              className="inline-flex min-h-11 items-center rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-hover"
             >
               Importar JSON
             </Link>
@@ -168,7 +168,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
               key={a.rotulo}
               href={`/admin/questoes${p.size ? `?${p.toString()}` : ""}` as Route}
               aria-current={ativa ? "page" : undefined}
-              className={`rounded-full border px-3 py-1 ${ativa ? "border-foco bg-foco-claro font-semibold text-foco" : "border-borda-forte hover:bg-[#eef2f7]"}`}
+              className={`rounded-full border px-3 py-1 ${ativa ? "border-foco bg-foco-claro font-semibold text-foco" : "border-borda-forte hover:bg-hover"}`}
             >
               {a.rotulo} <span className="tabular-nums">({a.n})</span>
             </Link>
@@ -250,7 +250,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/admin
           />
           <button
             type="submit"
-            className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+            className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-hover"
           >
             Filtrar
           </button>

@@ -52,13 +52,13 @@ export function PlayerAula({ videoId, titulo }: { videoId: string; titulo: strin
         data-flutuando={flutuando ? "sim" : undefined}
         className={
           flutuando
-            ? "fixed right-4 bottom-4 z-[60] w-[min(380px,64vw)] overflow-hidden rounded-lg bg-black shadow-[0_12px_40px_rgb(15_27_45/0.45)]"
+            ? "fixed right-4 bottom-4 z-[60] w-[min(380px,64vw)] overflow-hidden rounded-lg bg-black shadow-[0_12px_40px_rgb(23_45_40/0.45)]"
             : "h-full w-full"
         }
       >
         <VideoYoutube videoId={videoId} titulo={titulo} className={flutuando ? "rounded-none" : "h-full"} />
         {flutuando ? (
-          <div className="flex items-center justify-between gap-2 bg-[#0f1b2d] px-2 py-1 text-[12px] text-white/85">
+          <div className="flex items-center justify-between gap-2 bg-floresta px-2 py-1 text-[12px] text-white/85">
             {telaCheia ? (
               <span className="px-1">Vídeo da aula</span>
             ) : (

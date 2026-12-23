@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
-import { PASTA_EMAILS } from "../playwright.config";
-import { SEGREDO_MP, URL_MP } from "./mercadopago-simulado";
+import { BANCO_E2E, PASTA_EMAILS } from "../playwright.config";
+import { CONTA_MP, SEGREDO_MP, URL_MP } from "./mercadopago-simulado";
 
 export function emailUnico(prefixo: string) {
   return `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@teste.local`;
@@ -46,7 +46,7 @@ export async function cadastrarEConfirmar(page: Page, nome: string, email: strin
 
 /** Torna a conta admin direto no banco (não existe tela para isso, de propósito). */
 export async function tornarAdmin(email: string) {
-  const cliente = new Client({ connectionString: process.env.DATABASE_URL });
+  const cliente = new Client({ connectionString: BANCO_E2E });
   await cliente.connect();
   try {
     const r = await cliente.query("UPDATE usuarios SET papel = 'ADMIN' WHERE email = $1", [email]);
@@ -81,7 +81,7 @@ export async function criarQuestaoPublicada(
   email: string,
   dados: { enunciado: string; comentario: string; correta: "A" | "B" | "C" | "D" },
 ): Promise<{ disciplinaId: string; questaoId: string; cursoId: string }> {
-  const cliente = new Client({ connectionString: process.env.DATABASE_URL });
+  const cliente = new Client({ connectionString: BANCO_E2E });
   await cliente.connect();
   try {
     const sufixo = Math.random().toString(36).slice(2, 8);
@@ -125,7 +125,7 @@ export async function criarSimuladoPublicado(
   dados: { titulo: string; tempoMinutos?: number },
   emailAluno?: string,
 ): Promise<{ simuladoId: string; cursoId: string }> {
-  const cliente = new Client({ connectionString: process.env.DATABASE_URL });
+  const cliente = new Client({ connectionString: BANCO_E2E });
   await cliente.connect();
   try {
     const sufixo = Math.random().toString(36).slice(2, 8);
@@ -160,7 +160,7 @@ export async function criarSimuladoPublicado(
 
 /** Roda um SQL de apoio no banco de teste (ex.: vencer o prazo de uma tentativa). */
 export async function sql(texto: string, valores: unknown[] = []) {
-  const cliente = new Client({ connectionString: process.env.DATABASE_URL });
+  const cliente = new Client({ connectionString: BANCO_E2E });
   await cliente.connect();
   try {
     return (await cliente.query(texto, valores)).rows;
@@ -176,6 +176,8 @@ export async function pagamentoSimulado(dados: {
   valor: number;
   status?: string;
   moeda?: string;
+  /** Conta que recebeu (padrão: a conta do simulado). */
+  conta?: string;
 }) {
   await fetch(`${URL_MP}/__simulado/pagamentos`, {
     method: "POST",
@@ -185,6 +187,7 @@ export async function pagamentoSimulado(dados: {
       external_reference: dados.pedidoId,
       transaction_amount: dados.valor,
       currency_id: dados.moeda ?? "BRL",
+      ...(dados.conta ? { collector_id: dados.conta } : {}),
     }),
   });
 }
@@ -214,4 +217,10 @@ export async function notificarPagamento(
 /** Id numérico novo para um pagamento simulado. */
 export function idPagamento() {
   return String(Date.now()) + String(Math.floor(Math.random() * 1000)).padStart(3, "0");
+}
+
+/** Nenhuma conta do Mercado Pago ativa (as conectadas ficam no histórico) e o simulado volta à conta padrão. */
+export async function semContaConectada() {
+  await sql(`UPDATE conexoes_pagamento SET ativa = false, "desconectadoEm" = now() WHERE ativa`);
+  await fetch(`${URL_MP}/__simulado/proxima-conta`, { method: "POST", body: JSON.stringify({ conta: CONTA_MP }) });
 }

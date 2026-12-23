@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CabecalhoSecao } from "@/components/admin";
 import { Aviso, Cartao } from "@/components/ui";
-import { conexaoDisponivel, situacaoConexao, urlNotificacoes, urlRetornoOAuth } from "@/lib/mercadopago-conexao";
+import {
+  ambientePagamento,
+  conexaoDisponivel,
+  situacaoConexao,
+  urlNotificacoes,
+  urlRetornoOAuth,
+} from "@/lib/mercadopago-conexao";
+import { situacaoReconciliacao } from "@/lib/reconciliacao";
 import { exigirAdmin } from "@/lib/sessao";
 import { SubabasFinanceiro } from "../../abas-admin";
 import { CopiarTexto, Desconectar, FormConectar } from "./controles";
@@ -32,10 +39,14 @@ export default async function PaginaMercadoPago({ searchParams }: PageProps<"/ad
   const busca = await searchParams;
   const chave = busca.conectado ? "conectado" : typeof busca.erro === "string" ? busca.erro : null;
   const retorno = chave ? (RETORNO[chave] ?? null) : null;
-  const conexao = await situacaoConexao();
+  const [{ ativa: conexao, historico }, reconciliacao] = await Promise.all([
+    situacaoConexao(),
+    situacaoReconciliacao(),
+  ]);
   const tokenDoServidor = Boolean(process.env.MP_ACCESS_TOKEN);
   const segredoNotificacoes = Boolean(process.env.MP_WEBHOOK_SECRET);
-  const producao = process.env.NODE_ENV === "production";
+  const producao = ambientePagamento() === "producao";
+  const antigas = historico.filter((h) => !h.ativa);
 
   return (
     <div className="flex flex-col gap-6">
@@ -50,7 +61,7 @@ export default async function PaginaMercadoPago({ searchParams }: PageProps<"/ad
         <h2 className="text-[17px] font-semibold">Conta que recebe</h2>
         {conexao ? (
           <>
-            <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-secundario">Conta do Mercado Pago</dt>
                 <dd className="font-medium">nº {conexao.contaId}</dd>
@@ -75,7 +86,8 @@ export default async function PaginaMercadoPago({ searchParams }: PageProps<"/ad
             </dl>
             {conexao.modoTeste && producao ? (
               <Aviso tipo="erro">
-                Conta de teste no site no ar: nenhum pagamento real vai entrar. Conecte a conta de produção.
+                Conta de teste num servidor de produção: o pagamento on-line está desligado (pagamento de teste nunca
+                libera curso aqui). Conecte a conta de produção.
               </Aviso>
             ) : null}
           </>
@@ -110,6 +122,52 @@ export default async function PaginaMercadoPago({ searchParams }: PageProps<"/ad
           </div>
         ) : null}
       </Cartao>
+
+      <Cartao className="flex flex-col gap-3 px-5 py-5 sm:px-6">
+        <h2 className="text-[17px] font-semibold">Ambiente e conferência automática</h2>
+        <p className="text-sm">
+          Este servidor está em <strong>{producao ? "produção" : "teste"}</strong>
+          {producao
+            ? ": só pagamento real (live_mode), recebido pela conta do pedido, libera curso."
+            : ": pagamentos de teste valem. Nunca use este modo no site de vendas (MP_AMBIENTE=producao)."}
+        </p>
+        {reconciliacao ? (
+          <p className={`text-sm ${reconciliacao.parado ? "text-erro" : "text-secundario"}`}>
+            Última conferência automática:{" "}
+            {reconciliacao.ultimoFimEm ? quando.format(reconciliacao.ultimoFimEm) : "nunca terminou"}
+            {reconciliacao.resumo.falhas ? `, com ${reconciliacao.resumo.falhas} falha(s)` : ""}
+            {reconciliacao.resumo.interrompida ? " (parou pelo tempo; continua na próxima)" : ""}.
+            {reconciliacao.parado ? " Mais de 3 horas sem rodar: confira o agendador (docs/deploy.md)." : ""}
+          </p>
+        ) : (
+          <p className="text-sm text-secundario">A conferência automática ainda não rodou neste servidor.</p>
+        )}
+      </Cartao>
+
+      {antigas.length ? (
+        <Cartao className="flex flex-col gap-3 px-5 py-5 sm:px-6">
+          <h2 className="text-[17px] font-semibold">Contas anteriores</h2>
+          <p className="text-sm text-secundario">
+            Contas que já receberam e não recebem mais pedidos novos. Ficam guardadas para conferir os pagamentos que
+            receberam (estornos e contestações continuam chegando).
+          </p>
+          <ul className="divide-y divide-borda text-sm">
+            {antigas.map((h) => (
+              <li key={h.contaId} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2.5">
+                <span className="font-medium">
+                  nº {h.contaId}
+                  {h.modoTeste ? " (teste)" : ""}
+                </span>
+                <span className="text-secundario">
+                  {quando.format(h.conectadoEm)}
+                  {h.desconectadoEm ? ` até ${quando.format(h.desconectadoEm)}` : ""}
+                  {h.desconectadoPor ? `, trocada por ${h.desconectadoPor}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Cartao>
+      ) : null}
 
       <Cartao className="flex flex-col gap-4 px-5 py-5 sm:px-6">
         <h2 className="text-[17px] font-semibold">Avisos de pagamento</h2>

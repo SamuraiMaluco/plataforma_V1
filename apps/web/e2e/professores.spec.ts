@@ -1,4 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { URL_E2E } from "../playwright.config";
+import { expect, test } from "./base";
 import {
   aceitarConfirmacao,
   cadastrarEConfirmar,
@@ -104,7 +106,7 @@ test("admin convida, professor cria conta, produz com autoria e perde o acesso a
     expect((await page.goto(rota))?.status(), rota).toBe(404);
   }
   const fotoAlheia = await page.request.post(`/api/equipe/foto?usuario=nao-sou-eu`, {
-    headers: { origin: "http://localhost:3000" },
+    headers: { origin: URL_E2E },
     multipart: { arquivo: { name: "f.png", mimeType: "image/png", buffer: PNG } },
   });
   expect(fotoAlheia.status()).toBe(404);
@@ -257,12 +259,12 @@ test("compilados: juntar questões e trazer todas para um simulado", async ({ pa
   const [q] = await sql("SELECT numero FROM questoes WHERE id = $1", [questaoId]);
 
   await page.goto("/admin/questoes");
-  await page.getByLabel(`Compilados de Q ${q.numero}`).click();
+  await page.locator("summary", { hasText: `Compilados de Q ${q.numero}` }).click();
   const pop = page.locator("details[open]");
   const nome = `Português da EFOMM ${s}`;
   await pop.getByLabel("Nome do novo compilado").fill(nome);
   await pop.getByRole("button", { name: "Criar", exact: true }).click();
-  await expect(page.getByLabel(`Compilados de Q ${q.numero}`)).toHaveText("✓ Em 1 compilado");
+  await expect(page.locator("summary", { hasText: `Compilados de Q ${q.numero}` })).toContainText("✓ Em 1 compilado");
   // O compilado vira atalho de filtro.
   await page.getByRole("link", { name: new RegExp(`^${nome}`) }).click();
   await expect(page).toHaveURL(/compilado=/);

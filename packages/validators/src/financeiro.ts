@@ -74,18 +74,69 @@ export function despesasPorMes(despesas: DespesaParaCalculo[], meses: string[]):
   return total;
 }
 
-export type LinhaMes = { mes: string; bruta: number; despesas: number; liquida: number };
+/**
+ * Uma linha do Financeiro (valores em centavos). Definições (Ciclo 4, §31):
+ * - bruta: vendas pagas pelo aluno no mês da APROVAÇÃO, inclusive as que depois
+ *   foram estornadas (a venda aconteceu; a devolução sai em `reembolsos`);
+ * - taxas: tarifas do Mercado Pago INFORMADAS por ele nas vendas que seguem pagas
+ *   (nunca estimadas: venda sem taxa informada conta como zero e é contada à parte);
+ * - reembolsos: estornos e contestações, no mês em que o dinheiro voltou;
+ * - liquida: bruta − taxas − reembolsos (o que fica das vendas);
+ * - despesas: lançadas pelo admin;
+ * - resultado: liquida − despesas (resultado operacional; não é lucro contábil).
+ */
+export type LinhaMes = {
+  mes: string;
+  bruta: number;
+  taxas: number;
+  reembolsos: number;
+  liquida: number;
+  despesas: number;
+  resultado: number;
+};
 
-export function resumoPorMes(
-  receitas: Map<string, number>,
+export type VendasDoMes = { bruta: number; taxas: number };
+
+export function resumoFinanceiroPorMes(
+  vendas: Map<string, VendasDoMes>,
+  reembolsos: Map<string, number>,
   despesas: Map<string, number>,
   meses: string[],
 ): LinhaMes[] {
   return meses.map((mes) => {
-    const bruta = receitas.get(mes) ?? 0;
+    const v = vendas.get(mes) ?? { bruta: 0, taxas: 0 };
+    const devolvido = reembolsos.get(mes) ?? 0;
+    const liquida = v.bruta - v.taxas - devolvido;
     const gasto = despesas.get(mes) ?? 0;
-    return { mes, bruta, despesas: gasto, liquida: bruta - gasto };
+    return {
+      mes,
+      bruta: v.bruta,
+      taxas: v.taxas,
+      reembolsos: devolvido,
+      liquida,
+      despesas: gasto,
+      resultado: liquida - gasto,
+    };
   });
+}
+
+/** Soma das linhas (o total do período). */
+export function totalDoPeriodo(linhas: LinhaMes[]): Omit<LinhaMes, "mes"> {
+  const t = { bruta: 0, taxas: 0, reembolsos: 0, liquida: 0, despesas: 0, resultado: 0 };
+  for (const l of linhas) {
+    t.bruta += l.bruta;
+    t.taxas += l.taxas;
+    t.reembolsos += l.reembolsos;
+    t.liquida += l.liquida;
+    t.despesas += l.despesas;
+    t.resultado += l.resultado;
+  }
+  return t;
+}
+
+/** Ticket médio: faturamento bruto ÷ quantidade de vendas (null sem vendas). */
+export function ticketMedio(bruta: number, vendas: number): number | null {
+  return vendas > 0 ? Math.round(bruta / vendas) : null;
 }
 
 // --- Formulário de despesa ---------------------------------------------------

@@ -28,7 +28,7 @@ export function FormDespesa({ hoje }: { hoje: string }) {
         defaultValue={valorDe(estado, "descricao")}
         erro={erroDe(estado, "descricao")}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
         <Campo
           id="despesa-valor"
           name="valor"
@@ -54,7 +54,7 @@ export function FormDespesa({ hoje }: { hoje: string }) {
           ))}
         </datalist>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
         <Campo
           id="despesa-data"
           name="data"

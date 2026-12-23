@@ -51,7 +51,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: plataforma
+          POSTGRES_DB: plataforma_teste
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
@@ -59,7 +59,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plataforma
+      # Banco só dos testes (o e2e apaga tudo nele no começo). Ver docs/testes.md.
+      DATABASE_URL_TESTE: postgresql://postgres:postgres@localhost:5432/plataforma_teste
       BETTER_AUTH_SECRET: segredo-falso-so-para-os-testes-da-ci-0000
       BETTER_AUTH_URL: http://localhost:3000
     steps:
@@ -71,7 +72,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
-      - run: pnpm db:deploy
+      - run: pnpm db:teste
       - name: Regras do banco (uma correta por questão, nomes únicos, RESTRICT)
         run: pnpm --filter @app/db test
       - run: pnpm --filter web exec playwright install --with-deps chromium

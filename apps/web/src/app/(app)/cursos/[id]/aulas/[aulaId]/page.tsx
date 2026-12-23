@@ -10,9 +10,10 @@ import { acessoDoAluno, podeVerCurso } from "@/lib/acesso";
 import { achatar, montarArvore } from "@/lib/arvore";
 import { autorDe, SELECT_AUTOR } from "@/lib/autoria";
 import { assuntosDaDisciplina } from "@/lib/catalogo";
-import { cursoParaPrevia, cursoPublicado } from "@/lib/cursos";
+import { assistidasDoAluno, cursoParaPrevia, cursoPublicado } from "@/lib/cursos";
 import { exigirUsuario } from "@/lib/sessao";
 import { EditorNota } from "../../../../anotacoes/[disciplinaId]/editor-nota";
+import { ConteudoCurso } from "./conteudo-curso";
 import { BotaoAssistida, NovaAnotacaoDaAula } from "./controles";
 import { PlayerAula } from "./player";
 
@@ -55,16 +56,17 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
   const notaId = typeof busca.nota === "string" ? busca.nota : undefined;
   if (notaId && !z.uuid().safeParse(notaId).success) notFound();
 
-  const [detalhe, assistida, notas, assuntos] = await Promise.all([
+  const [detalhe, assistidas, notas, assuntos] = await Promise.all([
     // Descrição e material vêm frescos (o PDF pode ter acabado de ser trocado).
     prisma.aula.findFirst({
       where: { id: aula.id, status: "PUBLICADO" },
       select: { descricao: true, materialNome: true, materialBytes: true, autor: SELECT_AUTOR },
     }),
-    prisma.aulaAssistida.findUnique({
-      where: { usuarioId_aulaId: { usuarioId: usuario.id, aulaId: aula.id } },
-      select: { em: true },
-    }),
+    // Todas as aulas do curso: marca a atual e alimenta o índice do curso ao lado.
+    assistidasDoAluno(
+      usuario.id,
+      curso.aulas.map((a) => a.id),
+    ),
     // Só as do próprio aluno, desta aula.
     prisma.nota.findMany({
       where: { usuarioId: usuario.id, aulaId: aula.id },
@@ -107,20 +109,20 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
         <p className="mt-2 text-[13px] text-secundario">
           {[aula.disciplina, aula.assunto, `Aula ${indice + 1} de ${curso.aulas.length}`].filter(Boolean).join(" · ")}
         </p>
-        <h1 className="mt-0.5 text-[28px] font-semibold leading-tight tracking-[-0.025em]">{aula.titulo}</h1>
+        <h1 className="mt-0.5 text-[30px] font-semibold leading-tight">{aula.titulo}</h1>
         <Autoria autor={autorDe(detalhe.autor)} className="mt-2" />
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <PlayerAula videoId={aula.videoId} titulo={aula.titulo} />
 
           <div className="flex flex-wrap items-center gap-3">
-            <BotaoAssistida aulaId={aula.id} assistida={Boolean(assistida)} />
+            <BotaoAssistida aulaId={aula.id} assistida={assistidas.has(aula.id)} />
             {detalhe.materialNome ? (
               <a
                 href={`/cursos/material-aula/${aula.id}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-hover"
               >
                 Baixar material (PDF, {tamanho(detalhe.materialBytes ?? 0)})
               </a>
@@ -163,57 +165,60 @@ export default async function PaginaAula({ params, searchParams }: PageProps<"/c
           </nav>
         </div>
 
-        <Cartao className="flex flex-col gap-4 p-5 xl:sticky xl:top-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[17px] font-semibold">Suas anotações desta aula</h2>
-            {aberta ? <NovaAnotacaoDaAula aulaId={aula.id} base={base} discreto /> : null}
-          </div>
-          {notas.length > 1 ? (
-            <nav aria-label="Anotações desta aula" className="flex flex-wrap gap-1.5">
-              {notas.map((n) => (
-                <Link
-                  key={n.id}
-                  href={`${base}?nota=${n.id}`}
-                  scroll={false}
-                  aria-current={aberta?.id === n.id ? "page" : undefined}
-                  className={`max-w-full truncate rounded-full border px-3 py-1 text-[13px] ${
-                    aberta?.id === n.id
-                      ? "border-foco bg-foco-claro text-foco"
-                      : "border-borda-forte hover:bg-superficie"
-                  }`}
-                >
-                  {n.titulo}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
-          {aberta ? (
-            <EditorNota
-              key={aberta.id}
-              caderno={aula.disciplinaId}
-              aoApagar={base}
-              assuntos={achatar(montarArvore(assuntos)).map((a) => ({ id: a.id, nome: a.nome, nivel: a.nivel }))}
-              nota={{
-                id: aberta.id,
-                titulo: aberta.titulo,
-                conteudo: aberta.conteudo,
-                assuntoId: aberta.assuntoId,
-                atualizadaEm: aberta.atualizadaEm.toISOString(),
-              }}
-            />
-          ) : (
-            <div className="py-6 text-center">
-              <p className="mx-auto max-w-sm text-secundario">
-                Anote o essencial enquanto assiste: uma regra, um macete, uma pegadinha. Até{" "}
-                {LIMITE_CARACTERES_NOTA.toLocaleString("pt-BR")} caracteres por anotação; ela também aparece em
-                Anotações, na matéria {aula.disciplina}.
-              </p>
-              <div className="mt-4">
-                <NovaAnotacaoDaAula aulaId={aula.id} base={base} />
-              </div>
+        <aside aria-label="Anotações e conteúdo do curso" className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-6">
+          <Cartao className="flex flex-col gap-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[17px] font-semibold">Suas anotações desta aula</h2>
+              {aberta ? <NovaAnotacaoDaAula aulaId={aula.id} base={base} discreto /> : null}
             </div>
-          )}
-        </Cartao>
+            {notas.length > 1 ? (
+              <nav aria-label="Anotações desta aula" className="flex flex-wrap gap-1.5">
+                {notas.map((n) => (
+                  <Link
+                    key={n.id}
+                    href={`${base}?nota=${n.id}`}
+                    scroll={false}
+                    aria-current={aberta?.id === n.id ? "page" : undefined}
+                    className={`max-w-full truncate rounded-full border px-3 py-1 text-[13px] ${
+                      aberta?.id === n.id
+                        ? "border-foco bg-foco-claro text-foco"
+                        : "border-borda-forte hover:bg-superficie"
+                    }`}
+                  >
+                    {n.titulo}
+                  </Link>
+                ))}
+              </nav>
+            ) : null}
+            {aberta ? (
+              <EditorNota
+                key={aberta.id}
+                caderno={aula.disciplinaId}
+                aoApagar={base}
+                assuntos={achatar(montarArvore(assuntos)).map((a) => ({ id: a.id, nome: a.nome, nivel: a.nivel }))}
+                nota={{
+                  id: aberta.id,
+                  titulo: aberta.titulo,
+                  conteudo: aberta.conteudo,
+                  assuntoId: aberta.assuntoId,
+                  atualizadaEm: aberta.atualizadaEm.toISOString(),
+                }}
+              />
+            ) : (
+              <div className="py-6 text-center">
+                <p className="mx-auto max-w-sm text-secundario">
+                  Anote o essencial enquanto assiste: uma regra, um macete, uma pegadinha. Até{" "}
+                  {LIMITE_CARACTERES_NOTA.toLocaleString("pt-BR")} caracteres por anotação; ela também aparece em
+                  Anotações, na matéria {aula.disciplina}.
+                </p>
+                <div className="mt-4">
+                  <NovaAnotacaoDaAula aulaId={aula.id} base={base} />
+                </div>
+              </div>
+            )}
+          </Cartao>
+          <ConteudoCurso cursoId={curso.id} aulas={curso.aulas} atualId={aula.id} assistidas={assistidas} />
+        </aside>
       </div>
     </div>
   );

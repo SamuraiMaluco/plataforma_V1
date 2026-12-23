@@ -102,7 +102,7 @@ export function CursosComModulos({ linhas, assistidas }: { linhas: LinhaCurso[];
             <li key={curso.id} className={i > 0 ? "border-t border-borda" : ""}>
               <Link
                 href={`/cursos/${curso.id}`}
-                className="group grid items-center gap-x-7 gap-y-3 px-[clamp(20px,3vw,32px)] py-6 transition-colors hover:bg-[#f7f9fc] md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,0.9fr)]"
+                className="group grid grid-cols-[minmax(0,1fr)] items-center gap-x-7 gap-y-3 px-[clamp(20px,3vw,32px)] py-6 transition-colors hover:bg-hover/60 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,0.9fr)]"
               >
                 <span>
                   <span className="block text-[22px] font-semibold tracking-[-0.015em]">{curso.nome}</span>

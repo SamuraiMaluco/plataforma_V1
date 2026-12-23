@@ -88,7 +88,7 @@ export function AcoesSimulado({
 export function OrdenarQuestoes({ simuladoId }: { simuladoId: string }) {
   const { pendente, mensagem, rodar } = useAcao();
   const botao =
-    "min-h-9 rounded-lg border border-borda-forte bg-cartao px-3 text-sm font-medium hover:bg-[#eef2f7] disabled:opacity-55";
+    "min-h-9 rounded-lg border border-borda-forte bg-cartao px-3 text-sm font-medium hover:bg-hover disabled:opacity-55";
   return (
     <div className="flex flex-col gap-2 border-b border-borda px-5 py-3 sm:px-6">
       <fieldset className="flex flex-wrap items-center gap-2">
@@ -277,7 +277,10 @@ export function GerarPorRegra({
           const linha = linhas[i];
           if (!linha) return null;
           return (
-            <div key={d.id} className="grid items-center gap-2 px-3 py-2.5 sm:grid-cols-[1fr_minmax(0,180px)_88px]">
+            <div
+              key={d.id}
+              className="grid grid-cols-[minmax(0,1fr)] items-center gap-2 px-3 py-2.5 sm:grid-cols-[1fr_minmax(0,180px)_88px]"
+            >
               <div>
                 <p className="text-sm font-medium">{d.nome}</p>
                 <p className="text-xs text-secundario">
@@ -338,7 +341,7 @@ export function BotaoAdicionar({ simuladoId, questaoId }: { simuladoId: string; 
         type="button"
         disabled={pendente}
         onClick={() => rodar(() => adicionarQuestao(simuladoId, questaoId))}
-        className="min-h-9 rounded-lg border border-borda-forte px-3 text-sm font-semibold text-foco hover:bg-[#eef2f7] disabled:opacity-55"
+        className="min-h-9 rounded-lg border border-borda-forte px-3 text-sm font-semibold text-foco hover:bg-hover disabled:opacity-55"
       >
         {pendente ? "Adicionando…" : "Adicionar"}
       </button>

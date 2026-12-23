@@ -59,6 +59,20 @@ export async function apagarArquivo(chave: string | null | undefined): Promise<v
   }
 }
 
+/** A pasta de arquivos existe e aceita escrita (verificação de saúde). Nunca lança. */
+export async function pastaDeArquivosOk(): Promise<boolean> {
+  try {
+    const dir = pasta();
+    await mkdir(dir, { recursive: true });
+    const teste = path.join(/*turbopackIgnore: true*/ dir, `.saude-${randomUUID()}`);
+    await writeFile(teste, "ok");
+    await rm(teste, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Abre o arquivo para enviar ao navegador sem carregar tudo na memória. null = não existe. */
 export async function lerArquivo(chave: string): Promise<{ corpo: ReadableStream; bytes: number } | null> {
   try {

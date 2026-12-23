@@ -100,7 +100,7 @@ function LinhaDisciplina({ disciplina: d }: { disciplina: Disciplina }) {
       <div className="flex items-start gap-1">
         <Link
           href={`/admin/disciplinas/${d.id}`}
-          className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-[#eef2f7]"
+          className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-sm font-medium text-foco hover:bg-hover"
         >
           Assuntos
         </Link>

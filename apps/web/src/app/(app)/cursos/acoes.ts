@@ -93,11 +93,14 @@ export async function conferirPagamento(pedidoId: string, pagamentoId: string): 
   if (!(await mercadoPagoAtivo())) return { status: "desligado" };
   const limite = await verificarLimite("PAGAMENTO", { cabecalhos: await headers(), usuarioId });
   if (!limite.ok) return { status: "limite" };
-  const pedido = await prisma.pedido.findFirst({ where: { id: pedidoId, usuarioId }, select: { status: true } });
+  const pedido = await prisma.pedido.findFirst({
+    where: { id: pedidoId, usuarioId },
+    select: { status: true, mpContaId: true },
+  });
   if (!pedido) return { status: "invalido" };
   if (pedido.status !== "PENDENTE") return { status: pedido.status };
   try {
-    await processarPagamento(pagamentoId, pedidoId);
+    await processarPagamento(pagamentoId, { id: pedidoId, contaId: pedido.mpContaId });
   } catch (erro) {
     console.error("[cursos] erro ao conferir pagamento", erro instanceof Error ? erro.message : "");
   }

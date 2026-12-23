@@ -1,6 +1,6 @@
 import { assinaturaMercadoPagoValida, concluirNotificacao, prisma, registrarNotificacao } from "@app/db";
 import type { NextRequest } from "next/server";
-import { mercadoPagoAtivo, processarPagamento } from "@/lib/mercadopago";
+import { acompanhamentoAtivo, processarPagamento } from "@/lib/mercadopago";
 import { verificarLimite } from "@/lib/seguranca";
 
 // Notificações do Mercado Pago. Ordem: limite por IP -> assinatura (x-signature)
@@ -15,7 +15,8 @@ const resposta = (status: number, texto = "") =>
   new Response(texto, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(requisicao: NextRequest) {
-  if (!(await mercadoPagoAtivo())) return resposta(404);
+  // Sem conta nenhuma (nem do histórico), a rota não existe.
+  if (!(await acompanhamentoAtivo())) return resposta(404);
   const limite = await verificarLimite("WEBHOOK_PAGAMENTO", { cabecalhos: requisicao.headers });
   if (!limite.ok) return resposta(429);
 

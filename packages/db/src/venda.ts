@@ -28,10 +28,21 @@ export function matriculaValida(m: { expiraEm: Date | null } | null | undefined,
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
 /**
+ * Trava (até o fim da transação) as operações de acesso de UM aluno num curso:
+ * pedido, confirmação, cortesia e estorno do mesmo par rodam um de cada vez.
+ * Sem ela, duas liberações juntas liam a mesma data e uma "comia" os meses da outra.
+ * Trava consultiva do Postgres: não bloqueia outras linhas nem outros alunos.
+ */
+async function travarAcesso(tx: Tx, usuarioId: string, concursoId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`acesso:${usuarioId}:${concursoId}`}, 0))`;
+}
+
+/**
  * Dá (ou estende) o acesso. Vitalício não perde para período. Período soma a
  * partir do fim atual se ainda vale, senão a partir de agora.
  */
 async function matricular(tx: Tx, usuarioId: string, concursoId: string, acessoMeses: number | null, agora: Date) {
+  await travarAcesso(tx, usuarioId, concursoId);
   const atual = await tx.matricula.findUnique({
     where: { usuarioId_concursoId: { usuarioId, concursoId } },
     select: { expiraEm: true },
@@ -66,6 +77,8 @@ export async function criarPedido(
       select: { precoCentavos: true, acessoMeses: true },
     });
     if (!curso || curso.precoCentavos === null) return { ok: false, motivo: "curso-indisponivel" } as const;
+    // Dois cliques juntos: o segundo espera o primeiro e encontra o pedido aberto.
+    await travarAcesso(tx, usuarioId, concursoId);
     const atual = await tx.matricula.findUnique({
       where: { usuarioId_concursoId: { usuarioId, concursoId } },
       select: { expiraEm: true },
@@ -113,6 +126,7 @@ export async function confirmarPedido(
     });
     if (!pedido) return "nao-encontrado";
     if (pedido.status === "PAGO") return "ja-estava";
+    await travarAcesso(tx, pedido.usuarioId, pedido.concursoId);
     // Estornado não volta a valer sozinho (o dinheiro já foi devolvido).
     if (pedido.status === "ESTORNADO") return "estornado";
     // Só passa de PENDENTE (ou CANCELADO, se o pagamento chegou depois) para PAGO uma vez.
@@ -160,6 +174,7 @@ export async function concederCurso(
   return prisma.$transaction(async (tx) => {
     const curso = await tx.concurso.findUnique({ where: { id: concursoId }, select: { acessoMeses: true } });
     if (!curso) return "curso-nao-encontrado";
+    await travarAcesso(tx, usuarioId, concursoId);
     // Pedido aberto do mesmo curso perde o sentido: fica cancelado.
     await tx.pedido.updateMany({
       where: { usuarioId, concursoId, status: "PENDENTE" },
@@ -182,21 +197,32 @@ export async function concederCurso(
 }
 
 /**
- * Refaz a matrícula a partir dos pedidos pagos que restaram, na ordem em que
- * foram pagos (mesma regra de matricular). Sem nenhum, a matrícula some.
+ * Refaz a matrícula depois de um estorno: parte da BASE (acesso que não veio de
+ * pedido: matrícula antiga) e soma os pedidos pagos que restaram, na ordem em que
+ * foram pagos (mesma regra de matricular). Assim o estorno tira só o que o pedido
+ * estornado deu. Sem base e sem pedidos, a matrícula some.
  */
 async function recalcularMatricula(tx: Tx, usuarioId: string, concursoId: string) {
-  const pagos = await tx.pedido.findMany({
-    where: { usuarioId, concursoId, status: "PAGO", pagoEm: { not: null } },
-    orderBy: { pagoEm: "asc" },
-    select: { acessoMeses: true, pagoEm: true },
-  });
-  if (pagos.length === 0) {
+  await travarAcesso(tx, usuarioId, concursoId);
+  const [matricula, pagos] = await Promise.all([
+    tx.matricula.findUnique({
+      where: { usuarioId_concursoId: { usuarioId, concursoId } },
+      select: { baseOrigem: true, baseInicioEm: true, baseExpiraEm: true },
+    }),
+    tx.pedido.findMany({
+      where: { usuarioId, concursoId, status: "PAGO", pagoEm: { not: null } },
+      orderBy: { pagoEm: "asc" },
+      select: { acessoMeses: true, pagoEm: true },
+    }),
+  ]);
+  const temBase = Boolean(matricula?.baseOrigem && matricula.baseInicioEm);
+  if (!temBase && pagos.length === 0) {
     await tx.matricula.deleteMany({ where: { usuarioId, concursoId } });
     return;
   }
-  let expiraEm: Date | null | undefined;
-  let inicioEm = pagos[0]?.pagoEm as Date;
+  // undefined = nenhum acesso ainda; null = vitalício; data = vence nela.
+  let expiraEm: Date | null | undefined = temBase ? (matricula?.baseExpiraEm ?? null) : undefined;
+  let inicioEm = (temBase ? matricula?.baseInicioEm : pagos[0]?.pagoEm) as Date;
   for (const p of pagos) {
     const pagoEm = p.pagoEm as Date;
     if (expiraEm === null) continue;
@@ -224,6 +250,7 @@ export async function estornarPedido(
   prisma: PrismaClient,
   pedidoId: string,
   agora = new Date(),
+  tipo: "estorno" | "contestacao" | "admin" = "estorno",
 ): Promise<"estornado" | "ja-estava" | "nao-pago" | "nao-encontrado"> {
   return prisma.$transaction(async (tx) => {
     const pedido = await tx.pedido.findUnique({
@@ -235,7 +262,7 @@ export async function estornarPedido(
     if (pedido.status !== "PAGO") return "nao-pago";
     const r = await tx.pedido.updateMany({
       where: { id: pedidoId, status: "PAGO" },
-      data: { status: "ESTORNADO", estornadoEm: agora },
+      data: { status: "ESTORNADO", estornadoEm: agora, estornoTipo: tipo },
     });
     if (r.count === 0) return "ja-estava";
     await recalcularMatricula(tx, pedido.usuarioId, pedido.concursoId);

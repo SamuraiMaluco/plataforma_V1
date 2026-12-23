@@ -172,7 +172,7 @@ export default async function PaginaDesempenho() {
                 return (
                   <li
                     key={d.id}
-                    className="grid gap-x-6 gap-y-2 px-5 py-4 sm:grid-cols-[1fr_200px_90px] sm:items-center sm:px-6"
+                    className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-2 px-5 py-4 sm:grid-cols-[1fr_200px_90px] sm:items-center sm:px-6"
                   >
                     <span className="font-medium">{d.nome}</span>
                     <span>
@@ -206,7 +206,7 @@ export default async function PaginaDesempenho() {
             </ul>
           </Cartao>
 
-          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
             <Cartao>
               <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
                 Assuntos para revisar

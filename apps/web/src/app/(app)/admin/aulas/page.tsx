@@ -146,7 +146,7 @@ export default async function PaginaAulas({ searchParams }: PageProps<"/admin/au
             <FiltrosAutorOrdem autores={autores} autor={fc.autor} ordem={fc.ordem} compilado={fc.compilado} />
             <button
               type="submit"
-              className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+              className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-hover"
             >
               Filtrar
             </button>

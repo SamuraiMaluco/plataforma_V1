@@ -11,6 +11,9 @@ const variantes = {
   primario: "bg-foco text-white hover:bg-foco-escuro",
   secundario: "border-[1.5px] border-borda-forte bg-cartao text-tinta hover:border-tinta",
   texto: "px-3 text-foco hover:bg-foco-claro",
+  // Só sobre fundo escuro (topo, faixas, molduras): dourado não tem contraste no claro.
+  destaque: "bg-dourado text-floresta hover:bg-dourado-claro",
+  "contorno-escuro": "border-[1.5px] border-white/35 text-sobre-escuro hover:border-white/70",
 } as const;
 type Variante = keyof typeof variantes;
 
@@ -52,7 +55,7 @@ function Moldura({
 }: ExtrasDeCampo & { children: (aria: { "aria-invalid"?: true; "aria-describedby"?: string }) => ReactNode }) {
   const idAjuda = erro ? `${id}-erro` : dica ? `${id}-dica` : undefined;
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className="text-sm font-semibold">
         {rotulo}
       </label>
@@ -154,8 +157,12 @@ export function Aviso({ tipo, children }: { tipo: "erro" | "sucesso"; children: 
 
 /** Marca: seis bolinhas de cartão-resposta, uma preenchida e uma marcada a marca-texto. */
 export function Marca({ claro = false }: { claro?: boolean }) {
-  const cheia = claro ? "bg-white" : "bg-tinta";
-  const vazia = claro ? "border-[1.5px] border-[#8fa3d6]" : "border-[1.5px] border-borda-forte";
+  // claro = sobre fundo escuro: bolinhas em papel e destaque dourado.
+  // Sobre fundo claro: tinta e destaque em esmeralda (dourado não tem contraste no claro).
+  const escuro = claro;
+  const cheia = escuro ? "bg-sobre-escuro" : "bg-tinta";
+  const vazia = escuro ? "border-[1.5px] border-apoio-escuro/60" : "border-[1.5px] border-borda-forte";
+  const destaque = escuro ? "bg-dourado" : "bg-esmeralda";
   return (
     <span className="flex items-center gap-2.5">
       <span aria-hidden="true" className="grid grid-cols-3 gap-[3px]">
@@ -163,7 +170,7 @@ export function Marca({ claro = false }: { claro?: boolean }) {
         <span className={`size-2 rounded-full ${vazia}`} />
         <span className={`size-2 rounded-full ${vazia}`} />
         <span className={`size-2 rounded-full ${vazia}`} />
-        <span className="size-2 rounded-full bg-marca-texto" />
+        <span className={`size-2 rounded-full ${destaque}`} />
         <span className={`size-2 rounded-full ${vazia}`} />
       </span>
       <span className="text-lg font-bold tracking-[-0.01em]">{NOME_APP}</span>

@@ -141,3 +141,60 @@ Nunca mostre os valores reais.
   - Quando houver versões novas do Better Auth e do Prisma, atualizar e rodar `pnpm audit` de novo.
 - **PDFs em disco**: exigem uma réplica só no Railway (já documentado).
 - **Próxima versão**: desativar conta pela tela, aviso de login em aparelho novo, e 2FA opcional para o admin.
+
+
+## Ciclo 5 (dez/2026): auditoria do prompt mestre
+
+Revisão item a item do §33–§36, no ramo `redesign/identidade-estudantil`. Achados com número estão em
+`docs/auditoria.md`.
+
+### Checagens feitas
+
+| Área | Resultado |
+|---|---|
+| Autenticação, sessões, cookies, recuperação de senha, troca de e-mail | sem mudança: o que está acima continua valendo (testes e2e de `seguranca.spec.ts` e `conta.spec.ts` passando) |
+| Autorização no servidor | toda página de admin chama `exigirAdmin`/`exigirEquipe`; toda ação, `exigirAdminNaAcao`/`exigirEquipeNaAcao`; o `proxy.ts` só adianta o 404 |
+| Server Actions expostas | 25 arquivos; todo export confere sessão/papel ou é fluxo público por token com limite. **Achado A-22:** `lerConvite` era exportada de um arquivo de ações (endereço público sem limite) e saiu para `lib/convite.ts` |
+| IDOR | downloads de material e PDF de aula filtram pela matrícula (`acessoDoAluno`); anotações, tentativas e pedidos sempre com `usuarioId` no `where`; foto pública só de quem é/foi professor |
+| SQL injection | nenhum `queryRawUnsafe`/`executeRawUnsafe`; SQL só com template do Prisma (parâmetros) |
+| XSS | nenhum `dangerouslySetInnerHTML`; anotações limpas no servidor (allowlist); CSP sem script de fora |
+| CSRF | Server Actions com a checagem de origem do Next; rotas POST de upload conferem `Origin`; cookie `SameSite=Lax` |
+| Uploads | PDF conferido pela assinatura `%PDF-`; imagens pela assinatura; limites de tamanho; nomes gerados pelo servidor |
+| Cache de conteúdo pago | downloads com `Cache-Control: private, no-store` e `nosniff`; `"use cache"` só em dados públicos do catálogo (nenhum dado de aluno em cache compartilhado) |
+| Manipulação de preço/pagamento | preço só do banco; pagamento só liberado por consulta à API, com conta, ambiente, valor e moeda conferidos (Ciclo 3) |
+| Gabarito antes da resposta | continua só no servidor (testes e2e de questões e simulados) |
+| Variáveis críticas | conferidas ao subir (`instrumentation.ts`), agora também `MP_AMBIENTE` |
+| Segredos | `.env` fora do git (`git check-ignore`), Gitleaks na CI, tokens do Mercado Pago cifrados, nenhum `process.env` secreto em componente de cliente |
+
+### Dependências (`pnpm audit --prod`, 21/12/2026)
+
+20 avisos. Exposição real avaliada um a um:
+
+| Pacote | Gravidade | Caminho | Exposição | Ação |
+|---|---|---|---|---|
+| `next` 16.4.1 | 7 moderados | direto | **real**: vários atingem Cache Components e `use cache`, que o site usa | atualizar para 16.4.5 (patch). Avaliado num ramo separado (`seguranca/next-16.4.5`): ver o relatório do ciclo. **Aguarda sua autorização** |
+| `vite` | crítico | better-auth › vitest › vite | só servidor de desenvolvimento do Vite, que não roda em produção | acompanhar versão nova do Better Auth |
+| `cross-spawn` | crítico/alto | prisma › @prisma/dev | linha de comando do Prisma no Windows (`prisma dev`), não roda no site | atualizar o Prisma quando sair a correção |
+| `mysql2` | alto/moderado | better-auth | não usado (o banco é Postgres) | idem Better Auth |
+| `deepmerge-ts`, `effect`, `fast-uri` | alto/moderado/baixo | Prisma CLI | só na linha de comando | idem Prisma |
+| `semver` | moderado | next › sharp | só no build | vem com o Next |
+
+### Autenticação em dois fatores (avaliação, §25 e §34)
+
+Não implementada: o prompt pede avaliar **sem modificar o sistema atual unilateralmente**.
+
+- **Quem precisa:** admin (mexe na conta que recebe o dinheiro e nas permissões). Aluno e professor: opcional.
+- **Caminho proposto:** plugin `twoFactor` do Better Auth (TOTP: Google Authenticator, Authy) + códigos de
+  recuperação, obrigatório para `ADMIN`. As telas próprias de login/sessão (adapter seguro, cookie
+  `__Host-`) precisam ser adaptadas ao fluxo de dois passos; estimativa: um ciclo curto com testes e2e.
+- **Enquanto isso:** conectar/desconectar o Mercado Pago, trocar senha e trocar e-mail já pedem a senha de
+  novo (reautenticação), e há o log de segurança.
+- **Decisão sua:** obrigatório para admin no lançamento, ou depois?
+
+### Vídeos das aulas (limite técnico, §35)
+
+As aulas são vídeos do YouTube (`youtube-nocookie`). O site só mostra a aula a quem tem o curso, mas o
+vídeo em si é público para quem tiver o link ou o id (o YouTube não permite exigir login nosso). **Não há
+como prometer proteção contra cópia, gravação de tela ou redistribuição.** O que reduz o risco: vídeo
+"não listado" no YouTube; e, se um dia for necessário, hospedagem com URL assinada e expiração (Bunny Stream,
+Cloudflare Stream, Vimeo com domínio restrito), que é custo e decisão comercial sua.

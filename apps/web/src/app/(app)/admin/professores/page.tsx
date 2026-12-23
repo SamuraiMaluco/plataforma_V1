@@ -5,7 +5,7 @@ import { Cartao, Selo } from "@/components/ui";
 import { urlFoto } from "@/lib/autoria";
 import { emailHabilitado } from "@/lib/email";
 import { exigirAdmin } from "@/lib/sessao";
-import { BotaoAcao, FormConvite, FotoEquipe } from "./controles";
+import { AvisosDaEquipe, BotaoAcao, FormConvite, FotoEquipe } from "./controles";
 
 // Professores: só o admin (o proxy já devolve 404 para o professor).
 export const instant = false;
@@ -67,93 +67,98 @@ export default async function PaginaProfessores() {
         <FormConvite emailLigado={emailHabilitado()} />
       </Cartao>
 
-      <Cartao>
-        <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
-          Equipe ({equipe.length})
-        </h2>
-        <ul className="divide-y divide-borda">
-          {equipe.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:px-6">
-              <FotoEquipe usuarioId={p.id} nome={p.name} foto={urlFoto(p.id, p.fotoChave)} />
-              <div className="min-w-0 flex-1 basis-56">
-                <p className="flex flex-wrap items-center gap-2 font-semibold">
-                  {p.name} {p.papel === "ADMIN" ? <Selo tom="foco">Admin</Selo> : <Selo tom="acerto">Professor</Selo>}
-                </p>
-                <p className="truncate text-[13px] text-secundario">
-                  {p.email}
-                  {p.professorDesde ? ` · desde ${dia.format(p.professorDesde)}` : ""} · {obras(p._count)}
-                </p>
-              </div>
-              {p.papel === "PROFESSOR" ? (
-                <BotaoAcao
-                  acao="revogar"
-                  id={p.id}
-                  rotulo="Revogar acesso"
-                  perigo
-                  confirmar={`Revogar o acesso de ${p.name}? A conta volta a ser de aluno e ele sai na hora. O que ele criou continua com o nome dele.`}
-                />
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </Cartao>
-
-      <Cartao>
-        <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
-          Convites pendentes ({convites.length})
-        </h2>
-        {convites.length === 0 ? (
-          <EstadoVazio titulo="Nenhum convite pendente" />
-        ) : (
-          <ul className="divide-y divide-borda">
-            {convites.map((c) => {
-              const vencido = c.expiraEm <= agora;
-              return (
-                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
+      <AvisosDaEquipe>
+        <div className="flex flex-col gap-6">
+          <Cartao>
+            <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
+              Equipe ({equipe.length})
+            </h2>
+            <ul className="divide-y divide-borda">
+              {equipe.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:px-6">
+                  <FotoEquipe usuarioId={p.id} nome={p.name} foto={urlFoto(p.id, p.fotoChave)} />
                   <div className="min-w-0 flex-1 basis-56">
-                    <p className="font-medium">{c.nome}</p>
+                    <p className="flex flex-wrap items-center gap-2 font-semibold">
+                      {p.name}{" "}
+                      {p.papel === "ADMIN" ? <Selo tom="foco">Admin</Selo> : <Selo tom="acerto">Professor</Selo>}
+                    </p>
                     <p className="truncate text-[13px] text-secundario">
-                      {c.email} · enviado em {dia.format(c.criadoEm)} ·{" "}
-                      {vencido ? "link vencido" : `vale até ${dia.format(c.expiraEm)}`}
+                      {p.email}
+                      {p.professorDesde ? ` · desde ${dia.format(p.professorDesde)}` : ""} · {obras(p._count)}
                     </p>
                   </div>
-                  <BotaoAcao acao="reenviar" id={c.id} rotulo={vencido ? "Enviar link novo" : "Reenviar"} />
-                  <BotaoAcao
-                    acao="cancelar"
-                    id={c.id}
-                    rotulo="Cancelar"
-                    perigo
-                    confirmar={`Cancelar o convite de ${c.nome}? O link deixa de valer.`}
-                  />
+                  {p.papel === "PROFESSOR" ? (
+                    <BotaoAcao
+                      acao="revogar"
+                      id={p.id}
+                      rotulo="Revogar acesso"
+                      perigo
+                      confirmar={`Revogar o acesso de ${p.name}? A conta volta a ser de aluno e ele sai na hora. O que ele criou continua com o nome dele.`}
+                    />
+                  ) : null}
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </Cartao>
+              ))}
+            </ul>
+          </Cartao>
 
-      {revogados.length ? (
-        <Cartao>
-          <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
-            Acesso revogado ({revogados.length})
-          </h2>
-          <ul className="divide-y divide-borda">
-            {revogados.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="font-medium">{p.name}</p>
-                  <p className="truncate text-[13px] text-secundario">
-                    {p.email}
-                    {p.professorRevogadoEm ? ` · revogado em ${dia.format(p.professorRevogadoEm)}` : ""} ·{" "}
-                    {obras(p._count)}
-                  </p>
-                </div>
-                <BotaoAcao acao="reativar" id={p.id} rotulo="Reativar" />
-              </li>
-            ))}
-          </ul>
-        </Cartao>
-      ) : null}
+          <Cartao>
+            <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
+              Convites pendentes ({convites.length})
+            </h2>
+            {convites.length === 0 ? (
+              <EstadoVazio titulo="Nenhum convite pendente" />
+            ) : (
+              <ul className="divide-y divide-borda">
+                {convites.map((c) => {
+                  const vencido = c.expiraEm <= agora;
+                  return (
+                    <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
+                      <div className="min-w-0 flex-1 basis-56">
+                        <p className="font-medium">{c.nome}</p>
+                        <p className="truncate text-[13px] text-secundario">
+                          {c.email} · enviado em {dia.format(c.criadoEm)} ·{" "}
+                          {vencido ? "link vencido" : `vale até ${dia.format(c.expiraEm)}`}
+                        </p>
+                      </div>
+                      <BotaoAcao acao="reenviar" id={c.id} rotulo={vencido ? "Enviar link novo" : "Reenviar"} />
+                      <BotaoAcao
+                        acao="cancelar"
+                        id={c.id}
+                        rotulo="Cancelar"
+                        perigo
+                        confirmar={`Cancelar o convite de ${c.nome}? O link deixa de valer.`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Cartao>
+
+          {revogados.length ? (
+            <Cartao>
+              <h2 className="border-b border-borda px-5 pt-5 pb-4 text-[17px] font-semibold sm:px-6">
+                Acesso revogado ({revogados.length})
+              </h2>
+              <ul className="divide-y divide-borda">
+                {revogados.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
+                    <div className="min-w-0 flex-1 basis-56">
+                      <p className="font-medium">{p.name}</p>
+                      <p className="truncate text-[13px] text-secundario">
+                        {p.email}
+                        {p.professorRevogadoEm ? ` · revogado em ${dia.format(p.professorRevogadoEm)}` : ""} ·{" "}
+                        {obras(p._count)}
+                      </p>
+                    </div>
+                    <BotaoAcao acao="reativar" id={p.id} rotulo="Reativar" />
+                  </li>
+                ))}
+              </ul>
+            </Cartao>
+          ) : null}
+        </div>
+      </AvisosDaEquipe>
     </div>
   );
 }

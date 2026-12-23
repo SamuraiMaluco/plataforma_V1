@@ -15,12 +15,17 @@ export * from "./generated/prisma/client";
 export { codigoAutomatico, importarQuestoes, type RelatorioImportacao, type ResultadoItem } from "./importar";
 export { registrarAcao } from "./limite";
 export {
+  type AmbientePagamento,
   assinaturaMercadoPagoValida,
   concluirNotificacao,
   type Decisao,
   decidirPagamento,
+  liberarTarefa,
   type PagamentoMercadoPago,
   registrarNotificacao,
+  registrarOcorrencia,
+  resolverOcorrencia,
+  travarTarefa,
 } from "./pagamento";
 export {
   assinarValor,

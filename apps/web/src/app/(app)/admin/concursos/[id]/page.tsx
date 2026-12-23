@@ -235,7 +235,7 @@ export default async function EditorCurso({ params }: PageProps<"/admin/concurso
             <Link
               href={linkAluno}
               target="_blank"
-              className="inline-flex min-h-10 items-center rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+              className="inline-flex min-h-10 items-center rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-hover"
             >
               Ver como aluno ↗
             </Link>
@@ -249,12 +249,12 @@ export default async function EditorCurso({ params }: PageProps<"/admin/concurso
               <li key={e.ancora}>
                 <a
                   href={`#${e.ancora}`}
-                  className="flex h-full items-center gap-3 rounded-2xl bg-cartao px-3.5 py-3 transition-colors hover:bg-[#f7f9fc]"
+                  className="flex h-full items-center gap-3 rounded-2xl bg-cartao px-3.5 py-3 transition-colors hover:bg-hover/60"
                 >
                   <span
                     aria-hidden="true"
                     className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                      e.feita ? "bg-foco text-white" : "border-[1.5px] border-dashed border-[#9aa6bf] text-apoio"
+                      e.feita ? "bg-foco text-white" : "border-[1.5px] border-dashed border-desligado text-apoio"
                     }`}
                   >
                     {e.feita ? "✓" : i + 1}

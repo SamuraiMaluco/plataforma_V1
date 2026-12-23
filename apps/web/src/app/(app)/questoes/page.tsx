@@ -186,7 +186,7 @@ export default async function PaginaQuestoes({ searchParams }: PageProps<"/quest
         assuntos={achatar(montarArvore(assuntosDaDisciplina)).map((a) => ({ id: a.id, nome: a.nome, nivel: a.nivel }))}
       />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_250px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_250px]">
         <div className="flex flex-col gap-4">
           {atual ? (
             <>

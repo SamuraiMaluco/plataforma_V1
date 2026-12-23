@@ -57,7 +57,7 @@ export default async function PaginaSimulados({ searchParams }: PageProps<"/admi
         descricao="Monte provas com questões do banco: tempo, ordem das questões (organizar por disciplina ou embaralhar) e sorteio por disciplina. Cada simulado pertence a um curso."
       />
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <Cartao>
           <BarraCompilados
             tipo="SIMULADOS"
@@ -87,7 +87,7 @@ export default async function PaginaSimulados({ searchParams }: PageProps<"/admi
                 <FiltrosAutorOrdem autores={autores} autor={fc.autor} ordem={fc.ordem} compilado={fc.compilado} />
                 <button
                   type="submit"
-                  className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-[#eef2f7]"
+                  className="min-h-11 rounded-lg border border-borda-forte bg-cartao px-4 font-semibold hover:bg-hover"
                 >
                   Filtrar
                 </button>

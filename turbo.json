@@ -27,7 +27,8 @@
         "MP_CLIENT_ID",
         "MP_CLIENT_SECRET",
         "MP_AUTH_URL",
-        "TAREFAS_SEGREDO"
+        "TAREFAS_SEGREDO",
+        "MP_AMBIENTE"
       ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
@@ -36,7 +37,7 @@
     },
     "test": {
       "dependsOn": ["^generate", "generate"],
-      "env": ["DATABASE_URL"]
+      "env": ["DATABASE_URL", "DATABASE_URL_TESTE", "PERMITIR_BANCO_TESTE_REMOTO"]
     },
     "dev": {
       "dependsOn": ["^generate"],
