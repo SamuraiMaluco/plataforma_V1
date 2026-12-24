@@ -86,3 +86,19 @@ export const prisma = globalParaPrisma.prisma ?? criarCliente();
 if (process.env.NODE_ENV !== "production") {
   globalParaPrisma.prisma = prisma;
 }
+
+export {
+  criarPrevia,
+  HISTORICO_MAXIMO,
+  historicoDaPagina,
+  lerPrevia,
+  PAGINAS_SITE,
+  type PaginaSite,
+  publicarRascunho,
+  type ResultadoPublicacao,
+  type ResultadoRascunho,
+  rascunhoDaPagina,
+  restaurarVersao,
+  salvarRascunho,
+  versaoPublicada,
+} from "./site";

@@ -15,6 +15,7 @@ const ABAS: { href: Route; rotulo: string; exato?: boolean; tambem?: RegExp; soA
   { href: "/admin/aulas", rotulo: "Aulas" },
   { href: "/admin/disciplinas", rotulo: "Disciplinas e assuntos" },
   { href: "/admin/professores" as Route, rotulo: "Professores", soAdmin: true },
+  { href: "/admin/site" as Route, rotulo: "Site", soAdmin: true },
   { href: "/admin/financeiro", rotulo: "Financeiro", soAdmin: true },
   { href: "/admin/seguranca", rotulo: "Segurança", soAdmin: true },
 ];

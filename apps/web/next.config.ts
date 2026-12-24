@@ -12,13 +12,15 @@ const dev = process.env.NODE_ENV !== "production";
 // O que a página pode carregar. Só do próprio site: um script injetado não
 // consegue mandar dados para fora (connect-src) nem carregar código de outro
 // domínio. Next ainda precisa de script inline; com nonce isso fecha mais.
-// O player das aulas é o do YouTube (versão sem cookies): só ele entra em frame-src.
+// O player das aulas é o do YouTube (versão sem cookies); o site também aceita
+// vídeos do Vimeo (Personalização do Site). Só esses dois entram em frame-src, mais
+// o próprio site (a prévia do editor; quem pode ser emoldurado é decidido por frame-ancestors).
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://i.ytimg.com",
-  "frame-src https://www.youtube-nocookie.com",
+  "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
   "font-src 'self' data:",
   `connect-src 'self'${dev ? " ws: wss:" : ""}`,
   "frame-ancestors 'none'",
@@ -57,6 +59,15 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: csp },
           // Só HTTPS por 2 anos (em produção; localhost é http).
           ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
+        ],
+      },
+      {
+        // Prévia do editor do site: abre DENTRO do próprio painel (mesma origem).
+        // Sobrescreve só a proteção de iframe; fora do próprio site continua bloqueada.
+        source: "/admin/site/previa",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'") },
         ],
       },
     ];

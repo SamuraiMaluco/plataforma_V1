@@ -30,6 +30,8 @@ test("telas públicas sem problema grave de acessibilidade", async ({ page }) =>
 });
 
 test("telas do aluno e do admin sem problema grave de acessibilidade", async ({ page }) => {
+  // Muitas telas (incluindo as da Personalização do Site), cada uma compilada na primeira visita.
+  test.setTimeout(180_000);
   const email = emailUnico("a11y");
   await cadastrarEConfirmar(page, "Alice", email, "segura123");
   const { cursoId } = await criarQuestaoPublicada(email, { enunciado: "Enunciado.", comentario: "C.", correta: "A" });
@@ -45,6 +47,12 @@ test("telas do aluno e do admin sem problema grave de acessibilidade", async ({ 
     "/admin/financeiro/pedidos",
     "/admin/financeiro/mercado-pago",
     "/admin/professores",
+    "/admin/site",
+    "/admin/site/identidade",
+    "/admin/site/midias",
+    "/admin/site/professores",
+    "/admin/site/depoimentos",
+    "/admin/site/historico",
   ]) {
     await semProblemasGraves(page, rota);
   }

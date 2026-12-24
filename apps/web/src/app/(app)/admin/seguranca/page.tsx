@@ -34,6 +34,9 @@ const ROTULO: Record<TipoEventoSeguranca, string> = {
   PROFESSOR_ACEITOU: "Aceitou o convite de professor",
   PROFESSOR_REVOGADO: "Revogou o acesso de professor",
   PROFESSOR_REATIVADO: "Reativou o acesso de professor",
+  SITE_PUBLICADO: "Publicou o site",
+  SITE_RESTAURADO: "Restaurou uma versão do site",
+  MIDIA_APAGADA: "Apagou uma mídia do site",
 };
 
 // Códigos gravados em "detalhe" -> texto.

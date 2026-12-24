@@ -119,6 +119,16 @@ Contraste (WCAG 2.x, conferido):
 lateral, sem erro de página. Script de captura fora do repositório (ambiente da sessão); os testes
 e2e continuam sendo a verificação automatizada do projeto.
 
+## Identidade configurável (Personalização do Site)
+
+A página inicial aplica o tema publicado como variáveis CSS no elemento `.site` (`variaveisDoTema`,
+`packages/validators/src/site/tema.ts`): os tokens `esmeralda`/`foco`, `dourado`, `floresta`/`oceano`,
+`papel`/`superficie`, `tinta` e os derivados são sobrescritos só ali, mais `--site-raio`, `--site-raio-botao`,
+`--site-sombra`, `--site-largura`, `--site-escala`, `--site-fonte-titulo` e `--site-fonte-corpo` (classes
+`.site-h1`, `.site-h2`, `.site-cartao`, `.site-botao` em `globals.css`). Com o tema padrão, os valores são
+exatamente os desta página (teste em `site.test.ts`). Cor nova só entra com contraste ≥ 4,5:1 nas combinações
+usadas. O painel e a área do aluno não mudam com o tema.
+
 ## Pendências conhecidas
 
 - Menu do aluno no celular: barra horizontal com rolagem (os itens do fim ficam fora da tela até

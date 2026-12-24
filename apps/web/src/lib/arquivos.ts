@@ -1,6 +1,6 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -21,8 +21,10 @@ function pasta(): string {
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), ".arquivos");
 }
 
-// A chave é sempre gerada aqui (uuid + extensão): nada que venha do navegador vira caminho.
-const CHAVE = /^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
+// A chave é sempre gerada aqui (uuid + extensão; versões menores das imagens do
+// site com "-w<largura>"): nada que venha do navegador vira caminho.
+const CHAVE = /^[0-9a-f-]{36}(-w\d{3,4})?\.(pdf|jpg|png|webp|mp4|webm)$/;
+export type ExtensaoArquivo = "pdf" | "jpg" | "png" | "webp" | "mp4" | "webm";
 
 function caminho(chave: string): string {
   if (!CHAVE.test(chave)) throw new Error("Chave de arquivo inválida.");
@@ -39,14 +41,78 @@ export async function guardarImagem(conteudo: Uint8Array, tipo: "jpg" | "png" | 
   return guardar(conteudo, tipo);
 }
 
-async function guardar(conteudo: Uint8Array, extensao: "pdf" | "jpg" | "png" | "webp"): Promise<string> {
+async function guardar(conteudo: Uint8Array, extensao: ExtensaoArquivo): Promise<string> {
   const chave = `${randomUUID()}.${extensao}`;
+  await guardarComChave(chave, conteudo);
+  return chave;
+}
+
+/** Grava com uma chave já gerada no servidor (versões menores de uma imagem do site). */
+export async function guardarComChave(chave: string, conteudo: Uint8Array): Promise<void> {
   await mkdir(/*turbopackIgnore: true*/ pasta(), { recursive: true });
   const destino = caminho(chave);
   const temporario = `${destino}.parte`;
   await writeFile(/*turbopackIgnore: true*/ temporario, conteudo, { flag: "wx" });
   await rename(/*turbopackIgnore: true*/ temporario, destino);
+}
+
+export class ArquivoGrandeDemais extends Error {}
+
+/**
+ * Grava um envio grande (vídeo) direto do corpo da requisição para o disco, sem
+ * carregar tudo na memória: conta os bytes (corta acima do limite), calcula o
+ * hash e guarda o começo do arquivo para conferir o formato. Quem chama confere o
+ * começo e chama `confirmarFluxo` (ou `descartarFluxo`).
+ */
+export async function receberFluxo(
+  corpo: ReadableStream<Uint8Array>,
+  limite: number,
+): Promise<{ temporario: string; bytes: number; hash: string; inicio: Uint8Array }> {
+  await mkdir(/*turbopackIgnore: true*/ pasta(), { recursive: true });
+  const temporario = path.join(/*turbopackIgnore: true*/ pasta(), `${randomUUID()}.envio`);
+  const saida = createWriteStream(/*turbopackIgnore: true*/ temporario, { flags: "wx" });
+  const hash = createHash("sha256");
+  const inicio = new Uint8Array(32);
+  let bytes = 0;
+  const escrever = (pedaco: Uint8Array) =>
+    new Promise<void>((ok, falha) => {
+      saida.write(pedaco, (e) => (e ? falha(e) : ok()));
+    });
+  try {
+    const leitor = corpo.getReader();
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      if (bytes < inicio.length) inicio.set(value.subarray(0, inicio.length - bytes), bytes);
+      bytes += value.byteLength;
+      if (bytes > limite) {
+        await leitor.cancel();
+        throw new ArquivoGrandeDemais();
+      }
+      hash.update(value);
+      await escrever(value);
+    }
+    await new Promise<void>((ok, falha) => saida.end((e?: Error | null) => (e ? falha(e) : ok())));
+    return { temporario, bytes, hash: hash.digest("hex"), inicio };
+  } catch (e) {
+    saida.destroy();
+    await rm(/*turbopackIgnore: true*/ temporario, { force: true });
+    throw e;
+  }
+}
+
+/** Dá ao envio recebido a chave definitiva. */
+export async function confirmarFluxo(temporario: string, extensao: ExtensaoArquivo): Promise<string> {
+  if (path.dirname(temporario) !== pasta() || !/^[0-9a-f-]{36}\.envio$/.test(path.basename(temporario)))
+    throw new Error("Envio inválido.");
+  const chave = `${randomUUID()}.${extensao}`;
+  await rename(/*turbopackIgnore: true*/ temporario, caminho(chave));
   return chave;
+}
+
+export async function descartarFluxo(temporario: string): Promise<void> {
+  if (path.dirname(temporario) !== pasta() || !/^[0-9a-f-]{36}\.envio$/.test(path.basename(temporario))) return;
+  await rm(/*turbopackIgnore: true*/ temporario, { force: true });
 }
 
 export async function apagarArquivo(chave: string | null | undefined): Promise<void> {
@@ -121,4 +187,60 @@ export async function respostaImagem(chave: string): Promise<Response> {
       "Content-Security-Policy": "default-src 'none'",
     },
   });
+}
+
+const TIPOS_MIDIA = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  mp4: "video/mp4",
+  webm: "video/webm",
+} as const;
+
+/**
+ * Mídia pública do site (imagem ou vídeo). A chave muda a cada envio, então o
+ * cache pode ser longo e imutável. Vídeo atende pedidos de faixa (Range): é o que
+ * permite avançar o vídeo e é exigido pelo Safari.
+ */
+export async function respostaMidia(chave: string, request: Request): Promise<Response> {
+  const extensao = chave.split(".").pop() as keyof typeof TIPOS_MIDIA;
+  const tipo = TIPOS_MIDIA[extensao];
+  if (!tipo || !CHAVE.test(chave)) return new Response("Não encontrado", { status: 404 });
+  let tamanho: number;
+  try {
+    tamanho = (await stat(/*turbopackIgnore: true*/ caminho(chave))).size;
+  } catch {
+    return new Response("Não encontrado", { status: 404 });
+  }
+  const comuns = {
+    "Content-Type": tipo,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+  };
+  const faixa = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+  if (faixa && (faixa[1] || faixa[2])) {
+    let inicio = faixa[1] ? Number(faixa[1]) : Math.max(0, tamanho - Number(faixa[2]));
+    let fim = faixa[1] && faixa[2] ? Number(faixa[2]) : tamanho - 1;
+    fim = Math.min(fim, tamanho - 1);
+    inicio = Math.max(0, inicio);
+    if (inicio > fim || inicio >= tamanho) {
+      return new Response(null, { status: 416, headers: { ...comuns, "Content-Range": `bytes */${tamanho}` } });
+    }
+    const corpo = Readable.toWeb(
+      createReadStream(/*turbopackIgnore: true*/ caminho(chave), { start: inicio, end: fim }),
+    ) as ReadableStream;
+    return new Response(corpo, {
+      status: 206,
+      headers: {
+        ...comuns,
+        "Content-Length": String(fim - inicio + 1),
+        "Content-Range": `bytes ${inicio}-${fim}/${tamanho}`,
+      },
+    });
+  }
+  const corpo = Readable.toWeb(createReadStream(/*turbopackIgnore: true*/ caminho(chave))) as ReadableStream;
+  return new Response(corpo, { headers: { ...comuns, "Content-Length": String(tamanho) } });
 }

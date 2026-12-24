@@ -82,6 +82,7 @@ Nunca mostre os valores reais.
 | `20261108020000_tokens_em_hash` | Links de conta em hash (`tokens_conta`); **apaga as sessões e verificações antigas** (todo mundo entra de novo uma vez) |
 | `20261108030000_aceite_termos` | Versão e data do aceite dos Termos |
 | `20261108040000_login_google` | E-mail no vínculo, último login, apagar tokens OAuth, vínculo único por conta do provedor |
+| `20261223000000_personalizacao_site` | Versões do site, prévias, mídias, perfis de professor, depoimentos; eventos `SITE_PUBLICADO`, `SITE_RESTAURADO`, `MIDIA_APAGADA` |
 
 ## Rotas protegidas
 
@@ -97,6 +98,10 @@ Nunca mostre os valores reais.
 | `/admin/**` | Proxy (sessão + papel, 404 de verdade) e `exigirAdmin` na página e nas ações |
 | Downloads de PDF | Matrícula vigente conferida |
 | Upload de PDF | Admin, `Origin`, 30 MB, assinatura `%PDF-` |
+| `/admin/site/**` (Personalização do Site) | Só ADMIN (professor recebe 404 no proxy), `exigirAdmin` na página, `exigirAdminNaAcao` nas ações; validação estrita no servidor (sem HTML/CSS/JS livre, links e vídeos em lista de permissões) |
+| `/admin/site/previa` | Admin + prévia do próprio autor, vence em 2 h; única rota emoldurável (`frame-ancestors 'self'`) |
+| `/api/site/midias` (envio de mídias) | Sessão + papel ADMIN, `Origin`, imagem ≤ 10 MB (JPG/PNG/WebP pelos bytes, SVG recusado, reprocessada sem metadados), vídeo ≤ 80 MB em fluxo (MP4/WebM pelos bytes) |
+| `/midia/<chave>` | Público; só chaves cadastradas em `midias` (arquivos de aula nunca), `nosniff`, `CSP default-src 'none'` |
 
 ## Testes executados
 

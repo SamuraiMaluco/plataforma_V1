@@ -51,7 +51,24 @@ São pulados **de propósito**, com o motivo no próprio teste, e nunca contam c
   computador ou fluxos já cobertos no projeto **computador**.
 - Testes de banco do Vitest sem `DATABASE_URL_TESTE` válida.
 
-## Última execução completa (21/12/2026, fim do Ciclo 8)
+## Última execução completa (23/12/2026, Personalização do Site)
+
+| Comando | Resultado |
+|---|---|
+| `pnpm lint` | 324 arquivos, nenhum problema |
+| `pnpm typecheck` | 4 pacotes sem erro |
+| `pnpm test` | **158 aprovados**, 0 reprovados: validators 98 (13 arquivos), db 60 (6 arquivos) |
+| `pnpm e2e` | **81 aprovados, 0 reprovados**: computador 59 (+1 ignorado, só celular) em 8,6 min; celular 22 (38 ignorados explícitos) em 1,5 min |
+| `pnpm build` | sucesso (`/` em pré-renderização parcial; `/admin/site/**` dinâmicas) |
+
+O e2e foi rodado **por projeto** (`--project=computador`, depois `--project=celular`): na execução única,
+o sistema da sessão matou o servidor de teste por falta de memória perto do fim (intermitência conhecida,
+abaixo); por projeto, tudo passou. Novos: `e2e/site.spec.ts` (8 cenários: acesso negado a não admin,
+rascunho/publicação/histórico/restauração, validação, mídias com transparência/duplicado/arquivo falso/vídeo
+com Range/origem/mídia em uso, depoimento com autorização, identidade com contraste, os 17 tipos em 8
+larguras de 320 a 2560 px sem rolagem lateral + axe, editor no celular) e 6 telas do admin no axe.
+
+## Execução anterior (21/12/2026, fim do Ciclo 8)
 
 | Comando | Resultado |
 |---|---|

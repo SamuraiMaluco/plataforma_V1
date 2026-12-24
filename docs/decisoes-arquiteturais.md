@@ -147,3 +147,38 @@ proprietário), **implementada** (no ramo `redesign/identidade-estudantil`, sem 
   "Reembolsos"). Conferir com o extrato da conta de testes (docs/checklist-lancamento.md).
 - **Gráfico:** receita líquida e despesas em colunas, resultado operacional em linha, um eixo só; cores
   conferidas com o validador da skill de gráficos; tabela completa em "Ver em tabela".
+
+## DA-07 Página inicial como documento de seções versionado (Personalização do Site)
+
+- **Status:** implementada (dez/2026). Migração `20261223000000_personalizacao_site` (só tabelas novas).
+- **Problema:** a página inicial era código fixo; qualquer mudança exigia programador e deploy.
+- **Decisão:** a página é um **documento JSON de seções** (`DocumentoPagina`), e a identidade é outro
+  documento (`Tema`), guardados em `versoes_site` com estados RASCUNHO / PUBLICADA / ARQUIVADA (um rascunho
+  e uma publicada por página, por índice único parcial). Cada tipo de seção é descrito **uma vez** por uma
+  DSL de campos (`validators/site/campos.ts`) que gera validação estrita (servidor, ao salvar e publicar),
+  leitura tolerante (renderização: campo inválido vira o padrão, tipo desconhecido é ignorado), o tipo TS
+  e o formulário do editor. Um **renderizador único** (`apps/web/src/site`) desenha a página pública e a
+  prévia. Sem dados publicados, vale `DOCUMENTO_PADRAO` + `TEMA_PADRAO` = a página e a identidade de antes.
+- **Por que não tabelas por seção:** 17 tipos com campos aninhados (listas de botões, banners, números)
+  virariam dezenas de tabelas e migrações a cada tipo novo; a versão inteira como JSON torna publicar e
+  restaurar uma cópia atômica. O preço (sem integridade referencial dentro do JSON) é pago na leitura: toda
+  referência (mídia, curso, professor, depoimento) é resolvida na hora e, se sumiu, some da página.
+- **Concorrência:** publicar/salvar/restaurar rodam em transação com `pg_advisory_xact_lock` por página;
+  o rascunho tem revisão otimista (duas abas não se sobrescrevem).
+- **Histórico:** 50 versões publicadas por página; restaurar copia para o rascunho (nunca direto ao público).
+- **Sem HTML livre:** texto formatado é o JSON do Tiptap limpo pela mesma lista das anotações e desenhado
+  como React; links e vídeos passam por listas de permissões; tema só aceita valores fechados e cores com
+  contraste ≥ 4,5:1.
+
+## DA-08 Mídias do site no armazenamento de arquivos, otimizadas no envio
+
+- **Status:** implementada (dez/2026). Dependência nova: `sharp` 0.35.5 (já vinha com o Next, agora direta).
+- **Decisão:** imagens e vídeos ficam em `ARQUIVOS_DIR` (o Volume que já guarda os PDFs; trocar por S3/R2 =
+  reescrever `lib/arquivos.ts`); a tabela `midias` guarda só os dados. Imagem é reprocessada com sharp
+  (WebP, ≤ 2400 px, sem metadados, alfa preservado, variantes 480/960/1600). Vídeo é gravado em disco
+  enquanto chega (sem carregar na memória), até 80 MB. Dedupe por SHA-256. Rota pública `/midia/<chave>`
+  só para chaves cadastradas, imutável em cache, com `Range`.
+- **Por que não serviço externo:** sem custo novo nem conta de terceiro (exigência da missão); o Volume já
+  existe. Para muito vídeo, a recomendação continua YouTube/Vimeo por link (suportado), como nas aulas.
+- **Apagar com segurança:** mídia citada no rascunho, na versão publicada ou num depoimento não é apagada;
+  a tela mostra onde e oferece "trocar por outra" (rascunhos e depoimentos).

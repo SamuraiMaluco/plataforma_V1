@@ -6,7 +6,7 @@
 
 export const ehEquipe = (papel: string | null | undefined) => papel === "ADMIN" || papel === "PROFESSOR";
 
-const SO_ADMIN = ["/admin/financeiro", "/admin/seguranca", "/admin/professores"];
+const SO_ADMIN = ["/admin/financeiro", "/admin/seguranca", "/admin/professores", "/admin/site"];
 
 /** Rota da área admin que o professor não alcança (para ele, 404). */
 export const rotaSoDoAdmin = (caminho: string) => SO_ADMIN.some((r) => caminho === r || caminho.startsWith(`${r}/`));

@@ -38,6 +38,7 @@ test("abas, simulados (ordem por disciplina e embaralhada) e financeiro com desp
     "Aulas",
     "Disciplinas e assuntos",
     "Professores",
+    "Site",
     "Financeiro",
     "Segurança",
   ]);

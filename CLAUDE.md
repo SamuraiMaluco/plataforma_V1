@@ -69,6 +69,12 @@ Próximas (decididas com o Thiago em 24/11/2026): **pagamentos híbridos**: comp
   - **Financeiro:** taxa, líquido, aprovação e liberação vêm do Mercado Pago (`mpTaxaCentavos`...), nunca estimados; definições dos indicadores em `packages/validators/src/financeiro.ts` (DA-06).
   - **Operação:** `/api/saude` (healthcheck), `pnpm db:arquivos` (consistência banco × arquivos), backups e rollback em `docs/deploy.md`.
 
+- **Personalização do Site (dez/2026, ramo `feat/personalizacao-site`)**: Admin › Site monta a página inicial por seções (17 tipos), identidade visual, mídias, professores, depoimentos, histórico. Tudo em `docs/personalizacao-site.md` (DA-07, DA-08). Regras:
+  - A página inicial **não é mais código fixo**: `app/page.tsx` desenha a versão publicada (`lib/site.ts` → `site/pagina.tsx`). Mudança de conteúdo é pelo painel; mudança de layout de um tipo é no componente em `site/secoes/`.
+  - **Tipo de seção novo** = entrada em `TIPOS_SECAO` (`validators/site/secoes.ts`) + componente + uma linha em `site/registro.tsx`. Nunca HTML/CSS livre vindo do painel.
+  - Publicar/restaurar chamam `updateTag("site")`; gravações que mudam o que aparece na página (mídia, professor, depoimento) também.
+  - Indicadores só com número real, **período e fonte**; depoimento só **publicado e com autorização registrada**; vitrine "mais vendidos" só com pedidos PAGOS.
+
 ## Decisões já tomadas (não reabrir sem o Thiago pedir)
 
 - Questões primeiro; aulas depois (feitas). Concursos de qualquer área.
@@ -94,6 +100,8 @@ apps/web/src/
   app/(app)/admin/  painel admin: concursos e simulados (montador), banco de questões (editor + prévia), pendentes (revisão), importar JSON, cadastros, Server Actions
   lib/sessao.ts  exigirUsuario() / exigirAdmin() / exigirEquipe() (+ versões NaAcao): ÚNICO lugar que decide acesso; papéis em lib/papeis.ts
   lib/acao.ts    formato de resposta das Server Actions e tradução dos erros do banco
+  site/          renderizador da página inicial (seções, tema) e editor do admin (site/editor); lib/site.ts, lib/midias.ts
+  app/(app)/admin/site/  Personalização do Site (só admin); prévia em app/(previa)/admin/site/previa
   proxy.ts       área do aluno: redireciona quem nem tem cookie. /admin: checagem completa (404 real)
 packages/db/      schema.prisma, migrações, cliente (adapter pg)
 packages/validators/ schemas Zod compartilhados + testes

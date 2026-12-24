@@ -59,6 +59,7 @@ model User {
   simuladosAutor Simulado[]         @relation("SimuladoAutor")
   compilados    Compilado[]
   convitesFeitos ConviteProfessor[] @relation("ConviteCriadoPor")
+  perfilProfessor PerfilProfessor?
 
   @@map("usuarios")
 }
@@ -711,6 +712,9 @@ enum TipoEventoSeguranca {
   PROFESSOR_ACEITOU
   PROFESSOR_REVOGADO
   PROFESSOR_REATIVADO
+  SITE_PUBLICADO
+  SITE_RESTAURADO
+  MIDIA_APAGADA
 }
 
 model EventoSeguranca {
@@ -933,4 +937,130 @@ model CompiladoSimulado {
   @@id([compiladoId, simuladoId])
   @@index([simuladoId])
   @@map("compilados_simulados")
+}
+
+// ---------------------------------------------------------------------------
+// Personalização do Site (CMS). Conteúdo das páginas em JSON validado por
+// packages/validators/src/site (nunca HTML livre). Ver docs/personalizacao-site.md.
+
+enum EstadoVersaoSite {
+  RASCUNHO
+  PUBLICADA
+  ARQUIVADA
+}
+
+// Versões de uma página do site ("inicio" = página inicial; "global" = identidade:
+// cores, fontes, cabeçalho, rodapé). Por página: UM rascunho (o que o admin edita),
+// UMA publicada (o que o visitante vê) e o histórico (arquivadas), para restaurar.
+model VersaoSite {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  pagina        String
+  estado        EstadoVersaoSite
+  // Número da publicação (1, 2, 3...); o rascunho fica com 0.
+  numero        Int              @default(0)
+  conteudo      Json
+  // Rascunho: sobe a cada gravação (duas abas não se sobrescrevem sem aviso).
+  revisao       Int              @default(1)
+  nota          String?
+  autorId       String?
+  criadaEm      DateTime         @default(now())
+  atualizadaEm  DateTime         @updatedAt
+  publicadaEm   DateTime?
+
+  @@unique([pagina], where: { estado: "RASCUNHO" }, map: "versoes_site_um_rascunho_key")
+  @@unique([pagina], where: { estado: "PUBLICADA" }, map: "versoes_site_uma_publicada_key")
+  @@index([pagina, estado, numero])
+  @@map("versoes_site")
+}
+
+// Prévia do que está no editor e ainda não foi salvo (some sozinha em 2 horas).
+model PreviaSite {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  pagina      String
+  conteudo    Json
+  tema        Json?
+  autorId     String
+  expiraEm    DateTime
+
+  @@index([expiraEm])
+  @@map("previas_site")
+}
+
+enum TipoMidia {
+  IMAGEM
+  VIDEO
+}
+
+// Biblioteca de mídias: o arquivo fica no armazenamento (ARQUIVOS_DIR), aqui só
+// os dados. Imagem guardada já otimizada (sem metadados, girada, até 2400 px) e
+// com versões menores em `variantes`. Mesmo arquivo enviado de novo = a mesma mídia.
+model Midia {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  tipo       TipoMidia
+  chave      String     @unique
+  mime       String
+  bytes      Int
+  largura    Int?
+  altura     Int?
+  // [{ largura, chave }] das versões menores (imagens).
+  variantes  Json?
+  nome       String
+  alt        String     @default("")
+  legenda    String     @default("")
+  pasta      String     @default("")
+  // Enquadramento preferido quando a imagem é recortada (0 a 100).
+  focoX      Int        @default(50) @db.SmallInt
+  focoY      Int        @default(50) @db.SmallInt
+  hash       String     @unique
+  autorId    String?
+  criadaEm   DateTime   @default(now())
+  atualizadaEm DateTime @updatedAt
+  depoimentos Depoimento[]
+
+  @@index([tipo, criadaEm])
+  @@index([pasta])
+  @@map("midias")
+}
+
+// Apresentação pública do professor (a foto é a do perfil da equipe: User.fotoChave).
+model PerfilProfessor {
+  usuarioId      String   @id
+  usuario        User     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  formacao       String   @default("")
+  especialidades String   @default("")
+  disciplinas    String   @default("")
+  bio            String   @default("")
+  experiencia    String   @default("")
+  // [{ rede, href }] validados (validators/site).
+  redes          Json?
+  videoUrl       String   @default("")
+  ordem          Int      @default(0)
+  visivelNoSite  Boolean  @default(false)
+  atualizadoEm   DateTime @updatedAt
+
+  @@index([visivelNoSite, ordem])
+  @@map("perfis_professor")
+}
+
+// Depoimento de aluno. Só aparece publicado E com a autorização de divulgação registrada.
+model Depoimento {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  nome             String
+  fotoMidiaId      String?   @db.Uuid
+  foto             Midia?    @relation(fields: [fotoMidiaId], references: [id], onDelete: Restrict)
+  texto            String
+  concurso         String    @default("")
+  resultado        String    @default("")
+  videoUrl         String    @default("")
+  ordem            Int       @default(0)
+  publicado        Boolean   @default(false)
+  // Quando e como o aluno autorizou a divulgação (obrigatório para publicar).
+  autorizacaoEm    DateTime?
+  autorizacaoComo  String    @default("")
+  autorId          String?
+  criadoEm         DateTime  @default(now())
+  atualizadoEm     DateTime  @updatedAt
+
+  @@index([publicado, ordem])
+  @@map("depoimentos")
 }
